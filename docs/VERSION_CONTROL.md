@@ -15,3 +15,6 @@ Instale Git, Git LFS e Godot 4.7.2. Execute `git lfs install` uma vez na máquin
 
 ## Backup remoto
 O primeiro commit é local. Para backup/colaboração, configure um repositório remoto que suporte Git LFS e envie com `git push -u origin main`. Arquivos LFS dependem também do armazenamento LFS do servidor; publicar apenas os ponteiros não inclui os modelos. Nenhum remoto é configurado automaticamente.
+
+## Política atual de publicação
+Remoto: https://github.com/gabriel-ramos44/stereotype-olympics.git . Por solicitação do usuário, os envios atuais omitem os objetos LFS (GIT_LFS_SKIP_PUSH=1); modelos permanecem locais. Um clone remoto fica incompleto até o envio futuro desses objetos. Commits usam a identidade do usuário, mensagens em inglês e nenhum trailer de coautoria do assistente.
