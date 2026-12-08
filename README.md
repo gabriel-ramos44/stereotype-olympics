@@ -52,3 +52,10 @@ A câmera de gameplay continua controlada pelo código existente de mira/colisã
 ## Versionamento
 Git na branch main, com Git LFS para modelos 3D. Consulte docs/VERSION_CONTROL.md para clonagem, commits e backup remoto.
 
+
+## Combat polish
+Throws release from the animated right hand after the wind-up; nearby walls block release instead of allowing a projectile to spawn through geometry. The opponent repositions at medium range, varies launch arcs and timing, checks cover before throwing, and occasionally dodges a visibly charged throw. It does not inspect future projectile paths or dodge every attack.
+
+Projectile contacts in the upper 28% of the current character capsule count as head impacts. They use Hit Head and a short, decaying camera rotation shake for the local player. Damage stays at one heart. Adjust `hit_shake_strength` on IndiaArena (0 disables it). Shake never changes the stored mouse yaw/pitch. Impact splashes include a temporary surface mark. Lighting uses a more neutral sun/ambient balance to avoid clipping the courtyard colors. No audio or pause changes were made.
+
+Verification: `tests/smoke.gd` (ballistics), `tests/combat_polish.gd` (hand release, head impacts and shake recovery, AI decisions), `tests/movement.gd`, `tests/mobility.gd`, and `tests/ui.gd`. Run movement/UI checks with a window. The camera still uses the existing controller; Phantom Camera remains installed for a future migration.

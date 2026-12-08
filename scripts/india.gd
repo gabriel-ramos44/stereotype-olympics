@@ -5,6 +5,8 @@ const Projectile = preload("res://scripts/projectile.gd")
 var player: CharacterBody3D
 var opponent: CharacterBody3D
 var camera: Camera3D
+@export_range(0.0, 1.0) var hit_shake_strength := 0.65
+var shake_remaining := 0.0
 var camera_height := 1.65
 var yaw := 0.0
 var pitch := -0.12
@@ -12,7 +14,7 @@ var charge := 0.0
 var charging := false
 var cooldown := 0.0
 var finished := false
-var message := "Segure o botão esquerdo e solte para lançar."
+var message: String = tr("Hold the left mouse button and release to throw.")
 var hud: CanvasLayer
 
 
@@ -73,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			cooldown = 0.95
 
 func throw_origin() -> Vector3:
-	return player.global_position + Vector3.UP * 1.35 + Basis(Vector3.UP, yaw) * Vector3(0.48, 0, -0.65)
+	return player.get_throw_origin()
 
 func throw_velocity() -> Vector3:
 	# Always starts upward; charge changes both range and height.
@@ -94,6 +96,15 @@ func _physics_process(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	camera.position = hit.position + hit.normal * 0.2 if not hit.is_empty() else desired
 	camera.rotation = Vector3(pitch, yaw, 0)
+	shake_remaining = maxf(0, shake_remaining - delta)
+	if shake_remaining > 0:
+		var envelope := pow(shake_remaining / 0.24, 2) * hit_shake_strength
+		var phase := (0.24 - shake_remaining) * 70.0
+		camera.rotation.x += sin(phase) * 0.012 * envelope
+		camera.rotation.z = sin(phase * 1.3) * 0.018 * envelope
+
+func trigger_head_shake() -> void:
+	shake_remaining = 0.24
 
 func launch(origin: Vector3, initial: Vector3, owner_actor: Node3D) -> void:
 	if finished:
@@ -109,10 +120,19 @@ func spawn_projectile(origin: Vector3, initial: Vector3, owner_actor: Node3D) ->
 	projectile.thrower = owner_actor
 	add_child(projectile)
 
-func impact(point: Vector3) -> void:
+func impact(point: Vector3, normal := Vector3.UP) -> void:
 	var splash := Node3D.new()
 	add_child(splash)
-	splash.position = point
+	splash.position = point + normal * 0.015
+	var stain := MeshInstance3D.new()
+	var blob := SphereMesh.new()
+	blob.radius = 0.24
+	blob.height = 0.48
+	stain.mesh = blob
+	stain.scale = Vector3(1, 0.06, 1)
+	stain.quaternion = Quaternion(Vector3.UP, normal.normalized())
+	stain.material_override = material(Color("754329"))
+	splash.add_child(stain)
 	var brown := material(Color("754329"))
 	for i in range(9):
 		var drop := MeshInstance3D.new()
@@ -137,7 +157,7 @@ func end_round(won: bool) -> void:
 	charging = false
 	player.finish_round(won)
 	opponent.finish_round(not won)
-	message = "VITÓRIA!  •  R para jogar novamente" if won else "FIM DE RODADA  •  R para tentar novamente"
+	message = tr("VICTORY!  •  R to play again") if won else tr("ROUND OVER  •  R to try again")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func material(color: Color) -> StandardMaterial3D:
@@ -170,19 +190,19 @@ func build_arena() -> void:
 	settings.background_mode = Environment.BG_COLOR
 	settings.background_color = Color("c5d9df")
 	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	settings.ambient_light_color = Color("fff0db")
-	settings.ambient_light_energy = 0.35
+	settings.ambient_light_color = Color("e4edf5")
+	settings.ambient_light_energy = 0.4
 	settings.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.environment = settings
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -30, 0)
-	sun.light_color = Color("ffe1ae")
-	sun.light_energy = 0.8
+	sun.light_color = Color("fff4e6")
+	sun.light_energy = 0.55
 	sun.shadow_enabled = true
 	add_child(sun)
 	block(Vector3(0, -0.25, 0), Vector3(34, 0.5, 44), Color("cfac80"))
-	block(Vector3(0, 0.015, 0), Vector3(13, 0.03, 33), Color("dcbf95"), false)
+	block(Vector3(0, 0.015, 0), Vector3(13, 0.03, 33), Color("b5a28b"), false)
 	for x in [-12.8, 12.8]:
 		block(Vector3(x, 0.6, 0), Vector3(0.4, 1.2, 35), Color("bc7958"))
 	for z in [-17.8, 17.8]:
@@ -215,5 +235,8 @@ func build_hud() -> void:
 
 func refresh_hud() -> void:
 	hud.refresh_health()
+
+
+
 
 

@@ -20,7 +20,7 @@ func run() -> void:
 	var start: Vector3 = arena.player.position + Vector3.UP * 1.2
 	var end: Vector3 = arena.opponent.position + Vector3.UP
 	var duration := 1.3
-	arena.launch(start, (end - start) / duration + Vector3.UP * 9 * duration, arena.player)
+	arena.spawn_projectile(start, (end - start) / duration + Vector3.UP * 9 * duration, arena.player)
 	await create_timer(2.2).timeout
 	assert(arena.opponent.health == 2, "Ballistic hit should damage opponent")
 	assert(arena.player.health == 3, "Owner should not be hit")
@@ -35,6 +35,7 @@ func run() -> void:
 	assert(arena.finished)
 	print("PASS: victory at three hits")
 	quit()
+
 
 
 

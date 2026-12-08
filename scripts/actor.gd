@@ -14,7 +14,6 @@ var attack_timer := 3.0
 var action_time := 0.0
 var throw_delay := -1.0
 var pending_velocity := Vector3.ZERO
-var pending_offset := Vector3.ZERO
 var crouching := false
 var sprinting := false
 var current_clip := ""
@@ -25,6 +24,11 @@ var mobility_cooldown := 0.0
 var mobility_direction := Vector3.ZERO
 var coyote_time := 0.0
 var jump_buffer := 0.0
+var skeleton: Skeleton3D
+var ai_goal := Vector3.ZERO
+var ai_decision_time := 0.0
+var ai_evade_time := 0.0
+var ai_evade_checked := false
 var body_shape: CollisionShape3D
 
 func can_throw() -> bool:
@@ -45,10 +49,11 @@ func _ready() -> void:
 	visual = MODEL.instantiate()
 	add_child(visual)
 	visual.scale = Vector3.ONE * MODEL_SCALE
+	skeleton = visual.find_child("Skeleton3D", true, false)
 	animator = visual.find_child("AnimationPlayer", true, false)
 	# Duplicate only the gameplay clips: imported resources stay untouched.
 	var library := AnimationLibrary.new()
-	var clips := ["Idle", "Sprint", "Crouch Idle", "Jump Start", "Jump", "Jump Land", "Overhand Throw", "Hit Chest", "Death 01", "Celebration", "Dodge Left", "Dodge Right", "Roll", "Slide Start", "Slide", "Slide Exit"]
+	var clips := ["Idle", "Sprint", "Crouch Idle", "Jump Start", "Jump", "Jump Land", "Overhand Throw", "Hit Chest", "Hit Head", "Death 01", "Celebration", "Dodge Left", "Dodge Right", "Roll", "Slide Start", "Slide", "Slide Exit"]
 	for prefix in ["Walk", "Jog", "Crouch"]:
 		for direction in ["Forward", "Backward", "Left", "Right", "Forward Left", "Forward Right", "Backward Left", "Backward Right"]:
 			clips.append(prefix + " " + direction)
@@ -73,6 +78,8 @@ func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
 	if current_clip != clip:
 		current_clip = clip
 		animator.play(clip, blend)
+	elif not animator.is_playing():
+		animator.play(clip, blend)
 
 func _physics_process(delta: float) -> void:
 	if arena.finished:
@@ -87,7 +94,13 @@ func _physics_process(delta: float) -> void:
 	if throw_delay >= 0:
 		throw_delay -= delta
 		if throw_delay < 0:
-			arena.spawn_projectile(global_position + pending_offset, pending_velocity, self)
+			var release := get_throw_origin()
+			var obstruction := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8, release, 1)
+			var wall := get_world_3d().direct_space_state.intersect_ray(obstruction)
+			if wall.is_empty():
+				arena.spawn_projectile(release, pending_velocity, self)
+			else:
+				arena.impact(wall.position)
 	var grounded := is_on_floor()
 	coyote_time = 0.10 if grounded else maxf(0, coyote_time - delta)
 	jump_buffer = maxf(0, jump_buffer - delta)
@@ -119,23 +132,46 @@ func _physics_process(delta: float) -> void:
 		sprinting = Input.is_action_pressed("sprint") and input.y < -0.5 and not crouching and not arena.charging and action_time <= 0
 		var speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if arena.charging else 5.0))
 		desired = Basis(Vector3.UP, arena.yaw) * Vector3(input.x, 0, input.y) * speed
-		if coyote_time > 0 and jump_buffer > 0 and not crouching and action_time <= 0:
+		if coyote_time > 0 and jump_buffer > 0 and not crouching and (action_time <= 0 or current_clip == "Jump Land"):
 			velocity.y = 7.0
 			jumping = true
 			coyote_time = 0
 			jump_buffer = 0
 	else:
-		var goal := base_position + Vector3(sin(time * 0.65) * 4.0, 0, cos(time * 0.45) * 1.5)
-		desired = ((goal - position) * 2.0).limit_length(4.0)
+		ai_decision_time -= delta
+		ai_evade_time = maxf(0, ai_evade_time - delta)
+		if not arena.charging:
+			ai_evade_checked = false
+		if arena.charging and arena.charge > 0.45 and not ai_evade_checked:
+			ai_evade_checked = true
+			if ai_evade_time <= 0 and mobility_cooldown <= 0 and can_throw() and grounded and randf() < 0.35:
+				ai_evade_time = 5.0
+				var side := -1.0 if randf() < 0.5 else 1.0
+				start_mobility("Dodge Left" if side < 0 else "Dodge Right", Basis(Vector3.UP, facing - PI) * Vector3(side, 0, 0), 0.38)
+				process_mobility(delta)
+				return
+		if ai_decision_time <= 0 or position.distance_to(ai_goal) < 0.8 or is_on_wall():
+			ai_decision_time = randf_range(1.2, 2.4)
+			var away: Vector3 = (position - arena.player.position).normalized()
+			if away.length() < 0.1:
+				away = Vector3.FORWARD
+			var distance := randf_range(7.5, 13.0)
+			ai_goal = arena.player.position + away.rotated(Vector3.UP, randf_range(-0.7, 0.7)) * distance
+			ai_goal.x = clampf(ai_goal.x, -8.0, 8.0)
+			ai_goal.z = clampf(ai_goal.z, -13.0, 13.0)
+		desired = ((ai_goal - position) * 1.6).limit_length(3.6)
 		desired.y = 0
 		attack_timer -= delta
-		if attack_timer <= 0 and action_time <= 0:
-			attack_timer = randf_range(2.5, 3.8)
-			var origin := position + Vector3.UP * 1.35
-			var target: Vector3 = arena.player.position + Vector3.UP * 0.7
-			var flight_time := clampf(origin.distance_to(target) / 10.0, 0.75, 1.8)
-			arena.launch(origin, (target - origin) / flight_time + Vector3.UP * 9.0 * flight_time, self)
-	if action_time > 0 and current_clip in ["Overhand Throw", "Hit Chest"]:
+		if attack_timer <= 0 and can_throw():
+			attack_timer = randf_range(2.4, 3.8)
+			var origin := get_throw_origin()
+			var target: Vector3 = arena.player.position + Vector3.UP * 0.8
+			var sight := PhysicsRayQueryParameters3D.create(origin, target, 1)
+			if get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+				target += Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
+				var flight_time := clampf(origin.distance_to(target) / randf_range(9.0, 12.0), 0.75, 1.8)
+				arena.launch(origin, (target - origin) / flight_time + Vector3.UP * 9.0 * flight_time, self)
+	if action_time > 0 and current_clip in ["Overhand Throw", "Hit Chest", "Hit Head"]:
 		desired *= 0.25
 	var acceleration := 22.0 if grounded else 8.0
 	if desired.length_squared() < 0.01:
@@ -178,20 +214,21 @@ func update_locomotion() -> void:
 	var reference_speed := 2.2 if crouching else (8.5 if clip == "Sprint" else (2.8 if prefix == "Walk" else 5.0))
 	play_clip(clip, clampf(speed / reference_speed, 0.65, 1.35), 0.2)
 
-func begin_throw(origin: Vector3, initial: Vector3) -> void:
+func begin_throw(_origin: Vector3, initial: Vector3) -> void:
 	if not can_throw():
 		return
-	pending_offset = origin - global_position
 	pending_velocity = initial
 	throw_delay = 0.42
 	action_time = 0.85
 	play_clip("Overhand Throw", 1.25, 0.08)
 
-func take_hit() -> void:
+func take_hit(head_hit := false) -> void:
 	if arena.finished:
 		return
 	health = maxi(0, health - 1)
-	arena.message = "Você foi atingido!" if is_player else "Acertou o adversário!"
+	if is_player and head_hit:
+		arena.trigger_head_shake()
+	arena.message = tr("You were hit!") if is_player else tr("Opponent hit!")
 	arena.refresh_hud()
 	if health == 0:
 		arena.end_round(not is_player)
@@ -199,7 +236,7 @@ func take_hit() -> void:
 		mobility = ""
 		throw_delay = -1.0
 		action_time = 0.35
-		play_clip("Hit Chest", 1.5, 0.06)
+		play_clip("Hit Head" if head_hit else "Hit Chest", 1.5, 0.06)
 
 func finish_round(won: bool) -> void:
 	mobility = ""
@@ -281,6 +318,22 @@ func can_stand() -> bool:
 
 
 
+
+
+
+
+
+func get_throw_origin() -> Vector3:
+	var hand := skeleton.find_bone("RightHand")
+	var origin := global_position + Vector3.UP * (0.8 if crouching else 1.35)
+	if hand >= 0:
+		origin = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
+	var forward: Vector3 = Vector3(-sin(arena.yaw), 0, -cos(arena.yaw)) if is_player else (arena.player.position - position).normalized()
+	return origin + forward * 0.28
+
+func receive_projectile(point: Vector3) -> void:
+	var head_hit: bool = point.y >= global_position.y + body_shape.shape.height * 0.72
+	take_hit(head_hit)
 
 
 

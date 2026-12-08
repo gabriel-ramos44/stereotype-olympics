@@ -37,15 +37,17 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	age += delta
 	visual.rotate_y(delta * 4.0)
-	# Exact constant-acceleration integration, also used by the preview.
+	# Swept constant-acceleration integration prevents tunneling.
 	var motion := flight_velocity * delta + Vector3.DOWN * GRAVITY * delta * delta * 0.5
 	flight_velocity.y -= GRAVITY * delta
 	var hit := move_and_collide(motion)
 	if hit:
 		var target := hit.get_collider()
-		if target.has_method("take_hit"):
-			target.take_hit()
-		get_parent().impact(global_position)
+		if target.has_method("receive_projectile"):
+			target.receive_projectile(hit.get_position())
+		get_parent().impact(hit.get_position(), hit.get_normal())
 		queue_free()
 	elif age > 6.0 or position.y < -5.0:
 		queue_free()
+
+
