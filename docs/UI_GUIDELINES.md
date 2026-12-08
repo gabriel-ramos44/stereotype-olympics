@@ -24,3 +24,6 @@ Direção aprovada: inspiração Wii Sports / Frutiger Aero, com identidade pró
 ## Verificação
 Inspecionar HUD ocioso (só corações), perda de vida, força em vários níveis, desaparecimento ao soltar, cursor liberado, vitória/derrota e replay. Confirmar ausência de vida inimiga e trajetória, contraste, transparência e limites após redimensionar. Teste com janela: `tests/ui.gd`.
 
+
+## Idioma
+Todos os textos apresentados no jogo devem estar em inglês. Strings de origem legíveis em inglês devem passar por `tr()` nos pontos de apresentação/definição, preparando a localização futura sem adicionar idiomas ou seletor agora. Não concatenar fragmentos de frases traduzíveis. Documentação interna pode permanecer em português.

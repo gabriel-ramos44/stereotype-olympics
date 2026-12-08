@@ -34,7 +34,7 @@ func run() -> void:
 		arena.opponent.take_hit()
 	await create_timer(0.3).timeout
 	assert(hud.result.visible)
-	assert(hud.result_title.text == "VITÓRIA!")
+	assert(hud.result_title.text == "VICTORY!")
 	await snapshot("hud-glass-result")
 	DisplayServer.window_set_size(Vector2i(960, 540))
 	await create_timer(0.3).timeout
@@ -51,6 +51,7 @@ func run() -> void:
 		current_scene.player.take_hit()
 	await create_timer(0.3).timeout
 	assert(current_scene.hud.hearts.health == 0)
-	assert(current_scene.hud.result_title.text == "BOA TENTATIVA!")
+	assert(current_scene.hud.result_title.text == "NICE TRY!")
 	print("PASS: local hearts, contextual ribbon, no trajectory, glass results, resizing and replay")
 	quit()
+

@@ -12,3 +12,6 @@ Reutilize `scripts/ui/sports_theme.gd` e os packs Kenney locais quando adequados
 - Mensagens de commit sempre em inglês.
 - Não adicionar Co-authored-by do Codex ou de outro assistente.
 - Por enquanto, publicar somente o Git comum; não enviar objetos Git LFS sem nova solicitação. Usar GIT_LFS_SKIP_PUSH=1 no push e manter os objetos LFS locais.
+
+## Idioma do jogo
+Todo texto exibido ao jogador deve ser escrito em inglês, incluindo HUD, botões, menus, ajuda e resultados. Usar `tr("English source text")` nas strings de interface para permitir localização futura. Ainda não implementar seletor de idioma nem traduções sem solicitação. Esta regra não exige traduzir a documentação interna ou as conversas com o usuário.

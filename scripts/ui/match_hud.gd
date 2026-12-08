@@ -53,7 +53,7 @@ func _ready() -> void:
 	crosshair.add_theme_constant_override("outline_size", 2)
 	capture_hint = PanelContainer.new()
 	place(capture_hint, Vector2(0.5, 1), Vector2(-200, -76), Vector2(400, 48))
-	var hint := label("Clique para continuar  •  R reiniciar", 16)
+	var hint := label(tr("Click to resume  •  R to restart"), 16)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	capture_hint.add_child(hint)
 	build_result()
@@ -72,7 +72,7 @@ func build_result() -> void:
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(result_title)
 	var replay := Button.new()
-	replay.text = "Jogar novamente  •  R"
+	replay.text = tr("Play again  •  R")
 	replay.custom_minimum_size.y = 52
 	box.add_child(replay)
 	replay.pressed.connect(func(): get_tree().reload_current_scene())
@@ -104,9 +104,10 @@ func _process(delta: float) -> void:
 	crosshair.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.finished
 	if arena.finished and not result_shown:
 		result_shown = true
-		result_title.text = "VITÓRIA!" if arena.opponent.health == 0 else "BOA TENTATIVA!"
+		result_title.text = tr("VICTORY!") if arena.opponent.health == 0 else tr("NICE TRY!")
 		result.show()
 		result.modulate.a = 0
 		create_tween().tween_property(result, "modulate:a", 1.0, 0.2)
 		play_sound("confirmation_001")
+
 
