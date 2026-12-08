@@ -1,12 +1,10 @@
 extends Node
 
-enum FaceState { NEUTRAL, BLINK, IMPACT }
+const Appearance = preload("res://scripts/characters/character_appearance.gd")
+
+enum FaceState { NEUTRAL, BLINK, IMPACT, FOCUSED }
 const FACE_SHADER = preload("res://scripts/characters/facial_expression.gdshader")
-const ATLAS = preload("res://assets/characters/faces/expressions.svg")
-const SKIN = preload("res://assets/kenney_animated-characters-protagonists/Skins/indian-male-1.png")
-@export var skin_texture: Texture2D = SKIN
-@export var expression_atlas: Texture2D = ATLAS
-@export var face_region := Rect2(271, 205, 100, 32)
+@export var appearance: Appearance = preload("res://assets/characters/appearances/indian_male.tres")
 var actor: CharacterBody3D
 var material: ShaderMaterial
 var expression := FaceState.NEUTRAL
@@ -15,11 +13,18 @@ var blink_timer: Timer
 var recovery_timer: Timer
 
 func _ready() -> void:
+	assert(appearance != null and appearance.skin_texture != null and appearance.clean_face_texture != null and appearance.expression_atlas != null, "Appearance requires skin, clean face and expression atlas textures")
+	assert(appearance.atlas_columns > 0)
+	for frame in [appearance.neutral_frame, appearance.blink_frame, appearance.impact_frame, appearance.focused_frame]:
+		assert(frame >= 0 and frame < appearance.atlas_columns, "Expression frame is outside the atlas")
 	material = ShaderMaterial.new()
 	material.shader = FACE_SHADER
-	material.set_shader_parameter("skin_texture", skin_texture)
-	material.set_shader_parameter("expression_atlas", expression_atlas)
-	material.set_shader_parameter("face_rect", Vector4(face_region.position.x, face_region.position.y, face_region.size.x, face_region.size.y))
+	material.set_shader_parameter("skin_texture", appearance.skin_texture)
+	material.set_shader_parameter("expression_atlas", appearance.expression_atlas)
+	material.set_shader_parameter("clean_face_texture", appearance.clean_face_texture)
+	material.set_shader_parameter("atlas_columns", float(appearance.atlas_columns))
+	var region: Rect2 = appearance.face_region
+	material.set_shader_parameter("face_rect", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
 	for mesh in actor.visual.find_children("*", "MeshInstance3D", true, false):
 		# Only the body skin, not future accessories attached to the skeleton.
 		if mesh.mesh == null or mesh.mesh.get_surface_count() != 1:
@@ -36,13 +41,16 @@ func _ready() -> void:
 	blink_timer.timeout.connect(blink)
 	recovery_timer.timeout.connect(recover)
 	actor.hit_received.connect(on_hit)
+	actor.focus_changed.connect(on_focus_changed)
+	material.set_shader_parameter("expression_frame", appearance.neutral_frame)
 	schedule_blink()
 
 func set_expression(value: FaceState) -> void:
 	if value == expression:
 		return
 	expression = value
-	material.set_shader_parameter("expression_frame", int(value))
+	var frames := [appearance.neutral_frame, appearance.blink_frame, appearance.impact_frame, appearance.focused_frame]
+	material.set_shader_parameter("expression_frame", frames[int(value)])
 
 func schedule_blink() -> void:
 	if automatic_blink and actor.health > 0:
@@ -63,5 +71,12 @@ func on_hit(_head_hit: bool) -> void:
 		recovery_timer.stop()
 
 func recover() -> void:
-	set_expression(FaceState.NEUTRAL)
+	set_expression(FaceState.FOCUSED if focused else FaceState.NEUTRAL)
 	schedule_blink()
+
+var focused := false
+
+func on_focus_changed(value: bool) -> void:
+	focused = value
+	if actor.health > 0 and expression != FaceState.IMPACT and expression != FaceState.BLINK:
+		set_expression(FaceState.FOCUSED if focused else FaceState.NEUTRAL)

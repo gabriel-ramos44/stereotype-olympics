@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const Appearance = preload("res://scripts/characters/character_appearance.gd")
+
 const MODEL = preload("res://assets/reanimated-char/character-medium.glb")
 const MODEL_SCALE := 0.48
 const THROW_GRAVITY := preload("res://scripts/projectile.gd").GRAVITY
@@ -28,6 +30,8 @@ var hand_bone := -1
 var standing_shape: CapsuleShape3D
 var pending_target := Vector3.ZERO
 var pending_flight_time := 0.0
+@export var appearance: Appearance = preload("res://assets/characters/appearances/indian_male.tres")
+signal focus_changed(value: bool)
 var face: Node
 var animator: AnimationPlayer
 var visual: Node3D
@@ -77,6 +81,7 @@ func _ready() -> void:
 	hand_bone = skeleton.find_bone("RightHand")
 	face = preload("res://scripts/characters/character_face.gd").new()
 	face.actor = self
+	face.appearance = appearance
 	add_child(face)
 	play_clip("Idle")
 
@@ -106,6 +111,7 @@ func _physics_process(delta: float) -> void:
 	if throw_delay >= 0:
 		throw_delay -= delta
 		if throw_delay < 0:
+			focus_changed.emit(false)
 			ammo = maxi(0, ammo - 1)
 			var release := get_throw_origin()
 			var obstruction := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8, release, 1)
@@ -205,6 +211,7 @@ func update_locomotion() -> void:
 func begin_throw(initial: Vector3) -> void:
 	if not can_throw():
 		return
+	focus_changed.emit(true)
 	pending_flight_time = 0
 	pending_velocity = initial
 	throw_delay = 0.42
@@ -216,6 +223,8 @@ func take_hit(head_hit := false) -> void:
 		return
 	health = maxi(0, health - 1)
 	health_changed.emit(health)
+	if not is_player:
+		focus_changed.emit(false)
 	hit_received.emit(head_hit)
 	arena.message = tr("You were hit!") if is_player else tr("Opponent hit!")
 	if health == 0:
@@ -228,10 +237,12 @@ func take_hit(head_hit := false) -> void:
 	else:
 		mobility = ""
 		throw_delay = -1.0
+		focus_changed.emit(is_player and arena.charging)
 		action_time = 0.35
 		play_clip("Hit Head" if head_hit else "Hit Chest", 1.5, 0.06)
 
 func finish_round(won: bool) -> void:
+	focus_changed.emit(false)
 	if health <= 0:
 		return
 	mobility = ""

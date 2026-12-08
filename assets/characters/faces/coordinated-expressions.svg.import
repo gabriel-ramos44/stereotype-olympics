@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl7r170jyksd0"
-path="res://.godot/imported/expressions.svg-d0177bef308d64cca39b243ac8aba40e.ctex"
+uid="uid://cs63ed72x1k2f"
+path="res://.godot/imported/coordinated-expressions.svg-f2ac473b2246bd61bb95c285b1d79e1f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/faces/expressions.svg"
-dest_files=["res://.godot/imported/expressions.svg-d0177bef308d64cca39b243ac8aba40e.ctex"]
+source_file="res://assets/characters/faces/coordinated-expressions.svg"
+dest_files=["res://.godot/imported/coordinated-expressions.svg-f2ac473b2246bd61bb95c285b1d79e1f.ctex"]
 
 [params]
 

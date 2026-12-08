@@ -16,7 +16,12 @@ var camera_height := 1.65
 var yaw := -PI / 2.0
 var pitch := -0.12
 var charge := 0.0
-var charging := false
+var charging := false:
+	set(value):
+		if charging != value:
+			charging = value
+			if is_instance_valid(player):
+				player.focus_changed.emit(value or player.throw_delay >= 0)
 var cooldown := 0.0
 var finished := false
 var message: String = tr("Hold the left mouse button and release to throw.")

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=5 format=3]
+[ext_resource type="Script" path="res://scripts/characters/character_appearance.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/kenney_animated-characters-protagonists/Skins/indian-male-1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/indian-clean-face.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/coordinated-expressions.svg" id="4"]
+[resource]
+script = ExtResource("1")
+skin_texture = ExtResource("2")
+clean_face_texture = ExtResource("3")
+expression_atlas = ExtResource("4")

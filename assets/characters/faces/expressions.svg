@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="32" viewBox="0 0 300 32">
-<!-- Three expression cells: neutral, blink, impact. Original skin is kept for neutral. -->
-<g fill="#29120e"><ellipse cx="17" cy="15" rx="7" ry="9"/><ellipse cx="83" cy="15" rx="7" ry="9"/></g>
-<g fill="none" stroke="#29120e" stroke-width="3" stroke-linecap="round">
-<path d="M110 16 Q117 22 124 16 M176 16 Q183 22 190 16"/>
-<path d="M211 9 L223 21 M223 9 L211 21 M277 9 L289 21 M289 9 L277 21"/>
-</g></svg>

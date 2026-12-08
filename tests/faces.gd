@@ -40,6 +40,13 @@ func run():
 	b.face.set_expression(0)
 	await capture("face-impact-neutral")
 	a.face.set_expression(0)
+	a.focus_changed.emit(true)
+	assert(a.face.expression == 3 and b.face.expression == 0)
+	await capture("face-focused-neutral")
+	a.face.blink()
+	await create_timer(0.16).timeout
+	assert(a.face.expression == 3, "Blink must restore focus")
+	a.focus_changed.emit(false)
 	a.face.blink()
 	assert(a.face.expression == 1 and b.face.expression == 0)
 	await create_timer(0.16).timeout
@@ -54,6 +61,17 @@ func run():
 	a.take_hit()
 	await create_timer(0.4).timeout
 	assert(a.face.expression == 2, "Defeated actors must not resume blinking")
+	var variant: Resource = a.appearance.duplicate()
+	variant.neutral_frame = variant.focused_frame
+	var extra = arena.Actor.new()
+	extra.arena = arena
+	extra.appearance = variant
+	arena.add_child(extra)
+	extra.set_physics_process(false)
+	extra.hide()
+	assert(extra.face.material.get_shader_parameter("expression_frame") == variant.focused_frame)
+	assert(b.appearance.neutral_frame == 0, "Preset changes cannot mutate shared defaults")
+	assert(extra.face.material.get_shader_parameter("clean_face_texture") == b.face.material.get_shader_parameter("clean_face_texture") )
 	print("PASS: independent expressions, shared assets, blink recovery, impact priority and death")
 	arena.queue_free()
 	await create_timer(0.2).timeout
