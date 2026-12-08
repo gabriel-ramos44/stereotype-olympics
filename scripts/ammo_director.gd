@@ -9,7 +9,7 @@ var initialized := false
 var walkable: Dictionary = {}
 
 func safe(at: Vector3, pickup: Area3D) -> bool:
-	for actor in [arena.player, arena.opponent]:
+	for actor in arena.living_actors():
 		if actor.health > 0 and actor.position.distance_to(at) < PLAYER_CLEARANCE:
 			return false
 	for other in arena.pickups:
@@ -26,8 +26,8 @@ func safe(at: Vector3, pickup: Area3D) -> bool:
 
 func choose(pickup: Area3D) -> bool:
 	var options: Array = []
-	var a_costs := route_costs(arena.player.position)
-	var b_costs := route_costs(arena.opponent.position)
+	var a_costs := team_costs(0)
+	var b_costs := team_costs(1)
 	for at in arena.environment_builder.get_ammo_positions():
 		if not safe(at, pickup):
 			continue
@@ -108,3 +108,12 @@ func route_costs(origin: Vector3) -> Dictionary:
 				costs[neighbor] = costs[cell] + 1
 				queue.append(neighbor)
 	return costs
+
+func team_costs(team: int) -> Dictionary:
+	var best: Dictionary = {}
+	for actor in arena.living_actors(team):
+		var costs := route_costs(actor.position)
+		for cell in costs:
+			if not best.has(cell) or costs[cell] < best[cell]:
+				best[cell] = costs[cell]
+	return best

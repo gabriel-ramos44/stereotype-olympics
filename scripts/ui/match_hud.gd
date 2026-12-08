@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 	power.modulate.a = move_toward(power.modulate.a, 1.0 if show_power else 0.0, delta * 7)
 	power.visible = power.modulate.a > 0
 	capture_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not arena.finished
-	crosshair.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.finished
+	crosshair.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.finished and arena.player.health > 0
 
 func refresh_ammo(value: int) -> void:
 	last_refill_second = -1

@@ -26,3 +26,6 @@ Todo texto exibido ao jogador deve ser escrito em inglês, incluindo HUD, botõe
 - Testar resultados observáveis: criação/colisão de projétil, consumo de munição, fim da rodada. Um temporizador encerrado sozinho não comprova o comportamento.
 - Calcular trajetórias a partir da origem real de liberação e usar a gravidade do projétil como fonte única. Preservar os comportamentos existentes ao refatorar e verificar a interface na Godot.
 - Não versionar capturas de testes nem seus arquivos `.png.import`; versionar os `.uid` dos scripts.
+
+## Equipes
+Mecânicas devem funcionar com equipes de até três participantes, mantendo `team_size = 1` como padrão de teste. Usar o registro `actors` e as consultas de vivos por time, não os aliases de duelo, para regras, alvos e segurança das coletas. `is_player` indica controle local; `team_id` indica aliança. Não encerrar a rodada pela derrota isolada do jogador quando há aliados vivos. Preservar dano aliado desativado e atualizar os testes de equipes ao alterar essas regras.

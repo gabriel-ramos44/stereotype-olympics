@@ -5,6 +5,8 @@ const Projectile = preload("res://scripts/projectile.gd")
 signal round_ended(won: bool)
 var environment_builder: Node3D
 var effects: Node3D
+@export_range(1, 3) var team_size := 1
+var actors: Array[CharacterBody3D] = []
 var player: CharacterBody3D
 var opponent: CharacterBody3D
 var camera: Camera3D
@@ -23,24 +25,27 @@ var hud: CanvasLayer
 
 
 func _ready() -> void:
+	team_size = clampi(team_size, 1, 3)
 	setup_inputs()
 	environment_builder = preload("res://scenes/courtyard_blockout.tscn").instantiate()
 	add_child(environment_builder)
 	effects = preload("res://scripts/impact_effect.gd").new()
 	add_child(effects)
-	player = Actor.new()
-	player.name = "Player"
-	player.is_player = true
-	player.arena = self
-	player.position = environment_builder.get_spawn(0, 1)
-	add_child(player)
-	connect_actor(player)
-	opponent = Actor.new()
-	opponent.name = "Opponent"
-	opponent.arena = self
-	opponent.position = environment_builder.get_spawn(1, 1)
-	add_child(opponent)
-	connect_actor(opponent)
+	for team in range(2):
+		for index in range(team_size):
+			var actor := Actor.new()
+			actor.name = "Team%dPlayer%d" % [team, index]
+			actor.team_id = team
+			actor.is_player = team == 0 and index == 0
+			actor.arena = self
+			actor.position = environment_builder.get_spawn(team, 1 if team_size == 1 else index)
+			actors.append(actor)
+			add_child(actor)
+			connect_actor(actor)
+			if actor.is_player:
+				player = actor
+			elif team == 1 and index == 0:
+				opponent = actor # Compatibility alias for duel tests only.
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72
@@ -77,7 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			charging = false
 		if event.physical_keycode == KEY_R:
 			get_tree().reload_current_scene()
-	if finished:
+	if finished or player.health <= 0:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
@@ -143,10 +148,12 @@ func impact(point: Vector3, normal := Vector3.UP) -> void:
 	effects.play(point, normal)
 
 func end_round(won: bool) -> void:
+	if finished:
+		return
 	finished = true
 	charging = false
-	player.finish_round(won)
-	opponent.finish_round(not won)
+	for actor in actors:
+		actor.finish_round(won == (actor.team_id == player.team_id))
 	message = tr("VICTORY!  •  R to play again") if won else tr("ROUND OVER  •  R to try again")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	round_ended.emit(won)
@@ -162,7 +169,7 @@ func build_hud() -> void:
 func connect_actor(actor: CharacterBody3D) -> void:
 	actor.throw_released.connect(func(origin: Vector3, initial: Vector3): spawn_projectile(origin, initial, actor))
 	actor.throw_blocked.connect(impact)
-	actor.defeated.connect(func(): end_round(not actor.is_player))
+	actor.defeated.connect(func(): on_actor_defeated(actor))
 	if actor.is_player:
 		actor.hit_received.connect(func(head_hit: bool):
 			if head_hit:
@@ -176,4 +183,37 @@ func nearest_ammo(origin: Vector3) -> Node3D:
 		if pickup.cooldown <= 0 and pickup.was_available and candidate < distance:
 			best = pickup
 			distance = candidate
+	return best
+
+func living_actors(team := -1) -> Array[CharacterBody3D]:
+	var result: Array[CharacterBody3D] = []
+	for actor in actors:
+		if is_instance_valid(actor) and actor.health > 0 and (team < 0 or actor.team_id == team):
+			result.append(actor)
+	return result
+
+func on_actor_defeated(actor: CharacterBody3D) -> void:
+	if actor == player:
+		charging = false
+	if living_actors(actor.team_id).is_empty():
+		end_round(actor.team_id != player.team_id)
+
+func has_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(actor.position + Vector3.UP, target.position + Vector3.UP, 1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func select_target(actor: CharacterBody3D, current: CharacterBody3D = null) -> CharacterBody3D:
+	var best: CharacterBody3D
+	var best_score := INF
+	for candidate in living_actors():
+		if candidate.team_id == actor.team_id:
+			continue
+		var score := actor.position.distance_squared_to(candidate.position)
+		if not has_sight(actor, candidate):
+			score += 1000
+		if candidate == current:
+			score *= 0.85
+		if score < best_score:
+			best = candidate
+			best_score = score
 	return best

@@ -5,6 +5,7 @@ const MODEL_SCALE := 0.48
 const THROW_GRAVITY := preload("res://scripts/projectile.gd").GRAVITY
 var arena: Node3D
 var is_player := false
+var team_id := 0
 const MAX_HEALTH := 3
 var health := MAX_HEALTH
 const MAX_AMMO := 5
@@ -89,7 +90,7 @@ func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
 		animator.play(clip, blend)
 
 func _physics_process(delta: float) -> void:
-	if arena.finished:
+	if arena.finished or health <= 0:
 		throw_delay = -1.0
 		return
 	if ammo == 0:
@@ -120,7 +121,10 @@ func _physics_process(delta: float) -> void:
 	coyote_time = 0.10 if grounded else maxf(0, coyote_time - delta)
 	jump_buffer = maxf(0, jump_buffer - delta)
 	var desired := Vector3.ZERO
-	var facing: float = arena.yaw + PI if is_player else atan2(arena.player.position.x - position.x, arena.player.position.z - position.z)
+	var facing: float = arena.yaw + PI if is_player else visual.rotation.y
+	if not is_player and is_instance_valid(ai_controller.target_actor):
+		var target_position: Vector3 = ai_controller.target_actor.position
+		facing = atan2(target_position.x - position.x, target_position.z - position.z)
 	var jumping := false
 	if is_player:
 		var input := Input.get_vector("left", "right", "forward", "back") if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Vector2.ZERO
@@ -209,13 +213,18 @@ func begin_throw(initial: Vector3) -> void:
 	play_clip("Overhand Throw", 1.25, 0.08)
 
 func take_hit(head_hit := false) -> void:
-	if arena.finished:
+	if arena.finished or health <= 0:
 		return
 	health = maxi(0, health - 1)
 	health_changed.emit(health)
 	hit_received.emit(head_hit)
 	arena.message = tr("You were hit!") if is_player else tr("Opponent hit!")
 	if health == 0:
+		throw_delay = -1
+		mobility = ""
+		velocity = Vector3.ZERO
+		collision_layer = 0
+		play_clip("Death 01", 1.0, 0.12)
 		defeated.emit()
 	else:
 		mobility = ""
@@ -224,6 +233,8 @@ func take_hit(head_hit := false) -> void:
 		play_clip("Hit Head" if head_hit else "Hit Chest", 1.5, 0.06)
 
 func finish_round(won: bool) -> void:
+	if health <= 0:
+		return
 	mobility = ""
 	throw_delay = -1.0
 	velocity = Vector3.ZERO
@@ -305,10 +316,12 @@ func get_throw_origin() -> Vector3:
 	var origin := global_position + Vector3.UP * (0.8 if crouching else 1.35)
 	if hand >= 0:
 		origin = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
-	var forward: Vector3 = Vector3(-sin(arena.yaw), 0, -cos(arena.yaw)) if is_player else (arena.player.position - position).normalized()
+	var forward: Vector3 = Vector3(-sin(arena.yaw), 0, -cos(arena.yaw)) if is_player else visual.basis.z.normalized()
 	return origin + forward * 0.28
 
-func receive_projectile(point: Vector3) -> void:
+func receive_projectile(point: Vector3, source: Node3D = null) -> void:
+	if source != null and source.team_id == team_id:
+		return
 	var head_hit: bool = point.y >= global_position.y + body_shape.shape.height * 0.72
 	take_hit(head_hit)
 
