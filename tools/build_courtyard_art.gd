@@ -225,8 +225,26 @@ func _initialize() -> void:
 				for x in [-size.x * 0.43, 0, size.x * 0.43]:
 					box(group, "CrateStile", Vector3(x, 0, z * (size.z / 2 + 0.025)), Vector3(0.1, 0.95, 0.035), WOOD)
 		else:
-			box(group, "WallCoping", Vector3(0, size.y / 2 - 0.09, 0), Vector3(size.x + 0.06, 0.18, size.z + 0.06), CREAM)
-			box(group, "WallPlinth", Vector3(0, -size.y / 2 + 0.15, 0), Vector3(size.x + 0.025, 0.3, size.z + 0.025), CLAY)
+			# Keep the coping top above the wall, not exactly coplanar with it.
+			var cap_size := Vector3(size.x + 0.06, 0.18, size.z + 0.06)
+			var cap_at := Vector3(0, size.y / 2 - 0.065, 0)
+			var plinth_size := Vector3(size.x + 0.025, 0.3, size.z + 0.025)
+			var plinth_at := Vector3(0, -size.y / 2 + 0.15, 0)
+			if str(body.name).begins_with("NorthCore") or str(body.name).begins_with("SouthCore"):
+				# Butt against the perpendicular trim instead of overlapping its top face.
+				var cap_cut := size.z / 2 + 0.06
+				cap_size.x -= cap_cut
+				cap_at.x -= signf(body.position.x) * cap_cut / 2
+				var plinth_cut := size.z / 2 + 0.025
+				plinth_size.x -= plinth_cut
+				plinth_at.x -= signf(body.position.x) * plinth_cut / 2
+			if str(body.name).begins_with("WestCore") or str(body.name).begins_with("EastCore"):
+				cap_size.z += size.x / 2
+				cap_at.z += signf(body.position.z) * size.x / 4
+				plinth_size.z += size.x / 2
+				plinth_at.z += signf(body.position.z) * size.x / 4
+			box(group, "WallCoping", cap_at, cap_size, CREAM)
+			box(group, "WallPlinth", plinth_at, plinth_size, CLAY)
 			if "SpawnScreen" in body.name:
 				for side in [-1, 1]:
 					for z in range(-7, 8):
