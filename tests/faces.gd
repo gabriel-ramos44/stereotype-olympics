@@ -75,4 +75,5 @@ func run():
 	print("PASS: independent expressions, shared assets, blink recovery, impact priority and death")
 	arena.queue_free()
 	await create_timer(0.2).timeout
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

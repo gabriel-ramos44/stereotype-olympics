@@ -82,9 +82,9 @@ Gameplay is assembled in code; the current map geometry is stored in an editable
 
 
 ## Courtyard blockout
-The current level is `scenes/courtyard_blockout.tscn`, an editable, neutral 36 x 30 m layout. Its structure uses a roofless 12 x 10 m core, four 4 m-wide entrances, north/south flanks, 2.4 m-high spawn screens, and 1 m-high low covers. All structure is primitive geometry with matching box collisions, flat ground, no textures or decorative assets. Opposite halves have equivalent rotated arrangements; overhead space stays open for ballistic throws.
+The current level is `scenes/courtyard_blockout.tscn`, an editable, neutral 36 x 30 m layout. Its structure uses a roofless 12 x 10 m core, four 4 m-wide entrances, north/south flanks, 2.4 m-high spawn screens, and 1 m-high low covers. The core layout uses primitive geometry with matching box collisions; the composed level adds textured materials, modular buildings and background scenery. Opposite halves have equivalent rotated arrangements; overhead space stays open for ballistic throws.
 
-Named StaticBody3D pieces hold both their mesh and collider so moving a piece in the editor moves its collision with it. `TeamAStarts` and `TeamBStarts` contain three editable Marker3D starts each; `SupplyStarts` contains North/South/Center ammo positions. Gameplay reads markers directly. `india_environment.gd` contains bounds and small environment utilities, not a second copy of the geometry. Actor limits and AI goals use the same map bounds.
+Named StaticBody3D pieces hold both their mesh and collider so moving a piece in the editor moves its collision with it. `TeamAStarts` and `TeamBStarts` contain three editable Marker3D starts each; `SupplyStarts` contains North/South/Center ammo positions. Gameplay reads markers directly. `india_environment.gd` contains bounds and small environment utilities, not a second copy of the geometry. AI goals and supply planning use map bounds; actors are constrained by visible scenery collisions.
 
 The default match remains a duel; team_size now enables local 3v3 using these six markers. Team targeting and elimination rules are implemented; respawn and improved navigation remain future work. Existing AI retains local obstacle steering. The previous decorated map remains available in Git history.
 
@@ -112,3 +112,7 @@ All actors keep the same base mesh, skeleton and UV layout. The exported actor `
 The presentation component listens for hit/focus events. Charging/wind-up selects focused; blink temporarily overrides it for 0.12 s and restores the prior focus state; impact has priority for 0.35 s; defeated actors keep impact and stop blinking. Existing gameplay signals/state and team rules are preserved. No per-frame facial processing, extra face meshes, decal or transparent body pass are used. Textures, atlas, shader and geometry are shared; ShaderMaterial uniforms are independent per character. Additional skin presets require a compatible clean source and the same UV convention; no support for arbitrary unrelated character topology is implied.
 
 Run `tests/faces.gd` with a window for neutral/blink, impact/neutral and focused/neutral captures, independent state/shared-asset assertions, focus restoration after blinking, impact priority and defeat handling. Gameplay regressions are covered by the existing smoke/team/movement/UI suites.
+
+## Reliable test execution
+
+Use the bounded runner described in [docs/TESTING.md](docs/TESTING.md). Edit arena geometry and markers in scenes/environment/courtyard_structure.tscn; the composed level inherits this structure. The art builder reads only that source and generates stable resource IDs.

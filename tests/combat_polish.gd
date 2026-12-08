@@ -37,4 +37,5 @@ func run():
 	assert(arena.opponent.ai_controller.ai_goal != previous_goal)
 	assert(arena.opponent.position.x >= arena.environment_builder.PLAY_AREA.position.x and arena.opponent.position.x <= arena.environment_builder.PLAY_AREA.end.x)
 	print("PASS: hand origin, head/body classification, equal damage, camera recovery, timed release, AI movement")
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

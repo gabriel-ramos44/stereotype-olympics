@@ -62,4 +62,5 @@ func run():
 	print("PASS: facade seams closed on four sides and rear building volumes cover elevated views")
 	arena.queue_free()
 	await create_timer(0.2).timeout
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

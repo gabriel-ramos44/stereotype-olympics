@@ -162,6 +162,8 @@ func _physics_process(delta: float) -> void:
 			coyote_time = 0
 			jump_buffer = 0
 	else:
+		crouching = not can_stand()
+		set_low_profile(crouching)
 		desired = ai_controller.tick(self, delta)
 		if not mobility.is_empty():
 			process_mobility(delta)
@@ -293,7 +295,7 @@ func process_mobility(delta: float) -> void:
 	if mobility_time <= 0 or blocked:
 		var was_slide := mobility == "Slide"
 		mobility = ""
-		crouching = not can_stand() or Input.is_action_pressed("crouch")
+		crouching = not can_stand() or (is_player and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("crouch"))
 		set_low_profile(crouching)
 		if was_slide and not crouching and is_on_floor():
 			play_clip("Slide Exit", 2.5, 0.08)

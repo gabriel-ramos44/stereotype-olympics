@@ -24,4 +24,5 @@ func run():
 	print("PASS: pickup stays visible during cooldown and returns opaque")
 	arena.queue_free()
 	await process_frame
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

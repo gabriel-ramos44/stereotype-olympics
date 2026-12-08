@@ -69,4 +69,5 @@ func run():
 	arena.queue_free()
 	await process_frame
 	await process_frame
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

@@ -72,4 +72,5 @@ func run():
 	print("PASS: 3v3 roster, hostile targets, friendly fire filtering, eliminated actors, team victory/defeat, team supply costs")
 	arena.queue_free()
 	await create_timer(0.2).timeout
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

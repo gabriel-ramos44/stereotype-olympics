@@ -52,4 +52,5 @@ func run() -> void:
 	assert(player.current_clip == "Death 01")
 	assert(arena.opponent.current_clip == "Celebration")
 	print("PASS: directional locomotion, braking, sprint, crouch, jump, throw timing, hit, death, celebration")
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

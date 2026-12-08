@@ -358,7 +358,7 @@ func _initialize() -> void:
 	for x in [-16.7, 16.7]:
 		box(art, "PavingEdge", Vector3(x, 0.012, 0), Vector3(1.8, 0.02, 29.5), Color("bb9c78"))
 	# Dress existing gameplay walls and covers without changing their collision envelopes.
-	var layout = load("res://scenes/courtyard_blockout.tscn").instantiate()
+	var layout = load("res://scenes/environment/courtyard_structure.tscn").instantiate()
 	for body in layout.get_children():
 		if not body is StaticBody3D or body.name == "Floor" or "Boundary" in body.name:
 			continue
@@ -409,6 +409,14 @@ func _initialize() -> void:
 	var packed := PackedScene.new()
 	packed.pack(art)
 	var error := ResourceSaver.save(packed, "res://scenes/environment/courtyard_art.tscn")
-	assert(error == OK)
+	if error != OK:
+		push_error("Could not save courtyard art: %s" % error_string(error))
+		art.free()
+		quit(1)
+		return
+	if not preload("res://tools/stabilize_scene_text.gd").normalize("res://scenes/environment/courtyard_art.tscn"):
+		art.free()
+		quit(1)
+		return
 	art.free()
 	quit()

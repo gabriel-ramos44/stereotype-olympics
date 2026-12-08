@@ -45,4 +45,5 @@ func run():
 	print("PASS: shared animations, delayed release, actual-origin ballistic target, wall suppression and ammo")
 	arena.queue_free()
 	await process_frame
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

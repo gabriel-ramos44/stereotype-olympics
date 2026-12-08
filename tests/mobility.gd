@@ -105,4 +105,5 @@ func run() -> void:
 	assert(player.health == 2)
 	assert(player.mobility.is_empty())
 	print("PASS: dodge distance, cooldown, roll, slide, capsule clearance, wall collision, hit interruption")
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

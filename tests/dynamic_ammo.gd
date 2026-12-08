@@ -41,4 +41,5 @@ func run():
 	await physics_frame
 	assert(not director.choose(first), "Never relax safety when every candidate is blocked")
 	print("PASS: eight candidates, spaced previews, player exclusion at activation, stable active pickups")
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)

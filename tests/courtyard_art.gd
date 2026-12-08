@@ -64,4 +64,5 @@ func run():
 	root.get_texture().get_image().save_png("res://tests/roof-backing.png")
 	arena.queue_free()
 	await create_timer(0.2).timeout
-	quit()
+	print("TEST_RESULT: PASS")
+	quit(0)
