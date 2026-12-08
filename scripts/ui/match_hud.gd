@@ -13,6 +13,7 @@ var sound: AudioStreamPlayer
 var capture_hint: PanelContainer
 var crosshair: Label
 var previous_health := 3
+var ammo_label: Label
 
 func label(text: String, font_size := 18, color := Sports.INK) -> Label:
 	var item := Label.new()
@@ -44,6 +45,12 @@ func _ready() -> void:
 	add_child(sound)
 	hearts = Hearts.new()
 	place(hearts, Vector2.ZERO, Vector2(28, 28), Vector2(156, 58))
+	var ammo_panel := PanelContainer.new()
+	place(ammo_panel, Vector2.ZERO, Vector2(28, 94), Vector2(156, 40))
+	ammo_panel.add_theme_stylebox_override("panel", Sports.panel(Sports.BLUE, 0.22))
+	ammo_label = label("", 14)
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ammo_panel.add_child(ammo_label)
 	power = Ribbon.new()
 	place(power, Vector2.ZERO, Vector2.ZERO, Vector2(236, 52))
 	power.modulate.a = 0
@@ -90,6 +97,7 @@ func refresh_health() -> void:
 	previous_health = hearts.health
 
 func _process(delta: float) -> void:
+	ammo_label.text = tr("Ammo: %d / %d") % [arena.player.ammo, arena.player.MAX_AMMO] if arena.player.ammo > 0 else tr("Refill in %.0fs") % maxf(0, arena.player.EMERGENCY_DELAY - arena.player.empty_time)
 	power.amount = arena.charge
 	var feet: Vector2 = arena.camera.unproject_position(arena.player.global_position)
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -109,5 +117,3 @@ func _process(delta: float) -> void:
 		result.modulate.a = 0
 		create_tween().tween_property(result, "modulate:a", 1.0, 0.2)
 		play_sound("confirmation_001")
-
-

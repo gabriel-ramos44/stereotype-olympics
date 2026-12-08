@@ -27,3 +27,6 @@ Inspecionar HUD ocioso (só corações), perda de vida, força em vários nívei
 
 ## Idioma
 Todos os textos apresentados no jogo devem estar em inglês. Strings de origem legíveis em inglês devem passar por `tr()` nos pontos de apresentação/definição, preparando a localização futura sem adicionar idiomas ou seletor agora. Não concatenar fragmentos de frases traduzíveis. Documentação interna pode permanecer em português.
+
+## Munição limitada
+Com a mecânica de munição aprovada, o HUD também pode mostrar um contador compacto de munição do jogador local, abaixo dos corações. Usar a mesma transparência e o texto em inglês. Com zero cargas, substituir o contador pelo tempo até a recuperação de emergência. Não mostrar munição inimiga nem adicionar listas de comandos ou alertas permanentes. Coletas são indicadas pelos objetos no cenário, sem marcadores que ocupem o HUD.

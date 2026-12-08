@@ -15,6 +15,7 @@ var charging := false
 var cooldown := 0.0
 var finished := false
 var message: String = tr("Hold the left mouse button and release to throw.")
+var pickups: Array[Area3D] = []
 var hud: CanvasLayer
 
 
@@ -36,6 +37,12 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 72
 	add_child(camera)
+	for at in [Vector3(-7, 0, -5), Vector3(7, 0, 5), Vector3(0, 0, 0)]:
+		var pickup := preload("res://scripts/ammo_pickup.gd").new()
+		pickup.arena = self
+		pickup.position = at
+		add_child(pickup)
+		pickups.append(pickup)
 	build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -240,3 +247,13 @@ func refresh_hud() -> void:
 
 
 
+
+func nearest_ammo(origin: Vector3) -> Node3D:
+	var best: Node3D
+	var distance := INF
+	for pickup in pickups:
+		var candidate := origin.distance_squared_to(pickup.position)
+		if pickup.cooldown <= 0 and candidate < distance:
+			best = pickup
+			distance = candidate
+	return best
