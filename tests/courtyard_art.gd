@@ -10,7 +10,7 @@ func run():
 		actor.set_physics_process(false)
 	arena.get_node("AmmoDirector").set_physics_process(false)
 	var art = arena.environment_builder.get_node("CourtyardArt")
-	assert(art.find_children("*", "CollisionObject3D", true, false).is_empty(), "Dressing must not change gameplay collision")
+	assert(not art.find_children("ArchitectureCollision", "StaticBody3D", true, false).is_empty(), "Architecture needs collision")
 	var caps: Array[Node] = art.find_children("WallCoping", "MeshInstance3D", true, false)
 	for cap in caps:
 		var bounds: AABB = cap.global_transform * cap.get_aabb()
@@ -27,7 +27,7 @@ func run():
 	arena.camera.look_at(Vector3(6, 2.8, 9))
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tests/courtyard-art.png")
-	print("PASS: scenery remains separate from collision; visible objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), "; draw calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("PASS: scenery has architecture collision; visible objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), "; draw calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	for index in range(3):
 		arena.camera.position = [Vector3(-9, 8, -8), Vector3(-3, 7, -8), Vector3(-9, 6, -1)][index]
 		arena.camera.look_at(Vector3(-5.8, 2.2, -4.7))

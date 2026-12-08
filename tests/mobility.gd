@@ -88,12 +88,15 @@ func run() -> void:
 	assert(player.can_stand())
 	assert(player.body_shape.shape.height > 1.7)
 	# Dodging toward a wall cannot pass through it.
-	player.position = Vector3(17.0, 0.01, 12)
+	player.position = Vector3(17.0, 0.01, 10)
+	var wall_ray := PhysicsRayQueryParameters3D.create(Vector3(17, 1, 10), Vector3(22, 1, 10), 1)
+	var wall_hit = player.get_world_3d().direct_space_state.intersect_ray(wall_ray)
+	assert(not wall_hit.is_empty(), "Visible facade must close the lane")
 	player.mobility_cooldown = 0
 	await wait_frames(4)
 	await tap("dodge_right")
 	await wait_frames(30)
-	assert(player.position.x <= arena.environment_builder.PLAY_AREA.end.x - 0.4)
+	assert(player.position.x <= wall_hit.position.x - 0.35, "Dodge must stop at the actual facade")
 	assert(player.mobility.is_empty())
 	# A hit interrupts a maneuver and still inflicts damage.
 	player.mobility_cooldown = 0

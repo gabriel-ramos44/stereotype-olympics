@@ -1,4 +1,4 @@
-# Rebuilds the editable, visual-only dressing. Run with Godot --headless --script tools/build_courtyard_art.gd.
+# Rebuilds the editable scenery and static collision. Run with Godot --headless --script tools/build_courtyard_art.gd.
 extends SceneTree
 const KENNEY := "res://assets/kenney_modular-buildings/Models/GLB format/"
 const PROPS := "res://assets/Street Props pack(PH)/Street Props pack(PH)/"
@@ -73,7 +73,69 @@ func model(parent: Node3D, path: String, at: Vector3, height: float, color: Colo
 		mesh.scale *= factor
 		if color.a > 0:
 			mesh.material_override = surface(color)
+	if path.begins_with(PROPS):
+		prop_collision(node, path.get_file())
+	elif path.get_file().begins_with("building-sample" ):
+		architecture_collision(node)
 	return node
+func architecture_collision(node: Node3D) -> void:
+	# Static low-poly architecture: retain openings, balconies and roof silhouettes.
+	var body := StaticBody3D.new()
+	body.name = "ArchitectureCollision"
+	attach(body, node)
+	for mesh in node.find_children("*", "MeshInstance3D", true, false):
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_trimesh_shape()
+		var relative: Transform3D = mesh.transform
+		var ancestor = mesh.get_parent()
+		while ancestor != node:
+			relative = ancestor.transform * relative
+			ancestor = ancestor.get_parent()
+		shape.transform = relative
+		attach(shape, body)
+func prop_collision(node: Node3D, asset: String) -> void:
+	var bounds := AABB()
+	var first := true
+	for mesh in node.find_children("*", "MeshInstance3D", true, false):
+		var extent: AABB = mesh.transform * mesh.get_aabb()
+		bounds = extent if first else bounds.merge(extent)
+		first = false
+	var body := StaticBody3D.new()
+	body.name = "PropCollision"
+	attach(body, node)
+	var collider := CollisionShape3D.new()
+	collider.position = bounds.get_center()
+	if asset == "wire pole.obj":
+		# Measure only the lower trunk; the crossarm must not widen the walk blocker.
+		var trunk := AABB()
+		var found := false
+		for mesh in node.find_children("*", "MeshInstance3D", true, false):
+			for index in mesh.mesh.get_surface_count():
+				for vertex in mesh.mesh.surface_get_arrays(index)[Mesh.ARRAY_VERTEX]:
+					var point: Vector3 = mesh.transform * vertex
+					if point.y > bounds.position.y + bounds.size.y * 0.55:
+						continue
+					if not found:
+						trunk = AABB(point, Vector3.ZERO)
+						found = true
+					else:
+						trunk = trunk.expand(point)
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = maxf(trunk.size.x, trunk.size.z) / 2
+		cylinder.height = bounds.size.y
+		collider.position.x = trunk.get_center().x
+		collider.position.z = trunk.get_center().z
+		collider.shape = cylinder
+	elif asset in ["barrel.obj", "flower pot.obj"]:
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = maxf(bounds.size.x, bounds.size.z) / 2
+		cylinder.height = bounds.size.y
+		collider.shape = cylinder
+	else:
+		var shape := BoxShape3D.new()
+		shape.size = bounds.size
+		collider.shape = shape
+	attach(collider, body)
 func facade(at: Vector3, width: float, _height: float, angle: float, _color: Color, index: int) -> void:
 	var house := Node3D.new()
 	house.name = "Facade%02d" % index
@@ -253,6 +315,7 @@ func _initialize() -> void:
 	for child in art.get_children():
 		if str(child.name).begins_with("Facade"):
 			bake_facade(child)
+			architecture_collision(child)
 	var packed := PackedScene.new()
 	packed.pack(art)
 	var error := ResourceSaver.save(packed, "res://scenes/environment/courtyard_art.tscn")

@@ -1,6 +1,6 @@
 # Ambientação do pátio
 
-A cena `scenes/courtyard_blockout.tscn` mantém o piso, limites, coberturas, colisões e marcadores usados pela partida. Sua instância `scenes/environment/courtyard_art.tscn` contém somente apresentação: fachadas, detalhes dos muros, caixas, toldos, caixas d’água, postes e cabos.
+A cena `scenes/courtyard_blockout.tscn` mantém o piso, limites, coberturas, colisões e marcadores usados pela partida. Sua instância `scenes/environment/courtyard_art.tscn` contém apresentação e colisões estáticas associadas aos modelos: fachadas, detalhes dos muros, caixas, toldos, caixas d’água, postes e cabos.
 
 Direção: bairro estilizado em areia, terracota e madeira, com pequenos acentos em verde azulado. Volumes altos ficam fora da área jogável. Não cobrir o centro nem estreitar as quatro entradas, as rotas laterais ou os acessos às coletas. Os adereços pequenos permanecem junto ao perímetro, fora da circulação principal. Postes ficam destacados das fachadas nas laterais, ligados por cabos tubulares estáticos com flecha; fios não podem ficar embutidos nos prédios. Variar número de andares, tipos de abertura, recuos e coberturas, em vez de repetir uma fachada única. A primeira passagem prioriza silhuetas e leitura; ainda não reproduz o acabamento pintado da referência.
 
@@ -17,6 +17,6 @@ As fachadas podem ser movidas como unidades na cena de arte. Suas superfícies s
 --headless --path . --script tools/build_courtyard_art.gd
 ```
 
-Isso sobrescreve a cena de arte. Não altera as colisões da arena. Cabos e detalhes são estáticos; nada é gerado ou atualizado por frame durante a partida.
+Isso sobrescreve a cena de arte. Reconstrói também as colisões dos prédios e dos adereços. A arquitetura modular usa malhas côncavas estáticas de baixa complexidade para respeitar silhuetas e aberturas; postes usam cilindros ajustados ao tronco e barris/vasos/caixas usam cilindros ou caixas. Cabos e detalhes decorativos altos ficam sem colisão. Não recolocar os limites invisíveis do blockout nem limitar a posição do personagem por coordenadas; o retângulo PLAY_AREA serve apenas ao planejamento da IA e das coletas. Cabos e detalhes são estáticos; nada é gerado ou atualizado por frame durante a partida.
 
-Validar com `tests/blockout.gd` (inícios, conexões, entradas e coletas), `tests/courtyard_art.gd` (separação de colisão e vista de apresentação) e testes de combate/equipes. As capturas ficam em `tests/` e não devem ser versionadas.
+Validar com `tests/blockout.gd` (inícios, conexões, entradas e coletas), `tests/courtyard_art.gd` (colisões da arquitetura, encaixes e vista de apresentação) `tests/scenery_collision.gd` (movimento contra poste/prédio e impacto real de projétil), e testes de combate/equipes. As capturas ficam em `tests/` e não devem ser versionadas.
