@@ -34,6 +34,14 @@ func run():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://tests/wall-coping-%d.png" % index)
 	print("PASS: coping clears wall tops and has no overlapping corner faces")
+	var corner_index := 0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			arena.camera.position = Vector3(sx * 14.5, 3.2, sz * 10.5)
+			arena.camera.look_at(Vector3(sx * 18.5, 2.8, sz * 15.5))
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://tests/map-corner-%d.png" % corner_index)
+			corner_index += 1
 	arena.queue_free()
 	await create_timer(0.2).timeout
 	quit()

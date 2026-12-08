@@ -39,6 +39,12 @@ func run():
 	arena.player.position = Vector3(-17.5, 0.05, 0)
 	contact = arena.player.move_and_collide(Vector3.LEFT * 3)
 	assert(contact != null and contact.get_collider().name == "ArchitectureCollision", "Visible building must stop the player")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			arena.player.position = Vector3(sx * 16, 0.05, sz * 13)
+			contact = arena.player.move_and_collide(Vector3(sx * 5, 0, sz * 5))
+			assert(contact != null and str(contact.get_collider().get_parent().name).begins_with("FacadeCorner"), "Every diagonal exit must be closed by visible corner architecture")
+	print("PASS: all four corner buildings block diagonal character movement")
 	print("PASS: prop collision queries, character blocked by pole and building, actual projectile impacts pole, no old invisible perimeter")
 	arena.queue_free()
 	await create_timer(0.2).timeout

@@ -161,6 +161,16 @@ func facade(at: Vector3, width: float, _height: float, angle: float, _color: Col
 		model(house, KENNEY + "roof-flat-top.glb", Vector3(width * 0.12, floors * floor_height + 2.0, -3.0), 0.55)
 	if index % 3 == 0:
 		model(house, KENNEY + "detail-ac-b.glb", Vector3(width * 0.33, 2.1, -0.08), 0.5)
+func corner_building(at: Vector3, angle: float, index: int) -> void:
+	var corner := Node3D.new()
+	corner.name = "FacadeCorner%d" % index
+	corner.position = at
+	corner.rotation.y = angle
+	attach(corner, art)
+	var modules := ["building-corner-bottom", "building-corner-window-sill", "building-corner-window-top-round"]
+	for floor_index in range(3):
+		model(corner, KENNEY + modules[floor_index] + ".glb", Vector3(0, floor_index * 1.875, 0), 1.875)
+	model(corner, KENNEY + "roof-flat-top.glb", Vector3(0, 5.625, 0), 0.64)
 func cable(a: Vector3, b: Vector3) -> void:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -254,6 +264,12 @@ func _initialize() -> void:
 	for i in range(5):
 		facade(Vector3(-18.5, 0, -12 + i * 6), 5.9, 6.5 + (i % 3) * 1.3, PI / 2, SAND, i + 14)
 		facade(Vector3(18.5, 0, 12 - i * 6), 5.9, 7.2 + (i % 2) * 1.7, -PI / 2, CLAY if i % 2 == 0 else CREAM, i + 19)
+	# Visible corner volumes overlap the ends of both facade rows to close diagonal exits.
+	var corner_index := 0
+	for x in [-18.5, 18.5]:
+		for z in [-15.5, 15.5]:
+			corner_building(Vector3(x, 0, z), 0.0 if z < 0 else PI, corner_index)
+			corner_index += 1
 	for x in [-16.9, 16.9]:
 		for z in [-12.5, 12.5]:
 			model(art, PROPS + "wire pole.obj", Vector3(x, 0, z), 7.5, WOOD)
