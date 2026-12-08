@@ -74,49 +74,54 @@ func model(parent: Node3D, path: String, at: Vector3, height: float, color: Colo
 		if color.a > 0:
 			mesh.material_override = surface(color)
 	return node
-func facade(at: Vector3, width: float, height: float, angle: float, color: Color, index: int) -> void:
+func facade(at: Vector3, width: float, _height: float, angle: float, _color: Color, index: int) -> void:
 	var house := Node3D.new()
 	house.name = "Facade%02d" % index
 	house.position = at
 	house.rotation.y = angle
 	attach(house, art)
-	box(house, "Plaster", Vector3(0, height / 2, -2), Vector3(width, height, 4), color)
-	box(house, "StoneBase", Vector3(0, 0.35, 0.04), Vector3(width, 0.7, 0.12), color.darkened(0.22))
-	for level in range(1, ceili(height / 2.8)):
-		var y := level * 2.8
-		box(house, "Cornice", Vector3(0, y - 0.12, 0.12), Vector3(width + 0.16, 0.18, 0.35), CREAM)
-		for x in [-width * 0.28, width * 0.28]:
-			model(house, KENNEY + "window-brown.glb", Vector3(x, y + 0.35, 0.12), 1.1)
-			box(house, "WindowSill", Vector3(x, y + 0.30, 0.14), Vector3(1.12, 0.12, 0.32), CREAM)
-	box(house, "RoofLedge", Vector3(0, height, 0), Vector3(width + 0.4, 0.3, 4.4), CREAM)
-	box(house, "Parapet", Vector3(0, height + 0.3, -0.05), Vector3(width, 0.45, 0.22), color)
-	model(house, KENNEY + "door-brown.glb", Vector3(-width * 0.22, 0, 0.12), 2.1)
-	model(house, KENNEY + "window-brown-wide.glb", Vector3(width * 0.23, 0.95, 0.12), 0.95)
-	if index % 2 == 0:
-		var awning := box(house, "CanvasAwning", Vector3(0, 2.6, 0.6), Vector3(width * 0.8, 0.10, 1.2), TEAL if index % 4 == 0 else CLAY)
-		awning.rotation.x = 0.16
-		box(house, "CanvasHem", Vector3(0, 2.43, 1.16), Vector3(width * 0.8, 0.24, 0.07), TEAL if index % 4 == 0 else CLAY)
+	# Use the complete modules, including recessed glazing, sills and architectural trim.
+	var ground := ["building-door-window", "building-window-door-window-round", "building-edges-door", "building-door-window-narrow"]
+	var upper := ["building-window-balcony", "building-windows-round", "building-window-awnings", "building-windows-sills", "building-window-wide-sill", "building-windows-high-top-round"]
+	var floors: int = [2, 3, 1, 2, 3, 2, 1][index % 7]
+	var floor_height := 2.8
+	for floor_index in floors:
+		var piece: String = ground[index % ground.size()] if floor_index == 0 else upper[(index + floor_index * 2) % upper.size()]
+		var module := model(house, KENNEY + piece + ".glb", Vector3(0, floor_index * floor_height, -2.45), floor_height)
+		module.scale.x = width / (floor_height / 0.625)
+	var roof_kind: String = ["roof-flat-top", "roof-flat-border-corner", "roof-flat-awning-a", "roof-flat-border-straight", "roof-flat-awning-c"][index % 5]
+	var roof := model(house, KENNEY + roof_kind + ".glb", Vector3(0, floors * floor_height, -2.45), 0.952)
+	roof.scale.x = width / 4.48
+	if index % 4 == 1:
+		# Recessed rooftop room creates a stepped silhouette instead of another identical floor.
+		var room := model(house, KENNEY + "building-corner-window-top-round.glb", Vector3(width * 0.12, floors * floor_height + 0.35, -3.0), 1.65)
+		room.scale.x = 0.85
+		model(house, KENNEY + "roof-flat-top.glb", Vector3(width * 0.12, floors * floor_height + 2.0, -3.0), 0.55)
 	if index % 3 == 0:
-		model(house, KENNEY + "detail-ac-a.glb", Vector3(width * 0.34, 2.9, 0.25), 0.48)
+		model(house, KENNEY + "detail-ac-b.glb", Vector3(width * 0.33, 2.1, -0.08), 0.5)
 func cable(a: Vector3, b: Vector3) -> void:
-	# One static mesh per cable; no frame updates or rope simulation.
-	var mesh := SurfaceTool.new()
-	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(12):
-		var t := float(i) / 12
-		var u := float(i + 1) / 12
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(24):
+		var t := float(i) / 24
+		var u := float(i + 1) / 24
 		var p := a.lerp(b, t) - Vector3.UP * sin(t * PI) * 0.6
 		var q := a.lerp(b, u) - Vector3.UP * sin(u * PI) * 0.6
-		var side := (b-a).normalized().cross(Vector3.UP) * 0.018
-		for point in [p-side, q-side, p+side, p+side, q-side, q+side]:
-			mesh.add_vertex(point)
-	mesh.generate_normals()
+		var direction := (q - p).normalized()
+		var side := direction.cross(Vector3.UP).normalized()
+		var up := side.cross(direction).normalized()
+		for j in range(6):
+			var angle := TAU * j / 6.0
+			var next := TAU * (j + 1) / 6.0
+			var r := (side * cos(angle) + up * sin(angle)) * 0.027
+			var v := (side * cos(next) + up * sin(next)) * 0.027
+			for point in [p+r, q+r, p+v, p+v, q+r, q+v]:
+				builder.add_vertex(point)
+	builder.generate_normals()
 	var node := MeshInstance3D.new()
 	node.name = "UtilityCable"
-	node.mesh = mesh.commit()
-	var mat := surface(WOOD).duplicate()
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	node.material_override = mat
+	node.mesh = builder.commit()
+	node.material_override = surface(Color("252c30"))
 	attach(node, art)
 func bake_facade(house: Node3D) -> void:
 	# Bake static surfaces by material inside each facade, retaining per-building editing/culling.
@@ -175,6 +180,10 @@ func _initialize() -> void:
 	art.name = "CourtyardArt"
 	tank(Vector3(-10, 7.3, 18))
 	tank(Vector3(10, 7.8, -18))
+	for z in [-24.0, 24.0]:
+		for x in [-12.0, 6.0]:
+			var distant := model(art, KENNEY + ("building-sample-tower-c.glb" if x < 0 else "building-sample-house-c.glb"), Vector3(x, 0, z), 12.0 if x < 0 else 10.0)
+			distant.rotation.y = PI if z > 0 else 0.0
 	# All large scenery sits beyond the original collision boundary.
 	for i in range(7):
 		var x := -15.0 + i * 5.0
@@ -183,10 +192,13 @@ func _initialize() -> void:
 	for i in range(5):
 		facade(Vector3(-18.5, 0, -12 + i * 6), 5.9, 6.5 + (i % 3) * 1.3, PI / 2, SAND, i + 14)
 		facade(Vector3(18.5, 0, 12 - i * 6), 5.9, 7.2 + (i % 2) * 1.7, -PI / 2, CLAY if i % 2 == 0 else CREAM, i + 19)
-	for x in [-18.5, 18.5]:
-		for z in [-15.5, 15.5]:
+	for x in [-16.9, 16.9]:
+		for z in [-12.5, 12.5]:
 			model(art, PROPS + "wire pole.obj", Vector3(x, 0, z), 7.5, WOOD)
-		cable(Vector3(x, 7.0, -15.5), Vector3(x, 7.0, 15.5))
+		cable(Vector3(x, 7.0, -12.5), Vector3(x, 7.0, 12.5))
+	for z in [-12.5, 12.5]:
+		for offset in [-0.28, 0.0, 0.28]:
+			cable(Vector3(-16.9, 7.0, z + offset), Vector3(16.9, 7.0, z + offset))
 	for z in [-15.1, 15.1]:
 		for x in [-10.0, 10.0]:
 			model(art, PROPS + "barrel.obj", Vector3(x, 0, z), 0.85, TEAL)
@@ -217,9 +229,8 @@ func _initialize() -> void:
 			box(group, "WallPlinth", Vector3(0, -size.y / 2 + 0.15, 0), Vector3(size.x + 0.025, 0.3, size.z + 0.025), CLAY)
 			if "SpawnScreen" in body.name:
 				for side in [-1, 1]:
-					for z in [-2.7, 0, 2.7]:
-						var inset := box(group, "PaintedPanel", Vector3(side * (size.x / 2 + 0.008), 0.1, z), Vector3(0.02, 1.3, 1.7), TEAL)
-						inset.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					for z in range(-7, 8):
+						box(group, "CeramicBorder", Vector3(side * (size.x / 2 + 0.012), 0.8, z * 0.5), Vector3(0.025, 0.22, 0.44), TEAL if z % 2 == 0 else CREAM)
 	layout.free()
 	for child in art.get_children():
 		if str(child.name).begins_with("Facade"):
