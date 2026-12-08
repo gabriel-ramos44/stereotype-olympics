@@ -54,11 +54,12 @@ func run():
 	assert(rival.ammo == 2, "AI must walk to and collect ammo")
 	arena.finished = true
 	var old_cooldown: float = pickup.cooldown
-	await create_timer(0.1).timeout
+	await create_timer(0.35).timeout
 	assert(pickup.cooldown == old_cooldown)
 	print("PASS: starting ammo, release/cancellation, emergency, cap, pickup cooldown/respawn, AI collection, round freeze")
 	arena.queue_free()
 	await process_frame
 	await process_frame
 	quit()
+
 
