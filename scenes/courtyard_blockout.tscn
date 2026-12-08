@@ -11,6 +11,8 @@
 
 [ext_resource type="Texture2D" path="res://assets/freestylized_textures/sky_105_2k/sky_105_2k.png" id="6_panorama"]
 
+[ext_resource type="PackedScene" path="res://scenes/environment/india_exterior_ground.tscn" id="7_exterior"]
+
 [sub_resource type="PanoramaSkyMaterial" id="Panorama_courtyard"]
 panorama = ExtResource("6_panorama")
 
@@ -24,6 +26,15 @@ background_color = Color(0.56, 0.70, 0.68, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.73, 0.80, 0.88, 1)
 ambient_light_energy = 0.42
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.65, 0.55, 0.41, 1)
+fog_light_energy = 0.85
+fog_density = 0.95
+fog_depth_begin = 38.0
+fog_depth_end = 115.0
+fog_depth_curve = 1.6
+fog_sky_affect = 0.12
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_damdh"]
 albedo_texture = ExtResource("3_ground")
@@ -375,3 +386,5 @@ position = Vector3(9, 0, 0)
 position = Vector3(0, 0, -2.5)
 
 [node name="CourtyardArt" parent="." instance=ExtResource("2_art")]
+
+[node name="IndiaExteriorGround" parent="." instance=ExtResource("7_exterior")]

@@ -32,3 +32,11 @@ O céu usa o panorama local `sky_105_2k/sky_105_2k.png` com `PanoramaSkyMaterial
 `tools/build_city_backdrop.gd` cria duas camadas de prédios remotos com distribuição/altura determinísticas, terraços e volumes recuados. Camada próxima com janelas e cornijas simples; distante com tons atmosféricos de menor contraste. A geometria é consolidada em duas malhas/material opacos, sem física, sem sombra projetada e sem atualização durante o jogo. Não usar essas construções como limites da arena: os prédios próximos com colisão continuam delimitando a partida.
 
 O construtor principal salva essas malhas na cena. A vista de teste passou de 671 para 665 chamadas de desenho ao substituir os antigos quatro edifícios de fundo detalhados pelas duas camadas. Isso não representa benchmark de FPS: a cidade ampliada ainda adiciona triângulos e o panorama ocupa memória.
+
+## Terreno externo e névoa da Índia
+
+A instância `IndiaExteriorGround` é exclusiva de `courtyard_blockout.tscn`: um plano opaco de dois triângulos reutiliza a textura do piso, ligeiramente abaixo da arena para evitar z-fighting. Cobre os espaços entre as construções externas. Não tem física, sombras projetadas ou processamento por frame; não amplia a área jogável.
+
+O Environment local usa névoa de profundidade estática bege-marrom: início 38 m, término 115 m, curva 1.6 e intensidade máxima 0.95. Altura/névoa volumétrica e partículas não são usadas. O efeito sobre o céu é limitado a 0.12 para preservar suas nuvens e a intenção amarelada. A progressão depende da distância à câmera; não se trata de um volume que acompanha o perímetro exato da arena. Os parâmetros pertencem somente à cena deste level.
+
+`tests/india_haze.gd` verifica em imagens renderizadas que um objeto próximo mantém sua cor e um objeto distante sofre a névoa. `tests/courtyard_art.gd` inclui uma captura elevada olhando para fora. Na vista de comparação, o plano acrescentou uma chamada de desenho (665 → 666); não foi feito benchmark de FPS.
