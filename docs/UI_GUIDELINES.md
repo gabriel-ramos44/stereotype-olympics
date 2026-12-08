@@ -1,0 +1,26 @@
+# Diretrizes de interface — Stereotype Olympics
+
+Direção aprovada: inspiração Wii Sports / Frutiger Aero, com identidade própria, transparência e informação mínima. Estas regras substituem a proposta anterior de placares, títulos e comandos permanentes.
+
+## HUD de jogo
+- Somente a vida do jogador local: três corações, no canto superior esquerdo, em uma cápsula pequena de vidro translúcido. Cada acerto retira um coração; vida do oponente permanece oculta.
+- Medidor de força centralizado abaixo/atrás dos pés do personagem, acompanhando sua posição projetada e respeitando as margens da tela. Somente ao carregar o lançamento, desaparecendo suavemente ao soltar. Formato de fita curva: começo fino e ponta mais larga, inspirado na referência fornecida pelo usuário. Progressão verde → amarelo → laranja → vermelho; sem painel, porcentagem ou rótulo permanente.
+- Não mostrar previsão de trajetória, pontos no mundo, placares, título/local, lista de controles, notificações repetitivas ou painel de esquiva durante a partida. Mira discreta é permitida.
+- Ajuda contextual apenas quando necessária: por exemplo, cursor liberado. Resultado aparece ao fim da partida com ação clara para jogar novamente.
+
+## Linguagem visual
+- Vidro branco/azulado translúcido: cenário visível através das superfícies. Brilho superior suave, contornos azul-celeste finos, cantos arredondados e sombras discretas. Evitar grandes áreas brancas opacas.
+- Paleta central: texto #23455C; azul #208FCA; bordas #8CC8E5. Corações em coral/rosa com contorno claro; vazios devem ter preenchimento reduzido e contorno legível.
+- Preservar espaço livre para a ação. Não adicionar um painel ou rótulo quando um símbolo contextual basta. Evitar contornos pretos grossos e ornamentos chamativos.
+- Transparência deve preservar legibilidade de texto e estados sobre áreas claras e escuras. Painéis de resultado podem ter mais opacidade que elementos decorativos.
+
+## Interação e implementação
+- Transições curtas (0,15–0,25 s), suaves, sem bloquear o jogo. Sons discretos e pontuais. Botões com normal, hover, pressionado e foco.
+- Margens seguras de pelo menos 24 px em 1280 × 720. Ancorar à borda ou centro e verificar redimensionamento.
+- Tema compartilhado: `scripts/ui/sports_theme.gd`. HUD: `scripts/ui/match_hud.gd`. Corações: `scripts/ui/player_hearts.gd`. Fita de força: `scripts/ui/power_ribbon.gd`.
+- Reutilizar os packs locais Kenney UI Pack, Input Prompts e Interface Sounds quando necessários; preservar License.txt CC0. Controles nativos e desenho vetorial em Godot são adequados para elementos específicos do HUD.
+- Estado de vida, força e combate pertence à arena/personagens; HUD só apresenta. Vida máxima atual: três acertos por participante. Nenhuma mecânica extra deve ser adicionada em tarefas visuais sem solicitação.
+
+## Verificação
+Inspecionar HUD ocioso (só corações), perda de vida, força em vários níveis, desaparecimento ao soltar, cursor liberado, vitória/derrota e replay. Confirmar ausência de vida inimiga e trajetória, contraste, transparência e limites após redimensionar. Teste com janela: `tests/ui.gd`.
+

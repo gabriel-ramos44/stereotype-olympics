@@ -1,0 +1,54 @@
+extends SceneTree
+func _initialize() -> void:
+	call_deferred("run")
+func run() -> void:
+	var arena = load("res://scenes/india.tscn").instantiate()
+	root.add_child(arena)
+	await create_timer(0.5).timeout
+	arena.opponent.attack_timer = 100
+	var player = arena.player
+	Input.action_press("right")
+	await create_timer(0.6).timeout
+	assert(player.current_clip == "Jog Right", player.current_clip)
+	assert(player.velocity.x > 4.5)
+	Input.action_release("right")
+	await create_timer(0.3).timeout
+	assert(player.current_clip == "Idle")
+	assert(absf(player.velocity.x) < 0.1)
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	await create_timer(0.7).timeout
+	assert(player.current_clip == "Sprint", player.current_clip)
+	assert(player.velocity.z < -8)
+	Input.action_release("sprint")
+	await create_timer(0.3).timeout
+	Input.action_press("crouch")
+	await create_timer(0.4).timeout
+	assert(player.current_clip == "Crouch Forward", player.current_clip)
+	Input.action_release("forward")
+	Input.action_release("crouch")
+	await create_timer(0.3).timeout
+	Input.action_press("jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("jump")
+	assert(player.velocity.y > 0)
+	assert(player.current_clip == "Jump Start", player.current_clip)
+	await create_timer(1.0).timeout
+	assert(player.is_on_floor())
+	assert(player.current_clip in ["Idle", "Jump Land"])
+	player.begin_throw(player.position + Vector3.UP, Vector3(0, 8, -12))
+	assert(player.current_clip == "Overhand Throw")
+	assert(player.throw_delay > 0)
+	await create_timer(0.5).timeout
+	assert(player.throw_delay < 0)
+	player.take_hit()
+	assert(player.current_clip == "Hit Chest")
+	for i in range(2):
+		player.take_hit()
+	assert(player.current_clip == "Death 01")
+	assert(arena.opponent.current_clip == "Celebration")
+	print("PASS: directional locomotion, braking, sprint, crouch, jump, throw timing, hit, death, celebration")
+	quit()
+
+

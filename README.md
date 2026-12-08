@@ -1,0 +1,54 @@
+# Stereotype Olympics — protótipo Índia
+
+Abra `project.godot` na Godot 4.7.2 e pressione F6 na cena `scenes/india.tscn`, ou F5 para executar o projeto.
+
+## Controles
+- WASD: mover; mouse: orientar a câmera e o lançamento.
+- Segurar botão esquerdo: carregar força; soltar: lançar um cocô cartunizado.
+- Shift: sprint para frente. Ctrl: agachar; Ctrl durante sprint: deslizar.
+- Q/E: esquiva à esquerda/direita. Alt + WASD: rolamento; Alt sem direção: rolar para trás.
+- Espaço: pular. Esc: liberar cursor; clique: recapturar. R: reiniciar.
+
+O medidor curvo aparece somente durante o carregamento; não há prévia da trajetória. A força cresce por 1,15 s, de 9 a 23 m/s. A gravidade de 18 m/s² faz o projétil subir e cair; mirar mais alto aumenta o arco. O adversário se desloca e lança cocôs cartunizados de volta, sem perseguir automaticamente o jogador com os projéteis. Três acertos encerram a rodada. Obstáculos bloqueiam lançamentos.
+
+## Organização
+- `scripts/india.gd`: arena, câmera, prévia balística, carregamento, HUD e rodada.
+- `scripts/actor.gd`: movimento, personagem, animações, vida e IA.
+- `scripts/projectile.gd`: projétil cartunizado, integração balística e colisão contínua por movimento varrido.
+- `tests/smoke.gd`: validação de força, colisão com adversário, exclusão do lançador e vitória.
+
+Personagens: character-medium de `assets/reanimated-char` com a skin indian-male-1 preservada e animações Cinevva. Caminhada, jogging e agachamento em oito direções, sprint, salto/aterrissagem, Overhand Throw, Hit Chest, Death 01 e Celebration. Aceleração, frenagem e controle aéreo usam velocidades físicas; transições têm crossfade e a cadência acompanha a velocidade. O projétil é liberado 0,42 s após iniciar o arremesso; um impacto interrompe a preparação. Cenário: casas do kenney_modular-buildings, toldos e bandeirolas simples em um pátio de inspiração indiana. Ambientação ainda provisória; sem áudio e sem multiplayer.
+
+O exemplo FPS fica preservado em `project-examples`, excluído da importação do projeto principal por `.gdignore`. O controle WASD/mouse e o salto seguem essa referência; o lançamento usa um projétil físico próprio em vez do raycast instantâneo do FPS. Licenças dos assets permanecem nas pastas originais.
+
+Teste (use o caminho do executável disponível na máquina):
+`Godot_v4.7.2-stable_win64_console.exe --headless --path . --script tests/smoke.gd`
+
+Teste dos controles e transições (com janela, pois o modo headless não captura o mouse):
+`Godot_v4.7.2-stable_win64_console.exe --path . --script tests/movement.gd`
+
+
+
+## Movimentação evasiva
+- Q/E usam Dodge Left/Right durante 0,38 s (~4 m). Rolamento usa Roll durante 0,62 s (~5 m). O deslize usa Slide Start → Slide → Slide Exit, com 0,78 s de deslocamento e desaceleração.
+- As três manobras compartilham uma recarga que termina 0,9 s após a duração nominal; sem indicador permanente de recarga no HUD. São iniciadas no chão, fora do carregamento/arremesso ou reação a impacto. Receber um impacto interrompe a manobra; não há invulnerabilidade.
+- Rolamento, deslize e agachamento reduzem a cápsula para 0,95 m. A cápsula volta a 1,8 m somente quando há espaço para levantar. Movimento usa move_and_slide, sem teletransporte ou deslocamento duplicado por root motion.
+- O salto aceita comando até 0,12 s antes de aterrissar e até 0,10 s depois de sair de uma borda. A câmera acompanha suavemente a postura baixa.
+- Foram escolhidas as versões sem Root Motion de Dodge/Roll, para que a física controle a distância. Animações de escalada, natação e wall run ficam reservadas para cenários que suportem essas ações. A IA mantém a movimentação atual.
+
+Validação das manobras com janela:
+`Godot_v4.7.2-stable_win64_console.exe --path . --script tests/mobility.gd`
+
+## Interface
+HUD mínimo inspirado no Wii Sports / Frutiger Aero: três corações do jogador local sobre vidro translúcido, medidor de força curvo contextual com progressão verde/amarelo/laranja/vermelho e mira discreta. Vida inimiga, placares, títulos, comandos permanentes, painel de esquiva e trajetória foram removidos. Resultado translúcido com replay ao final.
+
+As regras para interfaces futuras estão em `docs/UI_GUIDELINES.md`, referenciadas em `AGENTS.md`. Tema em `scripts/ui/sports_theme.gd`; HUD em `scripts/ui/match_hud.gd`. Teste com janela: `Godot_v4.7.2-stable_win64_console.exe --path . --script tests/ui.gd`.
+
+## Phantom Camera
+Plugin instalado em `addons/phantom_camera`, habilitado no editor. Versão fixada: 0.12.1.1 (tag oficial v0.12.1.1, commit eca3b05). Licença MIT preservada em `addons/phantom_camera/LICENSE`. Fonte: https://github.com/ramokz/phantom-camera . O GitHub classifica a versão como release sem prerelease; a loja a sinaliza como instável.
+
+A câmera de gameplay continua controlada pelo código existente de mira/colisão em `scripts/india.gd`. O plugin está disponível para criar PhantomCamera3D/PhantomCameraHost e migrar as câmeras em uma alteração posterior; instalar o plugin não substitui automaticamente Camera3D.
+
+## Versionamento
+Git na branch main, com Git LFS para modelos 3D. Consulte docs/VERSION_CONTROL.md para clonagem, commits e backup remoto.
+

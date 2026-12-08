@@ -1,0 +1,21 @@
+# Godot cache and generated files
+.godot/
+**/.godot/
+.export/
+export.cfg
+export_credentials.cfg
+
+# Local logs and test captures
+*.log
+/tests/*.png
+
+# Machine-specific shortcuts and OS files
+*.lnk
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local secrets
+.env
+.env.*
+!.env.example
