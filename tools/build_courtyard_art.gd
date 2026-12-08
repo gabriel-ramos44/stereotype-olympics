@@ -1,0 +1,232 @@
+# Rebuilds the editable, visual-only dressing. Run with Godot --headless --script tools/build_courtyard_art.gd.
+extends SceneTree
+const KENNEY := "res://assets/kenney_modular-buildings/Models/GLB format/"
+const PROPS := "res://assets/Street Props pack(PH)/Street Props pack(PH)/"
+var art := Node3D.new()
+var surfaces: Dictionary = {}
+var boxes: Dictionary = {}
+const SAND := Color("d6ae76")
+const CREAM := Color("ebc995")
+const CLAY := Color("b87552")
+const WOOD := Color("644c40")
+const TEAL := Color("547e7b")
+func surface(color: Color) -> StandardMaterial3D:
+	if not surfaces.has(color):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.roughness = 0.94
+		surfaces[color] = mat
+	return surfaces[color]
+func attach(node: Node, parent: Node) -> void:
+	parent.add_child(node)
+	node.owner = art
+func box(parent: Node3D, label: String, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = label
+	node.position = at
+	if not boxes.has(size):
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		boxes[size] = mesh
+	node.mesh = boxes[size]
+	node.material_override = surface(color)
+	attach(node, parent)
+	return node
+func model(parent: Node3D, path: String, at: Vector3, height: float, color: Color = Color.TRANSPARENT) -> Node3D:
+	var resource = load(path)
+	var node := Node3D.new()
+	node.name = path.get_file().get_basename().validate_node_name()
+	node.position = at
+	attach(node, parent)
+	var meshes: Array[MeshInstance3D] = []
+	var imported: Node3D
+	if resource is PackedScene:
+		imported = resource.instantiate()
+		for source in imported.find_children("*", "MeshInstance3D", true, false):
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = source.mesh
+			var local: Transform3D = source.transform
+			var ancestor = source.get_parent()
+			while ancestor != imported:
+				local = ancestor.transform * local
+				ancestor = ancestor.get_parent()
+			mesh.transform = local
+			mesh.material_override = source.material_override
+			attach(mesh, node)
+			meshes.append(mesh)
+		imported.free()
+	else:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = resource
+		attach(mesh, node)
+		meshes.append(mesh)
+	var bounds := AABB()
+	var first := true
+	for mesh in meshes:
+		var extent: AABB = mesh.transform * mesh.get_aabb()
+		bounds = extent if first else bounds.merge(extent)
+		first = false
+	var factor := height / bounds.size.y
+	var offset := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+	for mesh in meshes:
+		mesh.position = (mesh.position - offset) * factor
+		mesh.scale *= factor
+		if color.a > 0:
+			mesh.material_override = surface(color)
+	return node
+func facade(at: Vector3, width: float, height: float, angle: float, color: Color, index: int) -> void:
+	var house := Node3D.new()
+	house.name = "Facade%02d" % index
+	house.position = at
+	house.rotation.y = angle
+	attach(house, art)
+	box(house, "Plaster", Vector3(0, height / 2, -2), Vector3(width, height, 4), color)
+	box(house, "StoneBase", Vector3(0, 0.35, 0.04), Vector3(width, 0.7, 0.12), color.darkened(0.22))
+	for level in range(1, ceili(height / 2.8)):
+		var y := level * 2.8
+		box(house, "Cornice", Vector3(0, y - 0.12, 0.12), Vector3(width + 0.16, 0.18, 0.35), CREAM)
+		for x in [-width * 0.28, width * 0.28]:
+			model(house, KENNEY + "window-brown.glb", Vector3(x, y + 0.35, 0.12), 1.1)
+			box(house, "WindowSill", Vector3(x, y + 0.30, 0.14), Vector3(1.12, 0.12, 0.32), CREAM)
+	box(house, "RoofLedge", Vector3(0, height, 0), Vector3(width + 0.4, 0.3, 4.4), CREAM)
+	box(house, "Parapet", Vector3(0, height + 0.3, -0.05), Vector3(width, 0.45, 0.22), color)
+	model(house, KENNEY + "door-brown.glb", Vector3(-width * 0.22, 0, 0.12), 2.1)
+	model(house, KENNEY + "window-brown-wide.glb", Vector3(width * 0.23, 0.95, 0.12), 0.95)
+	if index % 2 == 0:
+		var awning := box(house, "CanvasAwning", Vector3(0, 2.6, 0.6), Vector3(width * 0.8, 0.10, 1.2), TEAL if index % 4 == 0 else CLAY)
+		awning.rotation.x = 0.16
+		box(house, "CanvasHem", Vector3(0, 2.43, 1.16), Vector3(width * 0.8, 0.24, 0.07), TEAL if index % 4 == 0 else CLAY)
+	if index % 3 == 0:
+		model(house, KENNEY + "detail-ac-a.glb", Vector3(width * 0.34, 2.9, 0.25), 0.48)
+func cable(a: Vector3, b: Vector3) -> void:
+	# One static mesh per cable; no frame updates or rope simulation.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(12):
+		var t := float(i) / 12
+		var u := float(i + 1) / 12
+		var p := a.lerp(b, t) - Vector3.UP * sin(t * PI) * 0.6
+		var q := a.lerp(b, u) - Vector3.UP * sin(u * PI) * 0.6
+		var side := (b-a).normalized().cross(Vector3.UP) * 0.018
+		for point in [p-side, q-side, p+side, p+side, q-side, q+side]:
+			mesh.add_vertex(point)
+	mesh.generate_normals()
+	var node := MeshInstance3D.new()
+	node.name = "UtilityCable"
+	node.mesh = mesh.commit()
+	var mat := surface(WOOD).duplicate()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	node.material_override = mat
+	attach(node, art)
+func bake_facade(house: Node3D) -> void:
+	# Bake static surfaces by material inside each facade, retaining per-building editing/culling.
+	var batches := {}
+	var materials_by_id := {}
+	var meshes := house.find_children("*", "MeshInstance3D", true, false)
+	for node in meshes:
+		var transform: Transform3D = node.transform
+		var ancestor = node.get_parent()
+		while ancestor != house:
+			transform = ancestor.transform * transform
+			ancestor = ancestor.get_parent()
+		for index in node.mesh.get_surface_count():
+			var mat: Material = node.material_override if node.material_override else node.mesh.surface_get_material(index)
+			var key: int = mat.get_instance_id() if mat else 0
+			if not batches.has(key):
+				var builder := SurfaceTool.new()
+				builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+				batches[key] = builder
+				materials_by_id[key] = mat
+			batches[key].append_from(node.mesh, index, transform)
+	for node in meshes:
+		node.free()
+	for child in house.get_children():
+		child.free()
+	for key in batches:
+		var combined := MeshInstance3D.new()
+		combined.name = "StaticSurface"
+		combined.mesh = batches[key].commit()
+		combined.material_override = materials_by_id[key]
+		attach(combined, house)
+func tank(at: Vector3) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.8
+	mesh.bottom_radius = 0.8
+	mesh.height = 1.65
+	mesh.radial_segments = 16
+	var node := MeshInstance3D.new()
+	node.name = "RoofWaterTank"
+	node.position = at
+	node.mesh = mesh
+	node.material_override = surface(Color("6d7772"))
+	attach(node, art)
+	for offset in [-0.57, 0.57]:
+		var band := MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.77
+		ring.outer_radius = 0.84
+		ring.rings = 16
+		ring.ring_segments = 6
+		band.mesh = ring
+		band.position = at + Vector3.UP * offset
+		band.material_override = surface(WOOD)
+		attach(band, art)
+func _initialize() -> void:
+	art.name = "CourtyardArt"
+	tank(Vector3(-10, 7.3, 18))
+	tank(Vector3(10, 7.8, -18))
+	# All large scenery sits beyond the original collision boundary.
+	for i in range(7):
+		var x := -15.0 + i * 5.0
+		facade(Vector3(x, 0, -15.5), 4.9, [6.2, 8.5, 5.8, 9.3, 6.8, 8.0, 6.0][i], 0, SAND if i % 2 == 0 else CLAY, i)
+		facade(Vector3(-x, 0, 15.5), 4.9, [7.8, 5.8, 8.6, 6.2, 9.0, 6.8, 7.2][i], PI, CREAM if i % 2 == 0 else SAND, i + 7)
+	for i in range(5):
+		facade(Vector3(-18.5, 0, -12 + i * 6), 5.9, 6.5 + (i % 3) * 1.3, PI / 2, SAND, i + 14)
+		facade(Vector3(18.5, 0, 12 - i * 6), 5.9, 7.2 + (i % 2) * 1.7, -PI / 2, CLAY if i % 2 == 0 else CREAM, i + 19)
+	for x in [-18.5, 18.5]:
+		for z in [-15.5, 15.5]:
+			model(art, PROPS + "wire pole.obj", Vector3(x, 0, z), 7.5, WOOD)
+		cable(Vector3(x, 7.0, -15.5), Vector3(x, 7.0, 15.5))
+	for z in [-15.1, 15.1]:
+		for x in [-10.0, 10.0]:
+			model(art, PROPS + "barrel.obj", Vector3(x, 0, z), 0.85, TEAL)
+			model(art, PROPS + "flower pot.obj", Vector3(x + 1.0, 0, z), 0.5, CLAY)
+			model(art, PROPS + "cardboard box.obj", Vector3(x - 0.8, 0, z), 0.52, SAND)
+	# Flat paving accents have no collider and do not obstruct movement.
+	for x in [-16.7, 16.7]:
+		box(art, "PavingEdge", Vector3(x, 0.012, 0), Vector3(1.8, 0.02, 29.5), Color("bb9c78"))
+	# Dress existing gameplay walls and covers without changing their collision envelopes.
+	var layout = load("res://scenes/courtyard_blockout.tscn").instantiate()
+	for body in layout.get_children():
+		if not body is StaticBody3D or body.name == "Floor" or "Boundary" in body.name:
+			continue
+		var source: MeshInstance3D = body.get_node("Mesh")
+		var size: Vector3 = source.mesh.size
+		var group := Node3D.new()
+		group.name = str(body.name) + "Dressing"
+		group.transform = body.transform
+		attach(group, art)
+		if "Cover" in body.name:
+			for z in [-1, 1]:
+				for y in [-0.3, 0.3]:
+					box(group, "CrateRail", Vector3(0, y, z * (size.z / 2 + 0.008)), Vector3(size.x, 0.12, 0.035), WOOD.lightened(0.14))
+				for x in [-size.x * 0.43, 0, size.x * 0.43]:
+					box(group, "CrateStile", Vector3(x, 0, z * (size.z / 2 + 0.025)), Vector3(0.1, 0.95, 0.035), WOOD)
+		else:
+			box(group, "WallCoping", Vector3(0, size.y / 2 - 0.09, 0), Vector3(size.x + 0.06, 0.18, size.z + 0.06), CREAM)
+			box(group, "WallPlinth", Vector3(0, -size.y / 2 + 0.15, 0), Vector3(size.x + 0.025, 0.3, size.z + 0.025), CLAY)
+			if "SpawnScreen" in body.name:
+				for side in [-1, 1]:
+					for z in [-2.7, 0, 2.7]:
+						var inset := box(group, "PaintedPanel", Vector3(side * (size.x / 2 + 0.008), 0.1, z), Vector3(0.02, 1.3, 1.7), TEAL)
+						inset.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layout.free()
+	for child in art.get_children():
+		if str(child.name).begins_with("Facade"):
+			bake_facade(child)
+	var packed := PackedScene.new()
+	packed.pack(art)
+	var error := ResourceSaver.save(packed, "res://scenes/environment/courtyard_art.tscn")
+	assert(error == OK)
+	art.free()
+	quit()

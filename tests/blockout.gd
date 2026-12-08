@@ -63,4 +63,6 @@ func run():
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tests/blockout-start.png")
 	print("PASS: six clear starts, four core entrances, connected routes/supplies, blocked spawn sightline")
+	arena.queue_free()
+	await create_timer(0.2).timeout
 	quit()
