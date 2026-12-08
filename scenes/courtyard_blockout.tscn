@@ -11,8 +11,6 @@
 
 [ext_resource type="Texture2D" path="res://assets/freestylized_textures/sky_105_2k/sky_105_2k.png" id="6_panorama"]
 
-[ext_resource type="PackedScene" path="res://scenes/environment/india_air_dust.tscn" id="7_dust"]
-
 [sub_resource type="PanoramaSkyMaterial" id="Panorama_courtyard"]
 panorama = ExtResource("6_panorama")
 
@@ -377,5 +375,3 @@ position = Vector3(9, 0, 0)
 position = Vector3(0, 0, -2.5)
 
 [node name="CourtyardArt" parent="." instance=ExtResource("2_art")]
-
-[node name="IndiaAirDust" parent="." instance=ExtResource("7_dust")]

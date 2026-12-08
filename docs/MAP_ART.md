@@ -32,11 +32,3 @@ O céu usa o panorama local `sky_105_2k/sky_105_2k.png` com `PanoramaSkyMaterial
 `tools/build_city_backdrop.gd` cria duas camadas de prédios remotos com distribuição/altura determinísticas, terraços e volumes recuados. Camada próxima com janelas e cornijas simples; distante com tons atmosféricos de menor contraste. A geometria é consolidada em duas malhas/material opacos, sem física, sem sombra projetada e sem atualização durante o jogo. Não usar essas construções como limites da arena: os prédios próximos com colisão continuam delimitando a partida.
 
 O construtor principal salva essas malhas na cena. A vista de teste passou de 671 para 665 chamadas de desenho ao substituir os antigos quatro edifícios de fundo detalhados pelas duas camadas. Isso não representa benchmark de FPS: a cidade ampliada ainda adiciona triângulos e o panorama ocupa memória.
-
-## Poeira ambiente exclusiva deste level
-
-A instância `IndiaAirDust` em `scenes/courtyard_blockout.tscn` aponta para `scenes/environment/india_air_dust.tscn`. O efeito não é criado pela arena, personagem, construtor de fachadas ou autoload. Outros levels podem escolher seus próprios efeitos ou não ter nenhum; não copiar automaticamente a ambientação da Índia para mapas futuros.
-
-O emissor CPUParticles3D tem 120 motas pequenas, movimento lento, opacidade baixa com entrada/saída gradual e simulação a 30 Hz. Uma textura radial nativa de 32×32 é compartilhada por todos os quads, sem imagem externa. Não há sombras, colisão de partículas, fumaça volumétrica ou luz adicional. É um efeito transparente: existe custo de CPU e rasterização, embora a quantidade e o tamanho sejam limitados. A vista de teste passou de 665 para 666 chamadas de desenho; não é benchmark de FPS. Densidade, cor, escala e velocidade são editáveis na própria cena.
-
-`tests/air_dust.gd` compara imagens renderizadas com/sem poeira e em dois instantes para verificar presença e movimento reais. Capturas de teste não são versionadas.
