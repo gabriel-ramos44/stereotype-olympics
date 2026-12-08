@@ -316,10 +316,9 @@ func _initialize() -> void:
 	art.name = "CourtyardArt"
 	tank(Vector3(-10, 7.3, 18))
 	tank(Vector3(10, 7.8, -18))
-	for z in [-24.0, 24.0]:
-		for x in [-12.0, 6.0]:
-			var distant := model(art, KENNEY + ("building-sample-tower-c.glb" if x < 0 else "building-sample-house-c.glb"), Vector3(x, 0, z), 12.0 if x < 0 else 10.0)
-			distant.rotation.y = PI if z > 0 else 0.0
+	var backdrop := preload("res://tools/build_city_backdrop.gd").new().build()
+	attach(backdrop, art)
+	for child in backdrop.get_children(): child.owner = art
 	# All large scenery sits beyond the original collision boundary.
 	for i in range(7):
 		var x := -15.0 + i * 5.0

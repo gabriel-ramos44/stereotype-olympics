@@ -22,3 +22,13 @@ Isso sobrescreve a cena de arte. Reconstrói também as colisões dos prédios e
 Validar com `tests/blockout.gd` (inícios, conexões, entradas e coletas), `tests/courtyard_art.gd` (colisões da arquitetura, encaixes e vista de apresentação) `tests/scenery_collision.gd` (movimento contra poste/prédio e impacto real de projétil), e testes de combate/equipes. As capturas ficam em `tests/` e não devem ser versionadas.
 
 O desgaste estático e a origem das texturas estão descritos em [WEATHERING_ASSETS.md](WEATHERING_ASSETS.md).
+
+## Cidade de fundo e iluminação
+
+Manter a intenção aprovada de luz quente/amarelada para a ambientação. Evitar clarear tanto que o reboco perca detalhe; a luz ambiente ligeiramente fria deve permitir ler personagens nas sombras, sem neutralizar a direção quente.
+
+O céu usa o panorama local `sky_105_2k/sky_105_2k.png` com `PanoramaSkyMaterial`. É estático; não há nuvens volumétricas ou ciclo de horário. A rotação aproxima o azimute do horizonte iluminado ao sol existente. Energia do sol 0.76, ambiente 0.42; cor quente do sol preservada. Sombras direcionais concentradas em 45 m ao redor da câmera; parâmetros de bias padrão preservados para evitar acne nos materiais.
+
+`tools/build_city_backdrop.gd` cria duas camadas de prédios remotos com distribuição/altura determinísticas, terraços e volumes recuados. Camada próxima com janelas e cornijas simples; distante com tons atmosféricos de menor contraste. A geometria é consolidada em duas malhas/material opacos, sem física, sem sombra projetada e sem atualização durante o jogo. Não usar essas construções como limites da arena: os prédios próximos com colisão continuam delimitando a partida.
+
+O construtor principal salva essas malhas na cena. A vista de teste passou de 671 para 665 chamadas de desenho ao substituir os antigos quatro edifícios de fundo detalhados pelas duas camadas. Isso não representa benchmark de FPS: a cidade ampliada ainda adiciona triângulos e o panorama ocupa memória.

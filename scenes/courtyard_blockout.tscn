@@ -9,22 +9,21 @@
 
 [ext_resource type="Texture2D" path="res://assets/environment/weathering/plaster_dusty.png" id="5_plaster"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSky_courtyard"]
-sky_top_color = Color(0.30, 0.53, 0.58, 1)
-sky_horizon_color = Color(0.83, 0.77, 0.60, 1)
-ground_bottom_color = Color(0.40, 0.29, 0.20, 1)
-ground_horizon_color = Color(0.83, 0.77, 0.60, 1)
-sun_angle_max = 1.0
+[ext_resource type="Texture2D" path="res://assets/freestylized_textures/sky_105_2k/sky_105_2k.png" id="6_panorama"]
+
+[sub_resource type="PanoramaSkyMaterial" id="Panorama_courtyard"]
+panorama = ExtResource("6_panorama")
 
 [sub_resource type="Sky" id="Sky_courtyard"]
-sky_material = SubResource("ProceduralSky_courtyard")
+sky_material = SubResource("Panorama_courtyard")
 [sub_resource type="Environment" id="Environment_dwemp"]
 background_mode = 2
 sky = SubResource("Sky_courtyard")
+sky_rotation = Vector3(0, 0.79, 0)
 background_color = Color(0.56, 0.70, 0.68, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.73, 0.80, 0.88, 1)
-ambient_light_energy = 0.48
+ambient_light_energy = 0.42
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_damdh"]
 albedo_texture = ExtResource("3_ground")
@@ -157,9 +156,9 @@ environment = SubResource("Environment_dwemp")
 [node name="@DirectionalLight3D@3" type="DirectionalLight3D" parent="." unique_id=1937116254]
 transform = Transform3D(0.8660254, 0.40957603, -0.28678823, 0, 0.57357645, 0.81915206, 0.5, -0.7094065, 0.49673176, 0, 0, 0)
 light_color = Color(1, 0.84, 0.64, 1)
-light_energy = 0.8
+light_energy = 0.76
 shadow_enabled = true
-directional_shadow_max_distance = 70.0
+directional_shadow_max_distance = 45.0
 
 [node name="Floor" type="StaticBody3D" parent="." unique_id=128223319]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)

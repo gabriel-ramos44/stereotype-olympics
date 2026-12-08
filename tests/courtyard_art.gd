@@ -11,6 +11,11 @@ func run():
 	arena.get_node("AmmoDirector").set_physics_process(false)
 	var art = arena.environment_builder.get_node("CourtyardArt")
 	assert(not art.find_children("ArchitectureCollision", "StaticBody3D", true, false).is_empty(), "Architecture needs collision")
+	var backdrop = art.get_node("CityBackdrop")
+	assert(backdrop.find_children("*", "CollisionObject3D", true, false).is_empty(), "Remote city must not add gameplay blockers")
+	for batch in backdrop.get_children():
+		assert(batch.mesh.get_surface_count() > 0 and batch.mesh.get_aabb().size.length() > 50, "Backdrop geometry must survive scene serialization")
+		assert(batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var caps: Array[Node] = art.find_children("WallCoping", "MeshInstance3D", true, false)
 	for cap in caps:
 		var bounds: AABB = cap.global_transform * cap.get_aabb()
@@ -42,6 +47,13 @@ func run():
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://tests/map-corner-%d.png" % corner_index)
 			corner_index += 1
+	for direction in range(4):
+		arena.camera.position = Vector3(0, 5, 0)
+		var angle := direction * PI / 2
+		arena.camera.look_at(Vector3(cos(angle) * 35, 8, sin(angle) * 35))
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://tests/city-view-%d.png" % direction)
+	print("PASS: saved background geometry, no background collision or shadow casting, four skyline views")
 	arena.queue_free()
 	await create_timer(0.2).timeout
 	quit()
