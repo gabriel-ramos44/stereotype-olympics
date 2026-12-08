@@ -28,6 +28,7 @@ var hand_bone := -1
 var standing_shape: CapsuleShape3D
 var pending_target := Vector3.ZERO
 var pending_flight_time := 0.0
+var face: Node
 var animator: AnimationPlayer
 var visual: Node3D
 var action_time := 0.0
@@ -74,11 +75,9 @@ func _ready() -> void:
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
 	hand_bone = skeleton.find_bone("RightHand")
-	var skin := StandardMaterial3D.new()
-	skin.albedo_texture = load("res://assets/kenney_animated-characters-protagonists/Skins/indian-male-1.png")
-	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	for mesh in visual.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = skin
+	face = preload("res://scripts/characters/character_face.gd").new()
+	face.actor = self
+	add_child(face)
 	play_clip("Idle")
 
 func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
