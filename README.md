@@ -61,7 +61,7 @@ Projectile contacts in the upper 28% of the current character capsule count as h
 Verification: `tests/smoke.gd` (ballistics), `tests/combat_polish.gd` (hand release, head impacts and shake recovery, AI decisions), `tests/movement.gd`, `tests/mobility.gd`, and `tests/ui.gd`. Run movement/UI checks with a window. The camera still uses the existing controller; Phantom Camera remains installed for a future migration.
 
 ## Limited ammunition
-Both actors start with 4 charges and can carry up to 5. A charge is consumed on release, including a throw blocked by nearby cover. Interrupting the wind-up does not consume it. Empty actors recover exactly one charge after 5 seconds and can still move, jump and evade. A small local-only HUD counter shows ammo or the emergency refill countdown.
+Both actors start with 4 charges and can carry up to 5. A charge is consumed on release, including a throw blocked by nearby cover. Interrupting the wind-up does not consume it. Empty actors recover exactly one charge after 5 seconds and can still move, jump and evade. Five small poop icons below the hearts show local ammo: filled when available, faded outlines when spent. A subtle English countdown appears only when empty. Both icon rows share the glass capsule styling.
 
 Three exposed supply pickups at (-7, -5), (7, 5) and (0, 0) grant up to 2 charges on contact. A collected basket respawns after 8 seconds; full actors leave it available. Collection is atomic, shared between both participants and checked again on respawn. Pickups share the thrown projectile silhouette at 2.5× scale, rotate and bob gently. During cooldown they stay visible at 22% opacity without shadows, returning opaque when available. The AI prioritizes an available station with one charge or less and uses short obstacle probes while moving. This is local obstacle steering, not a full navigation mesh. Supplies and emergency timers stop when the round ends. No power-ups, audio or pause changes are included in this first stage.
 
@@ -79,3 +79,4 @@ Run `tests/ammunition.gd` for consumption, canceled throws, emergency recovery, 
 AI targeted throws store the selected target and flight duration, then calculate velocity from the actual hand position at release, using projectile gravity. `tests/throw_release.gd` verifies the endpoint after a changed origin, wind-up timing, blocked release and ammunition; it also checks that the animation library is shared. Shape dimensions only change when posture changes and the standing clearance shape/hand bone index are reused.
 
 Scene geometry and gameplay remain procedural. The arena exposes small world services for existing tests and keeps direct camera/context references; no generic event bus or component framework is introduced.
+

@@ -1,6 +1,7 @@
 extends CanvasLayer
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const Hearts = preload("res://scripts/ui/player_hearts.gd")
+const Ammo = preload("res://scripts/ui/player_ammo.gd")
 const Ribbon = preload("res://scripts/ui/power_ribbon.gd")
 var arena: Node3D
 var root: Control
@@ -13,6 +14,7 @@ var sound: AudioStreamPlayer
 var capture_hint: PanelContainer
 var crosshair: Label
 var previous_health := 3
+var ammo_icons: Control
 var ammo_label: Label
 var last_refill_second := -1
 
@@ -46,12 +48,11 @@ func _ready() -> void:
 	add_child(sound)
 	hearts = Hearts.new()
 	place(hearts, Vector2.ZERO, Vector2(28, 28), Vector2(156, 58))
-	var ammo_panel := PanelContainer.new()
-	place(ammo_panel, Vector2.ZERO, Vector2(28, 94), Vector2(156, 40))
-	ammo_panel.add_theme_stylebox_override("panel", Sports.panel(Sports.BLUE, 0.22))
-	ammo_label = label("", 14)
+	ammo_icons = Ammo.new()
+	place(ammo_icons, Vector2.ZERO, Vector2(28, 94), Vector2(156, 48))
+	ammo_label = label("", 12)
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ammo_panel.add_child(ammo_label)
+	place(ammo_label, Vector2.ZERO, Vector2(28, 146), Vector2(156, 20))
 	power = Ribbon.new()
 	place(power, Vector2.ZERO, Vector2.ZERO, Vector2(236, 52))
 	power.modulate.a = 0
@@ -122,8 +123,8 @@ func _process(delta: float) -> void:
 
 func refresh_ammo(value: int) -> void:
 	last_refill_second = -1
-	if value > 0:
-		ammo_label.text = tr("Ammo: %d / %d") % [value, arena.player.MAX_AMMO]
+	ammo_icons.ammo = value
+	ammo_label.visible = value == 0
 
 func show_result(won: bool) -> void:
 	if not result_shown:

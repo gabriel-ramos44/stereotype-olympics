@@ -8,14 +8,8 @@ var health := 3:
 			queue_redraw()
 
 func _draw() -> void:
-	var glass := Sports.panel(Color(0.7, 0.91, 1, 0.5), 0.22)
-	glass.set_corner_radius_all(28)
-	glass.shadow_size = 3
-	draw_style_box(glass, Rect2(Vector2.ZERO, size))
-	var shine := Sports.panel(Color(1, 1, 1, 0), 0.12)
-	shine.set_border_width_all(0)
-	shine.set_corner_radius_all(22)
-	draw_style_box(shine, Rect2(6, 4, size.x - 12, size.y * 0.42))
+	draw_style_box(Sports.glass(), Rect2(Vector2.ZERO, size))
+	draw_style_box(Sports.glass_shine(), Rect2(6, 4, size.x - 12, size.y * 0.42))
 	for i in range(3):
 		var center := Vector2(31 + i * 47, 28)
 		var points := PackedVector2Array()

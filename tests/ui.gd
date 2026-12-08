@@ -16,6 +16,13 @@ func run() -> void:
 	assert(not hud.power.visible)
 	assert(not arena.has_method("update_preview"))
 	await snapshot("hud-minimal-idle")
+	assert(hud.ammo_icons.ammo == 4)
+	arena.player.ammo = 0
+	await create_timer(0.05).timeout
+	assert(hud.ammo_icons.ammo == 0 and hud.ammo_label.visible)
+	await snapshot("hud-empty-ammo")
+	arena.player.collect_ammo(5)
+	assert(hud.ammo_icons.ammo == 5 and not hud.ammo_label.visible)
 	arena.opponent.take_hit()
 	assert(hud.hearts.health == 3, "Enemy hits must not change local hearts")
 	arena.player.take_hit()

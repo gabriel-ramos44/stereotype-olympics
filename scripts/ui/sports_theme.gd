@@ -46,3 +46,15 @@ static func make_theme() -> Theme:
 	return theme
 
 
+
+static func glass() -> StyleBoxFlat:
+	var style := panel(Color(0.7, 0.91, 1, 0.5), 0.22)
+	style.set_corner_radius_all(28)
+	style.shadow_size = 3
+	return style
+
+static func glass_shine() -> StyleBoxFlat:
+	var style := panel(Color(1, 1, 1, 0), 0.12)
+	style.set_border_width_all(0)
+	style.set_corner_radius_all(22)
+	return style
