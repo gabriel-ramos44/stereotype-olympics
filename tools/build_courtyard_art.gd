@@ -5,6 +5,7 @@ const PROPS := "res://assets/Street Props pack(PH)/Street Props pack(PH)/"
 var art := Node3D.new()
 var surfaces: Dictionary = {}
 var boxes: Dictionary = {}
+var palette: Image
 const SAND := Color("d6ae76")
 const CREAM := Color("ebc995")
 const CLAY := Color("b87552")
@@ -73,11 +74,72 @@ func model(parent: Node3D, path: String, at: Vector3, height: float, color: Colo
 		mesh.scale *= factor
 		if color.a > 0:
 			mesh.material_override = surface(color)
+	if path.get_file().begins_with("building-") and not path.get_file().begins_with("building-sample"):
+		opening_details(node)
 	if path.begins_with(PROPS):
 		prop_collision(node, path.get_file())
 	elif path.get_file().begins_with("building-sample" ):
 		architecture_collision(node)
 	return node
+func opening_details(node: Node3D) -> void:
+	# Build-time only: recover the blue opening faces from the original palette/UVs.
+	# Connected planar triangles define each opening, keeping details aligned across modules.
+	var openings: Array[Dictionary] = []
+	for mesh in node.find_children("*", "MeshInstance3D", true, false):
+		for surface_index in mesh.mesh.get_surface_count():
+			var arrays = mesh.mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			if indices.is_empty():
+				for i in vertices.size(): indices.append(i)
+			for triangle in range(0, indices.size(), 3):
+				var i := indices[triangle]
+				var color := palette.get_pixel(clampi(int(uv[i].x * palette.get_width()), 0, palette.get_width()-1), clampi(int(uv[i].y * palette.get_height()), 0, palette.get_height()-1))
+				if not (color.b > color.r * 1.15 and color.b > color.g * 1.05):
+					continue
+				var normal: Vector3 = (mesh.transform.basis * arrays[Mesh.ARRAY_NORMAL][i]).normalized()
+				if absf(normal.y) > 0.1: continue
+				var facing := Vector3(roundf(normal.x), 0, roundf(normal.z))
+				var bounds := AABB(mesh.transform * vertices[i], Vector3.ZERO)
+				for j in range(1, 3): bounds = bounds.expand(mesh.transform * vertices[indices[triangle+j]])
+				openings.append({"bounds": bounds, "normal": facing})
+	var merged := true
+	while merged:
+		merged = false
+		for i in openings.size():
+			for j in range(i+1, openings.size()):
+				if openings[i].normal == openings[j].normal and openings[i].bounds.grow(0.002).intersects(openings[j].bounds.grow(0.002)):
+					openings[i].bounds = openings[i].bounds.merge(openings[j].bounds)
+					openings.remove_at(j)
+					merged = true
+					break
+			if merged: break
+	for opening in openings:
+		var bounds: AABB = opening.bounds
+		var normal: Vector3 = opening.normal
+		var width := maxf(bounds.size.x, bounds.size.z)
+		if width < 0.1 or bounds.size.y < 0.2: continue
+		var door := node.position.y < 0.01 and bounds.position.y < 0.04
+		var name := "door-brown" if door else "window-brown"
+		# Tall round openings use the matching curved frame; keep their blue pane intact.
+		if not door and ("round" in str(node.name)):
+			name = "window-brown-round-top"
+		elif not door and width > bounds.size.y * 1.25:
+			name = "window-brown-wide"
+		var center := bounds.get_center()
+		center.y = bounds.position.y - 0.025
+		center += normal * 0.035
+		var trim := model(node, KENNEY + name + ".glb", center, bounds.size.y + 0.05)
+		trim.rotation.y = atan2(normal.x, normal.z)
+		var extent := AABB()
+		var first := true
+		for mesh in trim.find_children("*", "MeshInstance3D", true, false):
+			var local: AABB = mesh.transform * mesh.get_aabb()
+			extent = local if first else extent.merge(local)
+			first = false
+		trim.scale.x = (width + 0.07) / extent.size.x
+		if name == "window-brown-round-top": trim.scale.x *= 1.18
 func architecture_collision(node: Node3D) -> void:
 	# Static low-poly architecture: retain openings, balconies and roof silhouettes.
 	var body := StaticBody3D.new()
@@ -249,6 +311,8 @@ func tank(at: Vector3) -> void:
 		band.material_override = surface(WOOD)
 		attach(band, art)
 func _initialize() -> void:
+	palette = load(KENNEY + "Textures/colormap.png").get_image()
+	if palette.is_compressed(): palette.decompress()
 	art.name = "CourtyardArt"
 	tank(Vector3(-10, 7.3, 18))
 	tank(Vector3(10, 7.8, -18))
