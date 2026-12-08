@@ -39,6 +39,8 @@ func run():
 	await create_timer(0.1).timeout
 	assert(player.ammo == 4)
 	assert(pickup.cooldown > 7)
+	assert(pickup.display.visible)
+	assert(pickup.pickup_material.albedo_color.a < 0.3)
 	await create_timer(0.1).timeout
 	assert(player.ammo == 4, "No repeated collection during cooldown")
 	pickup.cooldown = 0.05
@@ -61,5 +63,3 @@ func run():
 	await process_frame
 	await process_frame
 	quit()
-
-

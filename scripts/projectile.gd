@@ -15,24 +15,11 @@ func _ready() -> void:
 	sphere.radius = 0.20
 	shape.shape = sphere
 	add_child(shape)
-	visual = Node3D.new()
-	add_child(visual)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("754329")
 	material.roughness = 0.92
-	# Stacked, tapered coils and a curled tip: a small cartoon silhouette.
-	for i in range(4):
-		var coil := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.20 - i * 0.043
-		mesh.height = mesh.radius * 2.0
-		mesh.radial_segments = 12
-		mesh.rings = 6
-		coil.mesh = mesh
-		coil.scale = Vector3(1, 0.52, 0.85)
-		coil.position = Vector3(0.018 * i * i, -0.10 + i * 0.095, 0)
-		coil.material_override = material
-		visual.add_child(coil)
+	visual = preload("res://scripts/projectile_visual.gd").create(material)
+	add_child(visual)
 
 func _physics_process(delta: float) -> void:
 	age += delta
@@ -49,5 +36,3 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif age > 6.0 or position.y < -5.0:
 		queue_free()
-
-
