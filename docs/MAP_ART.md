@@ -48,3 +48,11 @@ Exclusivos deste level: `IndiaExteriorGround` é um plano opaco de cor terra, se
 A névoa simples de profundidade no Environment local começa a 32 m da câmera e chega à intensidade máxima aos 68 m, curva 1.35. O tom marrom quente ajuda a ocultar detalhes externos; o efeito no céu é limitado a 0.08. Não há partículas ou volumetria. A progressão é relativa à câmera: trechos da arena vistos a grande distância também podem receber um pouco de névoa.
 
 Névoa visual não elimina objetos da renderização e não garante melhoria de desempenho. O plano adiciona uma chamada de desenho na vista de comparação (697 → 698); não foi medido FPS. Culling/LOD devem ser tratados separadamente caso haja gargalo medido. `tests/india_haze.gd` verifica a alteração real de cor em um painel distante e a preservação do painel próximo no renderizador atual.
+
+## Colinas distantes da Índia
+
+`tools/build_india_hills.gd` cria duas malhas opacas de relevo, salvas em `IndiaDistantHills` na cena de arte desta arena. Não há script ativo em runtime, textura, colisão ou sombra projetada. São 1.920 triângulos no total e duas chamadas de desenho adicionais na vista de comparação (698 → 700), sem benchmark de FPS.
+
+Os perfis determinísticos criam grupos de colinas com vales baixos/abertos, evitando uma muralha uniforme. A camada próxima ocupa aproximadamente 105–190 m; a distante, 205–335 m. As cores areia/marrom acinzentado e a variação suave por face são gravadas na malha. Como a névoa da arena fica totalmente opaca aos 68 m, somente os materiais das colinas ignoram essa névoa, usando tons atmosféricos já preparados para manter as duas silhuetas legíveis. A névoa nos demais elementos e na área jogável permanece igual.
+
+A reconstrução continua pelo construtor principal descrito acima. As colinas não são um recurso global: outros levels escolhem seu próprio horizonte e seus efeitos.

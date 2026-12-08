@@ -325,6 +325,9 @@ func _initialize() -> void:
 	var backdrop := preload("res://tools/build_city_backdrop.gd").new().build()
 	attach(backdrop, art)
 	for child in backdrop.get_children(): child.owner = art
+	var hills := preload("res://tools/build_india_hills.gd").new().build()
+	attach(hills, art)
+	for child in hills.get_children(): child.owner = art
 	# All large scenery sits beyond the original collision boundary.
 	for i in range(7):
 		var x := -15.0 + i * 5.0
