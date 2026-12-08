@@ -7,6 +7,8 @@ func run() -> void:
 	await create_timer(0.5).timeout
 	arena.opponent.ai_controller.attack_timer = 100
 	var player = arena.player
+	arena.yaw = 0
+	player.position = Vector3(0, 0.01, 12)
 	Input.action_press("right")
 	await create_timer(0.6).timeout
 	assert(player.current_clip == "Jog Right", player.current_clip)
@@ -15,6 +17,7 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	assert(player.current_clip == "Idle")
 	assert(absf(player.velocity.x) < 0.1)
+	player.position = Vector3(0, 0.01, 12)
 	Input.action_press("forward")
 	Input.action_press("sprint")
 	await create_timer(0.7).timeout

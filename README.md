@@ -12,12 +12,12 @@ Abra `project.godot` na Godot 4.7.2 e pressione F6 na cena `scenes/india.tscn`, 
 O medidor curvo aparece somente durante o carregamento; não há prévia da trajetória. A força cresce por 1,15 s, de 9 a 23 m/s. A gravidade de 18 m/s² faz o projétil subir e cair; mirar mais alto aumenta o arco. O adversário se desloca e lança cocôs cartunizados de volta, sem perseguir automaticamente o jogador com os projéteis. Três acertos encerram a rodada. Obstáculos bloqueiam lançamentos.
 
 ## Organização
-- `scripts/india.gd`: arena, câmera, prévia balística, carregamento, HUD e rodada.
-- `scripts/actor.gd`: movimento, personagem, animações, vida e IA.
+- `scripts/india.gd`: coordenação da partida, câmera, carregamento e ligação com o HUD.
+- `scripts/actor.gd`: execução de movimento, animações, vida e munição; decisões de IA em opponent_controller.gd.
 - `scripts/projectile.gd`: projétil cartunizado, integração balística e colisão contínua por movimento varrido.
 - `tests/smoke.gd`: validação de força, colisão com adversário, exclusão do lançador e vitória.
 
-Personagens: character-medium de `assets/reanimated-char` com a skin indian-male-1 preservada e animações Cinevva. Caminhada, jogging e agachamento em oito direções, sprint, salto/aterrissagem, Overhand Throw, Hit Chest, Death 01 e Celebration. Aceleração, frenagem e controle aéreo usam velocidades físicas; transições têm crossfade e a cadência acompanha a velocidade. O projétil é liberado 0,42 s após iniciar o arremesso; um impacto interrompe a preparação. Cenário: casas do kenney_modular-buildings, toldos e bandeirolas simples em um pátio de inspiração indiana. Ambientação ainda provisória; sem áudio e sem multiplayer.
+Personagens: character-medium de `assets/reanimated-char` com a skin indian-male-1 preservada e animações Cinevva. Caminhada, jogging e agachamento em oito direções, sprint, salto/aterrissagem, Overhand Throw, Hit Chest, Death 01 e Celebration. Aceleração, frenagem e controle aéreo usam velocidades físicas; transições têm crossfade e a cadência acompanha a velocidade. O projétil é liberado 0,42 s após iniciar o arremesso; um impacto interrompe a preparação. Cenário atual: blockout estrutural neutro, sem ambientação e sem multiplayer. Os assets Kenney permanecem disponíveis para uma etapa posterior.
 
 O exemplo FPS fica preservado em `project-examples`, excluído da importação do projeto principal por `.gdignore`. O controle WASD/mouse e o salto seguem essa referência; o lançamento usa um projétil físico próprio em vez do raycast instantâneo do FPS. Licenças dos assets permanecem nas pastas originais.
 
@@ -63,7 +63,7 @@ Verification: `tests/smoke.gd` (ballistics), `tests/combat_polish.gd` (hand rele
 ## Limited ammunition
 Both actors start with 4 charges and can carry up to 5. A charge is consumed on release, including a throw blocked by nearby cover. Interrupting the wind-up does not consume it. Empty actors recover exactly one charge after 5 seconds and can still move, jump and evade. Five small poop icons below the hearts show local ammo: filled when available, faded outlines when spent. A subtle English countdown appears only when empty. Both icon rows share the glass capsule styling.
 
-Three exposed supply pickups at (-7, -5), (7, 5) and (0, 0) grant up to 2 charges on contact. A collected basket respawns after 8 seconds; full actors leave it available. Collection is atomic, shared between both participants and checked again on respawn. Pickups share the thrown projectile silhouette at 2.5× scale, rotate and bob gently. During cooldown they stay visible at 22% opacity without shadows, returning opaque when available. The AI prioritizes an available station with one charge or less and uses short obstacle probes while moving. This is local obstacle steering, not a full navigation mesh. Supplies and emergency timers stop when the round ends. No power-ups, audio or pause changes are included in this first stage.
+Three exposed supply pickups at (0, -10), (0, 10) and (0, 0) grant up to 2 charges on contact. A collected basket respawns after 8 seconds; full actors leave it available. Collection is atomic, shared between both participants and checked again on respawn. Pickups share the thrown projectile silhouette at 2.5× scale, rotate and bob gently. During cooldown they stay visible at 22% opacity without shadows, returning opaque when available. The AI prioritizes an available station with one charge or less and uses short obstacle probes while moving. This is local obstacle steering, not a full navigation mesh. Supplies and emergency timers stop when the round ends. No power-ups, audio or pause changes are included in this first stage.
 
 Run `tests/ammunition.gd` for consumption, canceled throws, emergency recovery, caps, shared pickup lifecycle and AI collection. Existing UI and mobility checks also pass with the new mechanics.
 
@@ -72,11 +72,20 @@ Run `tests/ammunition.gd` for consumption, canceled throws, emergency recovery, 
 - `india.gd`: composition root, round lifecycle, input/camera and world services.
 - `actor.gd`: shared character action execution, movement, health and ammunition. Typed signals report changes, hits, defeat and releases.
 - `opponent_controller.gd`: per-opponent decisions, targets, resupply and local obstacle steering. The actor executes its chosen actions.
-- `india_environment.gd`: independent courtyard construction. `impact_effect.gd`: temporary splashes with shared geometry/materials.
+- `india_environment.gd`: map bounds, spawn/supply access and geometry utilities; courtyard geometry is stored in its editable scene. `impact_effect.gd`: temporary splashes with shared geometry/materials.
 - `character_animations.gd`: immutable gameplay animation library shared by actors. `projectile_visual.gd`: shared geometry with separate per-instance appearance.
 - HUD health/ammo/results update from signals; camera projection and the contextual charge ribbon remain frame-based. Steady values do not trigger repeated ribbon/heart redraws.
 
 AI targeted throws store the selected target and flight duration, then calculate velocity from the actual hand position at release, using projectile gravity. `tests/throw_release.gd` verifies the endpoint after a changed origin, wind-up timing, blocked release and ammunition; it also checks that the animation library is shared. Shape dimensions only change when posture changes and the standing clearance shape/hand bone index are reused.
 
-Scene geometry and gameplay remain procedural. The arena exposes small world services for existing tests and keeps direct camera/context references; no generic event bus or component framework is introduced.
+Gameplay is assembled in code; the current map geometry is stored in an editable scene. The arena exposes small world services for existing tests and keeps direct camera/context references; no generic event bus or component framework is introduced.
 
+
+## Courtyard blockout
+The current level is `scenes/courtyard_blockout.tscn`, an editable, neutral 36 x 30 m layout. Its structure uses a roofless 12 x 10 m core, four 4 m-wide entrances, north/south flanks, 2.4 m-high spawn screens, and 1 m-high low covers. All structure is primitive geometry with matching box collisions, flat ground, no textures or decorative assets. Opposite halves have equivalent rotated arrangements; overhead space stays open for ballistic throws.
+
+Named StaticBody3D pieces hold both their mesh and collider so moving a piece in the editor moves its collision with it. `TeamAStarts` and `TeamBStarts` contain three editable Marker3D starts each; `SupplyStarts` contains North/South/Center ammo positions. Gameplay reads markers directly. `india_environment.gd` contains bounds and small environment utilities, not a second copy of the geometry. Actor limits and AI goals use the same map bounds.
+
+The match remains a duel. The six start markers prepare the structural layout for future 3v3; team targeting, respawn/team rules and improved navigation are not part of this blockout. Existing AI retains local obstacle steering. The previous decorated map remains available in Git history.
+
+`tests/blockout.gd` checks six clear standing-capsule starts, four entrances, walking connectivity to supplies/opposing starts and a blocked spawn-to-spawn sightline. It also produces top-down and gameplay captures. Mechanics tests now use explicitly clear test lanes instead of relying on the previous map's obstacle positions.

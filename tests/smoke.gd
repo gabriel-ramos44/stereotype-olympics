@@ -10,6 +10,8 @@ func run() -> void:
 	await create_timer(0.5).timeout
 	arena.opponent.ai_controller.attack_timer = 100
 	arena.opponent.set_physics_process(false)
+	arena.player.position = Vector3(-4, 0.01, -12)
+	arena.opponent.position = Vector3(4, 0.01, -12)
 	arena.charge = 0
 	var weak: Vector3 = arena.throw_velocity()
 	arena.charge = 1

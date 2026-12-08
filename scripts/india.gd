@@ -11,7 +11,7 @@ var camera: Camera3D
 @export_range(0.0, 1.0) var hit_shake_strength := 0.65
 var shake_remaining := 0.0
 var camera_height := 1.65
-var yaw := 0.0
+var yaw := -PI / 2.0
 var pitch := -0.12
 var charge := 0.0
 var charging := false
@@ -24,7 +24,7 @@ var hud: CanvasLayer
 
 func _ready() -> void:
 	setup_inputs()
-	environment_builder = preload("res://scripts/india_environment.gd").new()
+	environment_builder = preload("res://scenes/courtyard_blockout.tscn").instantiate()
 	add_child(environment_builder)
 	effects = preload("res://scripts/impact_effect.gd").new()
 	add_child(effects)
@@ -32,20 +32,20 @@ func _ready() -> void:
 	player.name = "Player"
 	player.is_player = true
 	player.arena = self
-	player.position = Vector3(0, 0.05, 10)
+	player.position = environment_builder.get_spawn(0, 1)
 	add_child(player)
 	connect_actor(player)
 	opponent = Actor.new()
 	opponent.name = "Opponent"
 	opponent.arena = self
-	opponent.position = Vector3(0, 0.05, -8)
+	opponent.position = environment_builder.get_spawn(1, 1)
 	add_child(opponent)
 	connect_actor(opponent)
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72
 	add_child(camera)
-	for at in [Vector3(-7, 0, -5), Vector3(7, 0, 5), Vector3(0, 0, 0)]:
+	for at in environment_builder.get_ammo_positions():
 		var pickup := preload("res://scripts/ammo_pickup.gd").new()
 		pickup.arena = self
 		pickup.position = at

@@ -170,8 +170,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.5
 	visual.rotation.y = lerp_angle(visual.rotation.y, facing, 1.0 - exp(-14.0 * delta))
 	move_and_slide()
-	position.x = clampf(position.x, -11.5, 11.5)
-	position.z = clampf(position.z, -16.5, 16.5)
+	position = arena.environment_builder.constrain_position(position)
 	if jumping:
 		play_clip("Jump Start", 2.6, 0.08)
 	elif not grounded and is_on_floor():
@@ -264,8 +263,7 @@ func process_mobility(delta: float) -> void:
 	velocity.z = horizontal.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 22.0 * delta
 	move_and_slide()
-	position.x = clampf(position.x, -11.5, 11.5)
-	position.z = clampf(position.z, -16.5, 16.5)
+	position = arena.environment_builder.constrain_position(position)
 	if mobility == "Slide" and progress > 0.25 and current_clip == "Slide Start":
 		play_clip("Slide", 2.0, 0.05)
 	# Swept character collision stops the maneuver at walls; never teleport.

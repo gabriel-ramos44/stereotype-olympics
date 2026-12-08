@@ -8,6 +8,7 @@ func run():
 	root.add_child(arena)
 	await create_timer(0.3).timeout
 	var actor = arena.player
+	actor.position = Vector3(0, 0.01, 12)
 	arena.opponent.set_physics_process(false)
 	actor.set_physics_process(false)
 	actor.animator.active = false

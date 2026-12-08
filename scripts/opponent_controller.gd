@@ -26,8 +26,7 @@ func tick(actor: CharacterBody3D, delta: float) -> Vector3:
 			away = Vector3.FORWARD
 		var distance := randf_range(7.5, 13.0)
 		ai_goal = actor.arena.player.position + away.rotated(Vector3.UP, randf_range(-0.7, 0.7)) * distance
-		ai_goal.x = clampf(ai_goal.x, -8.0, 8.0)
-		ai_goal.z = clampf(ai_goal.z, -13.0, 13.0)
+		ai_goal = actor.arena.environment_builder.constrain_position(ai_goal, 2.0)
 	if actor.ammo <= 1:
 		var supply: Node3D = actor.arena.nearest_ammo(actor.position)
 		if supply != null:

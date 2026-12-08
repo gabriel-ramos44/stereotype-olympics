@@ -18,6 +18,8 @@ func run() -> void:
 	root.add_child(arena)
 	await wait_frames(20)
 	player = arena.player
+	arena.yaw = 0
+	player.position = Vector3(0, 0.01, 10)
 	arena.opponent.set_physics_process(false)
 	var start: Vector3 = player.position
 	await tap("dodge_left")
@@ -86,12 +88,12 @@ func run() -> void:
 	assert(player.can_stand())
 	assert(player.body_shape.shape.height > 1.7)
 	# Dodging toward a wall cannot pass through it.
-	player.position = Vector3(10.8, 0.01, 12)
+	player.position = Vector3(17.0, 0.01, 12)
 	player.mobility_cooldown = 0
 	await wait_frames(4)
 	await tap("dodge_right")
 	await wait_frames(30)
-	assert(player.position.x <= 11.5)
+	assert(player.position.x <= arena.environment_builder.PLAY_AREA.end.x - 0.4)
 	assert(player.mobility.is_empty())
 	# A hit interrupts a maneuver and still inflicts damage.
 	player.mobility_cooldown = 0
