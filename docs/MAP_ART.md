@@ -39,4 +39,12 @@ Cada fachada recebe um retorno estreito de alvenaria de 10 cm no encontro com o 
 
 Um volume simples de alvenaria (`RearMasonry`) prolonga cada edifício por mais 11,1 m atrás da malha modular original, começando depois de sua face traseira. Assim, vistas elevadas a partir das caixas encontram telhados/volumes sólidos em vez de enxergar o vazio imediatamente atrás de casas baixas. A cota do fechamento fica discretamente abaixo do telhado original e varia poucos centímetros para evitar superfícies coplanares nos encontros externos.
 
-O construtor consolida esses volumes nas fachadas e gera colisão junto com o restante da arquitetura. Não há névoa, planos transparentes ou mudanças na câmera. A solução é exclusiva da construção desta arena. `tests/scenery_collision.gd` verifica frestas nas quatro fileiras e cobertura atrás das fachadas; a verificação visual inclui `seam-filled.png` e `roof-backing.png`, não versionados.
+O construtor consolida esses volumes nas fachadas e gera colisão junto com o restante da arquitetura. O fechamento das frestas não usa planos transparentes nem mudanças na câmera. A solução é exclusiva da construção desta arena. `tests/scenery_collision.gd` verifica frestas nas quatro fileiras e cobertura atrás das fachadas; a verificação visual inclui `seam-filled.png` e `roof-backing.png`, não versionados.
+
+## Piso externo liso e névoa mais densa
+
+Exclusivos deste level: `IndiaExteriorGround` é um plano opaco de cor terra, sem textura, de dois triângulos, 3,5 cm abaixo do piso original para evitar z-fighting. Não tem física e não amplia a arena jogável.
+
+A névoa simples de profundidade no Environment local começa a 32 m da câmera e chega à intensidade máxima aos 68 m, curva 1.35. O tom marrom quente ajuda a ocultar detalhes externos; o efeito no céu é limitado a 0.08. Não há partículas ou volumetria. A progressão é relativa à câmera: trechos da arena vistos a grande distância também podem receber um pouco de névoa.
+
+Névoa visual não elimina objetos da renderização e não garante melhoria de desempenho. O plano adiciona uma chamada de desenho na vista de comparação (697 → 698); não foi medido FPS. Culling/LOD devem ser tratados separadamente caso haja gargalo medido. `tests/india_haze.gd` verifica a alteração real de cor em um painel distante e a preservação do painel próximo no renderizador atual.
