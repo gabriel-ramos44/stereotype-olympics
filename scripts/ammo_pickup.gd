@@ -2,6 +2,8 @@ extends Area3D
 const RESPAWN_TIME := 8.0
 var arena: Node3D
 var cooldown := 0.0
+var dynamic_spawn := false
+var selected := true
 var display: Node3D
 var elapsed := 0.0
 var pickup_material: StandardMaterial3D
@@ -35,6 +37,8 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	cooldown = maxf(0, cooldown - delta)
+	if dynamic_spawn and (not selected or (cooldown <= 0 and not was_available)):
+		return
 	if was_available != (cooldown <= 0):
 		update_availability()
 	display.position.y = 0.65 + sin(elapsed * 2) * 0.08
@@ -44,4 +48,7 @@ func _physics_process(delta: float) -> void:
 			if body.has_method("collect_ammo") and body.collect_ammo(2):
 				cooldown = RESPAWN_TIME
 				update_availability()
+				if dynamic_spawn:
+					selected = false
+					display.hide()
 				return

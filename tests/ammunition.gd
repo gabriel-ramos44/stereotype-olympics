@@ -5,6 +5,13 @@ func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
 	root.add_child(arena)
 	await create_timer(0.25).timeout
+	arena.get_node("AmmoDirector").set_physics_process(false)
+	for pickup in arena.pickups:
+		pickup.dynamic_spawn = false
+		pickup.selected = true
+		pickup.cooldown = 0
+		pickup.display.show()
+		pickup.update_availability()
 	var player = arena.player
 	var rival = arena.opponent
 	rival.set_physics_process(false)

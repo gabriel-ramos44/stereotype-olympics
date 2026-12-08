@@ -1,0 +1,110 @@
+extends Node
+const PREVIEW := 1.5
+const PLAYER_CLEARANCE := 4.0
+const PICKUP_CLEARANCE := 6.0
+var arena: Node3D
+var history: Dictionary = {}
+var elapsed := 0.0
+var initialized := false
+var walkable: Dictionary = {}
+
+func safe(at: Vector3, pickup: Area3D) -> bool:
+	for actor in [arena.player, arena.opponent]:
+		if actor.health > 0 and actor.position.distance_to(at) < PLAYER_CLEARANCE:
+			return false
+	for other in arena.pickups:
+		if other != pickup and other.display.visible and other.position.distance_to(at) < PICKUP_CLEARANCE:
+			return false
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.9
+	shape.height = 1.8
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	query.transform.origin = at + Vector3.UP * 0.95
+	return arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+func choose(pickup: Area3D) -> bool:
+	var options: Array = []
+	var a_costs := route_costs(arena.player.position)
+	var b_costs := route_costs(arena.opponent.position)
+	for at in arena.environment_builder.get_ammo_positions():
+		if not safe(at, pickup):
+			continue
+		var cell := Vector2i(floori(at.x), floori(at.z))
+		if not a_costs.has(cell) or not b_costs.has(cell):
+			continue
+		var a: float = a_costs[cell]
+		var b: float = b_costs[cell]
+		var recent := maxf(0, 20 - (elapsed - float(history.get(at, -100))))
+		options.append([absf(a - b) + recent + randf_range(0, 4), at])
+	if options.is_empty():
+		return false
+	options.sort_custom(func(a, b): return a[0] < b[0])
+	pickup.position = options[randi_range(0, mini(2, options.size() - 1))][1]
+	history[pickup.position] = elapsed
+	pickup.cooldown = PREVIEW
+	pickup.selected = true
+	pickup.display.show()
+	pickup.update_availability()
+	return true
+
+func _physics_process(delta: float) -> void:
+	if arena.finished:
+		return
+	elapsed += delta
+	if not initialized:
+		initialized = true
+		build_walkable()
+		for pickup in arena.pickups:
+			pickup.cooldown = PREVIEW
+			pickup.selected = false
+			pickup.display.hide()
+	for pickup in arena.pickups:
+		if not pickup.selected and pickup.cooldown <= PREVIEW:
+			if not choose(pickup):
+				pickup.cooldown = PREVIEW + 1.0
+		elif pickup.selected and pickup.cooldown <= 0 and not pickup.was_available:
+			if safe(pickup.position, pickup):
+				pickup.update_availability()
+			else:
+				pickup.selected = false
+				pickup.display.hide()
+				pickup.cooldown = 1.0
+
+
+func build_walkable() -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.4
+	shape.height = 1.8
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	var bounds: Rect2 = arena.environment_builder.PLAY_AREA
+	for x in range(int(bounds.position.x), int(bounds.end.x)):
+		for z in range(int(bounds.position.y), int(bounds.end.y)):
+			query.transform.origin = Vector3(x + 0.5, 0.95, z + 0.5)
+			if arena.get_world_3d().direct_space_state.intersect_shape(query).is_empty():
+				walkable[Vector2i(x, z)] = true
+
+func route_costs(origin: Vector3) -> Dictionary:
+	var start := Vector2i(floori(origin.x), floori(origin.z))
+	if not walkable.has(start):
+		var closest := INF
+		for cell in walkable:
+			var distance: float = Vector2(cell).distance_squared_to(Vector2(origin.x, origin.z))
+			if distance < closest:
+				closest = distance
+				start = cell
+	var costs := {start: 0}
+	var queue := [start]
+	var cursor := 0
+	while cursor < queue.size():
+		var cell: Vector2i = queue[cursor]
+		cursor += 1
+		for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var neighbor: Vector2i = cell + direction
+			if walkable.has(neighbor) and not costs.has(neighbor):
+				costs[neighbor] = costs[cell] + 1
+				queue.append(neighbor)
+	return costs

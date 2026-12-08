@@ -399,5 +399,16 @@ position = Vector3(0, 0, -10)
 [node name="South" type="Marker3D" parent="SupplyStarts"]
 position = Vector3(0, 0, 10)
 
-[node name="Center" type="Marker3D" parent="SupplyStarts"]
-position = Vector3(0, 0, 0)
+[node name="CenterSouth" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(0, 0, 2.5)
+
+[node name="NorthWest" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(-7, 0, -7)
+[node name="SouthEast" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(7, 0, 7)
+[node name="WestApproach" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(-9, 0, 0)
+[node name="EastApproach" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(9, 0, 0)
+[node name="CenterNorth" type="Marker3D" parent="SupplyStarts"]
+position = Vector3(0, 0, -2.5)

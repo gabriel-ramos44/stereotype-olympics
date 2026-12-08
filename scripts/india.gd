@@ -45,12 +45,18 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 72
 	add_child(camera)
-	for at in environment_builder.get_ammo_positions():
+	for at in environment_builder.get_ammo_positions().slice(0, 3):
 		var pickup := preload("res://scripts/ammo_pickup.gd").new()
 		pickup.arena = self
+		pickup.dynamic_spawn = true
 		pickup.position = at
 		add_child(pickup)
 		pickups.append(pickup)
+	var director := preload("res://scripts/ammo_director.gd").new()
+	director.name = "AmmoDirector"
+	director.arena = self
+	director.process_physics_priority = -1
+	add_child(director)
 	build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -167,7 +173,7 @@ func nearest_ammo(origin: Vector3) -> Node3D:
 	var distance := INF
 	for pickup in pickups:
 		var candidate := origin.distance_squared_to(pickup.position)
-		if pickup.cooldown <= 0 and candidate < distance:
+		if pickup.cooldown <= 0 and pickup.was_available and candidate < distance:
 			best = pickup
 			distance = candidate
 	return best
