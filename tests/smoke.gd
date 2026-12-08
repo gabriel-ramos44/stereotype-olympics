@@ -8,7 +8,7 @@ func run() -> void:
 	root.add_child(arena)
 	await physics_frame
 	await create_timer(0.5).timeout
-	arena.opponent.attack_timer = 100
+	arena.opponent.ai_controller.attack_timer = 100
 	arena.opponent.set_physics_process(false)
 	arena.charge = 0
 	var weak: Vector3 = arena.throw_velocity()
@@ -34,8 +34,7 @@ func run() -> void:
 		arena.opponent.take_hit()
 	assert(arena.finished)
 	print("PASS: victory at three hits")
+	await create_timer(0.3).timeout
+	arena.queue_free()
+	await create_timer(0.2).timeout
 	quit()
-
-
-
-

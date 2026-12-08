@@ -24,17 +24,17 @@ func run():
 	assert(arena.yaw == original_yaw and arena.pitch == original_pitch)
 	assert(arena.camera.rotation.z == 0)
 	# Release must wait for the hand gesture and not spawn through a wall.
-	player.begin_throw(player.get_throw_origin(), Vector3(0, 5, -10))
+	player.begin_throw(Vector3(0, 5, -10))
 	assert(player.throw_delay > 0)
 	await create_timer(0.5).timeout
 	assert(player.throw_delay < 0)
 	# Exercise AI decisions and attacks without killing the player.
 	player.health = 100
 	arena.opponent.set_physics_process(true)
-	arena.opponent.attack_timer = 0.1
-	var previous_goal: Vector3 = arena.opponent.ai_goal
+	arena.opponent.ai_controller.attack_timer = 0.1
+	var previous_goal: Vector3 = arena.opponent.ai_controller.ai_goal
 	await create_timer(5.0).timeout
-	assert(arena.opponent.ai_goal != previous_goal)
+	assert(arena.opponent.ai_controller.ai_goal != previous_goal)
 	assert(arena.opponent.position.x >= -11.5 and arena.opponent.position.x <= 11.5)
 	print("PASS: hand origin, head/body classification, equal damage, camera recovery, timed release, AI movement")
 	quit()

@@ -2,8 +2,10 @@ extends Control
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 var health := 3:
 	set(value):
-		health = clampi(value, 0, 3)
-		queue_redraw()
+		var next := clampi(value, 0, 3)
+		if health != next:
+			health = next
+			queue_redraw()
 
 func _draw() -> void:
 	var glass := Sports.panel(Color(0.7, 0.91, 1, 0.5), 0.22)

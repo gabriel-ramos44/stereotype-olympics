@@ -10,12 +10,12 @@ func run():
 	rival.set_physics_process(false)
 	assert(player.ammo == 4 and rival.ammo == 4)
 	assert(arena.pickups.size() == 3)
-	player.begin_throw(player.get_throw_origin(), Vector3(0, 6, -10))
+	player.begin_throw(Vector3(0, 6, -10))
 	assert(player.ammo == 4)
 	await create_timer(0.5).timeout
 	assert(player.ammo == 3, "Consume once, at release")
 	await create_timer(0.5).timeout
-	player.begin_throw(player.get_throw_origin(), Vector3(0, 6, -10))
+	player.begin_throw(Vector3(0, 6, -10))
 	player.take_hit()
 	await create_timer(0.5).timeout
 	assert(player.ammo == 3, "Interrupted wind-up must not consume ammo")
@@ -50,7 +50,7 @@ func run():
 	player.position = Vector3(0, 0, 15)
 	rival.position = arena.pickups[0].position + Vector3(1.5, 0, 0)
 	rival.ammo = 0
-	rival.attack_timer = 100
+	rival.ai_controller.attack_timer = 100
 	rival.set_physics_process(true)
 	await create_timer(1.0).timeout
 	assert(rival.ammo == 2, "AI must walk to and collect ammo")

@@ -14,6 +14,7 @@ var capture_hint: PanelContainer
 var crosshair: Label
 var previous_health := 3
 var ammo_label: Label
+var last_refill_second := -1
 
 func label(text: String, font_size := 18, color := Sports.INK) -> Label:
 	var item := Label.new()
@@ -64,7 +65,11 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	capture_hint.add_child(hint)
 	build_result()
-	refresh_health()
+	arena.player.health_changed.connect(refresh_health)
+	arena.player.ammo_changed.connect(refresh_ammo)
+	arena.round_ended.connect(show_result)
+	refresh_health(arena.player.health)
+	refresh_ammo(arena.player.ammo)
 	root.modulate.a = 0
 	create_tween().tween_property(root, "modulate:a", 1.0, 0.2)
 
@@ -90,14 +95,18 @@ func play_sound(file: String) -> void:
 	sound.stream = load("res://assets/kenney_interface-sounds/Audio/" + file + ".ogg")
 	sound.play()
 
-func refresh_health() -> void:
-	hearts.health = arena.player.health
+func refresh_health(value: int) -> void:
+	hearts.health = value
 	if hearts.health < previous_health:
 		play_sound("click_002")
 	previous_health = hearts.health
 
 func _process(delta: float) -> void:
-	ammo_label.text = tr("Ammo: %d / %d") % [arena.player.ammo, arena.player.MAX_AMMO] if arena.player.ammo > 0 else tr("Refill in %.0fs") % maxf(0, arena.player.EMERGENCY_DELAY - arena.player.empty_time)
+	if arena.player.ammo == 0:
+		var seconds := ceili(maxf(0, arena.player.EMERGENCY_DELAY - arena.player.empty_time))
+		if seconds != last_refill_second:
+			last_refill_second = seconds
+			ammo_label.text = tr("Refill in %ds") % seconds
 	power.amount = arena.charge
 	var feet: Vector2 = arena.camera.unproject_position(arena.player.global_position)
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -110,10 +119,22 @@ func _process(delta: float) -> void:
 	power.visible = power.modulate.a > 0
 	capture_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not arena.finished
 	crosshair.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.finished
-	if arena.finished and not result_shown:
+
+func refresh_ammo(value: int) -> void:
+	last_refill_second = -1
+	if value > 0:
+		ammo_label.text = tr("Ammo: %d / %d") % [value, arena.player.MAX_AMMO]
+
+func show_result(won: bool) -> void:
+	if not result_shown:
 		result_shown = true
-		result_title.text = tr("VICTORY!") if arena.opponent.health == 0 else tr("NICE TRY!")
+		result_title.text = tr("VICTORY!") if won else tr("NICE TRY!")
 		result.show()
 		result.modulate.a = 0
 		create_tween().tween_property(result, "modulate:a", 1.0, 0.2)
 		play_sound("confirmation_001")
+
+func _exit_tree() -> void:
+	if is_instance_valid(sound):
+		sound.stop()
+		sound.stream = null

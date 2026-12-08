@@ -2,19 +2,33 @@ extends CharacterBody3D
 
 const MODEL = preload("res://assets/reanimated-char/character-medium.glb")
 const MODEL_SCALE := 0.48
+const THROW_GRAVITY := preload("res://scripts/projectile.gd").GRAVITY
 var arena: Node3D
 var is_player := false
 const MAX_HEALTH := 3
 var health := MAX_HEALTH
 const MAX_AMMO := 5
 const EMERGENCY_DELAY := 5.0
-var ammo := 4
+var ammo := 4:
+	set(value):
+		var next := clampi(value, 0, MAX_AMMO)
+		if next != ammo:
+			ammo = next
+			ammo_changed.emit(ammo)
 var empty_time := 0.0
+signal health_changed(value: int)
+signal ammo_changed(value: int)
+signal hit_received(head_hit: bool)
+signal defeated
+signal throw_released(origin: Vector3, initial: Vector3)
+signal throw_blocked(point: Vector3)
+var ai_controller = preload("res://scripts/opponent_controller.gd").new()
+var hand_bone := -1
+var standing_shape: CapsuleShape3D
+var pending_target := Vector3.ZERO
+var pending_flight_time := 0.0
 var animator: AnimationPlayer
 var visual: Node3D
-var base_position := Vector3.ZERO
-var time := 0.0
-var attack_timer := 3.0
 var action_time := 0.0
 var throw_delay := -1.0
 var pending_velocity := Vector3.ZERO
@@ -29,10 +43,6 @@ var mobility_direction := Vector3.ZERO
 var coyote_time := 0.0
 var jump_buffer := 0.0
 var skeleton: Skeleton3D
-var ai_goal := Vector3.ZERO
-var ai_decision_time := 0.0
-var ai_evade_time := 0.0
-var ai_evade_checked := false
 var body_shape: CollisionShape3D
 
 func can_act() -> bool:
@@ -44,6 +54,9 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	shape.name = "BodyShape"
 	body_shape = shape
+	standing_shape = CapsuleShape3D.new()
+	standing_shape.radius = 0.35
+	standing_shape.height = 1.78
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.36
 	capsule.height = 1.8
@@ -55,26 +68,16 @@ func _ready() -> void:
 	visual.scale = Vector3.ONE * MODEL_SCALE
 	skeleton = visual.find_child("Skeleton3D", true, false)
 	animator = visual.find_child("AnimationPlayer", true, false)
-	# Duplicate only the gameplay clips: imported resources stay untouched.
-	var library := AnimationLibrary.new()
-	var clips := ["Idle", "Sprint", "Crouch Idle", "Jump Start", "Jump", "Jump Land", "Overhand Throw", "Hit Chest", "Hit Head", "Death 01", "Celebration", "Dodge Left", "Dodge Right", "Roll", "Slide Start", "Slide", "Slide Exit"]
-	for prefix in ["Walk", "Jog", "Crouch"]:
-		for direction in ["Forward", "Backward", "Left", "Right", "Forward Left", "Forward Right", "Backward Left", "Backward Right"]:
-			clips.append(prefix + " " + direction)
-	for key in clips:
-		assert(animator.has_animation(key), "Missing Cinevva clip: " + key)
-		var clip: Animation = animator.get_animation(key).duplicate()
-		clip.loop_mode = Animation.LOOP_LINEAR if key.begins_with("Walk") or key.begins_with("Jog") or key.begins_with("Crouch") or key in ["Idle", "Sprint", "Jump"] else Animation.LOOP_NONE
-		library.add_animation(key, clip)
+	var library := preload("res://scripts/character_animations.gd").get_library(animator)
 	for key in animator.get_animation_library_list():
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
+	hand_bone = skeleton.find_bone("RightHand")
 	var skin := StandardMaterial3D.new()
 	skin.albedo_texture = load("res://assets/kenney_animated-characters-protagonists/Skins/indian-male-1.png")
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	for mesh in visual.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = skin
-	base_position = position
 	play_clip("Idle")
 
 func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
@@ -89,7 +92,6 @@ func _physics_process(delta: float) -> void:
 	if arena.finished:
 		throw_delay = -1.0
 		return
-	time += delta
 	if ammo == 0:
 		empty_time += delta
 		if empty_time >= EMERGENCY_DELAY:
@@ -109,9 +111,11 @@ func _physics_process(delta: float) -> void:
 			var obstruction := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8, release, 1)
 			var wall := get_world_3d().direct_space_state.intersect_ray(obstruction)
 			if wall.is_empty():
-				arena.spawn_projectile(release, pending_velocity, self)
+				if pending_flight_time > 0:
+					pending_velocity = (pending_target - release) / pending_flight_time + Vector3.UP * (THROW_GRAVITY * 0.5) * pending_flight_time
+				throw_released.emit(release, pending_velocity)
 			else:
-				arena.impact(wall.position)
+				throw_blocked.emit(wall.position)
 	var grounded := is_on_floor()
 	coyote_time = 0.10 if grounded else maxf(0, coyote_time - delta)
 	jump_buffer = maxf(0, jump_buffer - delta)
@@ -149,44 +153,10 @@ func _physics_process(delta: float) -> void:
 			coyote_time = 0
 			jump_buffer = 0
 	else:
-		ai_decision_time -= delta
-		ai_evade_time = maxf(0, ai_evade_time - delta)
-		if not arena.charging:
-			ai_evade_checked = false
-		if arena.charging and arena.charge > 0.45 and not ai_evade_checked:
-			ai_evade_checked = true
-			if ai_evade_time <= 0 and mobility_cooldown <= 0 and can_act() and grounded and randf() < 0.35:
-				ai_evade_time = 5.0
-				var side := -1.0 if randf() < 0.5 else 1.0
-				start_mobility("Dodge Left" if side < 0 else "Dodge Right", Basis(Vector3.UP, facing - PI) * Vector3(side, 0, 0), 0.38)
-				process_mobility(delta)
-				return
-		if ai_decision_time <= 0 or position.distance_to(ai_goal) < 0.8 or is_on_wall():
-			ai_decision_time = randf_range(1.2, 2.4)
-			var away: Vector3 = (position - arena.player.position).normalized()
-			if away.length() < 0.1:
-				away = Vector3.FORWARD
-			var distance := randf_range(7.5, 13.0)
-			ai_goal = arena.player.position + away.rotated(Vector3.UP, randf_range(-0.7, 0.7)) * distance
-			ai_goal.x = clampf(ai_goal.x, -8.0, 8.0)
-			ai_goal.z = clampf(ai_goal.z, -13.0, 13.0)
-		if ammo <= 1:
-			var supply: Node3D = arena.nearest_ammo(position)
-			if supply != null:
-				ai_goal = supply.position
-		desired = ((ai_goal - position) * 1.6).limit_length(3.6)
-		desired.y = 0
-		desired = steer_around_cover(desired)
-		attack_timer -= delta
-		if attack_timer <= 0 and can_throw():
-			attack_timer = randf_range(2.4, 3.8)
-			var origin := get_throw_origin()
-			var target: Vector3 = arena.player.position + Vector3.UP * 0.8
-			var sight := PhysicsRayQueryParameters3D.create(origin, target, 1)
-			if get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
-				target += Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
-				var flight_time := clampf(origin.distance_to(target) / randf_range(9.0, 12.0), 0.75, 1.8)
-				arena.launch(origin, (target - origin) / flight_time + Vector3.UP * 9.0 * flight_time, self)
+		desired = ai_controller.tick(self, delta)
+		if not mobility.is_empty():
+			process_mobility(delta)
+			return
 	if action_time > 0 and current_clip in ["Overhand Throw", "Hit Chest", "Hit Head"]:
 		desired *= 0.25
 	var acceleration := 22.0 if grounded else 8.0
@@ -230,9 +200,10 @@ func update_locomotion() -> void:
 	var reference_speed := 2.2 if crouching else (8.5 if clip == "Sprint" else (2.8 if prefix == "Walk" else 5.0))
 	play_clip(clip, clampf(speed / reference_speed, 0.65, 1.35), 0.2)
 
-func begin_throw(_origin: Vector3, initial: Vector3) -> void:
+func begin_throw(initial: Vector3) -> void:
 	if not can_throw():
 		return
+	pending_flight_time = 0
 	pending_velocity = initial
 	throw_delay = 0.42
 	action_time = 0.85
@@ -242,12 +213,11 @@ func take_hit(head_hit := false) -> void:
 	if arena.finished:
 		return
 	health = maxi(0, health - 1)
-	if is_player and head_hit:
-		arena.trigger_head_shake()
+	health_changed.emit(health)
+	hit_received.emit(head_hit)
 	arena.message = tr("You were hit!") if is_player else tr("Opponent hit!")
-	arena.refresh_hud()
 	if health == 0:
-		arena.end_round(not is_player)
+		defeated.emit()
 	else:
 		mobility = ""
 		throw_delay = -1.0
@@ -316,31 +286,24 @@ func process_mobility(delta: float) -> void:
 
 func set_low_profile(low: bool) -> void:
 	var capsule: CapsuleShape3D = body_shape.shape
-	capsule.height = 0.95 if low else 1.8
+	var height := 0.95 if low else 1.8
+	if is_equal_approx(capsule.height, height):
+		return
+	capsule.height = height
 	body_shape.position.y = capsule.height * 0.5
 
 func can_stand() -> bool:
 	if body_shape.shape.height > 1.7:
 		return true
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.35
-	capsule.height = 1.78
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = capsule
+	query.shape = standing_shape
 	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.91)
 	query.collision_mask = 3
 	query.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
-
-
-
-
-
-
-
 func get_throw_origin() -> Vector3:
-	var hand := skeleton.find_bone("RightHand")
+	var hand := hand_bone
 	var origin := global_position + Vector3.UP * (0.8 if crouching else 1.35)
 	if hand >= 0:
 		origin = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
@@ -350,9 +313,6 @@ func get_throw_origin() -> Vector3:
 func receive_projectile(point: Vector3) -> void:
 	var head_hit: bool = point.y >= global_position.y + body_shape.shape.height * 0.72
 	take_hit(head_hit)
-
-
-
 
 func can_throw() -> bool:
 	return can_act() and ammo > 0
@@ -364,21 +324,10 @@ func collect_ammo(amount: int) -> bool:
 	empty_time = 0
 	return true
 
-func steer_around_cover(desired: Vector3) -> Vector3:
-	if desired.length() < 0.1:
-		return desired
-	var origin := position + Vector3.UP * 0.6
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + desired.normalized() * 1.4, 1)
-	if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-		return desired
-	var best := Vector3.ZERO
-	var best_distance := INF
-	for side in [-1.0, 1.0]:
-		var alternative := desired.rotated(Vector3.UP, side * PI * 0.4)
-		query.to = origin + alternative.normalized() * 1.4
-		if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-			var distance := (position + alternative).distance_squared_to(ai_goal)
-			if distance < best_distance:
-				best = alternative
-				best_distance = distance
-	return best
+
+func begin_targeted_throw(target: Vector3, flight_time: float) -> void:
+	if not can_throw():
+		return
+	begin_throw(Vector3.ZERO)
+	pending_target = target
+	pending_flight_time = maxf(0.1, flight_time)

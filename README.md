@@ -67,3 +67,15 @@ Three exposed supply pickups at (-7, -5), (7, 5) and (0, 0) grant up to 2 charge
 
 Run `tests/ammunition.gd` for consumption, canceled throws, emergency recovery, caps, shared pickup lifecycle and AI collection. Existing UI and mobility checks also pass with the new mechanics.
 
+
+## Code organization
+- `india.gd`: composition root, round lifecycle, input/camera and world services.
+- `actor.gd`: shared character action execution, movement, health and ammunition. Typed signals report changes, hits, defeat and releases.
+- `opponent_controller.gd`: per-opponent decisions, targets, resupply and local obstacle steering. The actor executes its chosen actions.
+- `india_environment.gd`: independent courtyard construction. `impact_effect.gd`: temporary splashes with shared geometry/materials.
+- `character_animations.gd`: immutable gameplay animation library shared by actors. `projectile_visual.gd`: shared geometry with separate per-instance appearance.
+- HUD health/ammo/results update from signals; camera projection and the contextual charge ribbon remain frame-based. Steady values do not trigger repeated ribbon/heart redraws.
+
+AI targeted throws store the selected target and flight duration, then calculate velocity from the actual hand position at release, using projectile gravity. `tests/throw_release.gd` verifies the endpoint after a changed origin, wind-up timing, blocked release and ammunition; it also checks that the animation library is shared. Shape dimensions only change when posture changes and the standing clearance shape/hand bone index are reused.
+
+Scene geometry and gameplay remain procedural. The arena exposes small world services for existing tests and keeps direct camera/context references; no generic event bus or component framework is introduced.

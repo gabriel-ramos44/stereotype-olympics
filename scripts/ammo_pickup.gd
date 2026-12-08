@@ -16,7 +16,9 @@ func _ready() -> void:
 	collision.shape = shape
 	collision.position.y = 0.9
 	add_child(collision)
-	pickup_material = arena.material(Color("754329"))
+	pickup_material = StandardMaterial3D.new()
+	pickup_material.albedo_color = Color("754329")
+	pickup_material.roughness = 0.9
 	display = preload("res://scripts/projectile_visual.gd").create(pickup_material)
 	display.scale = Vector3.ONE * 2.5
 	add_child(display)

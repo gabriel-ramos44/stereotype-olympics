@@ -17,3 +17,12 @@ Reutilize `scripts/ui/sports_theme.gd` e os packs Kenney locais quando adequados
 Todo texto exibido ao jogador deve ser escrito em inglês, incluindo HUD, botões, menus, ajuda e resultados. Usar `tr("English source text")` nas strings de interface para permitir localização futura. Ainda não implementar seletor de idioma nem traduções sem solicitação. Esta regra não exige traduzir a documentação interna ou as conversas com o usuário.
 
 
+
+## Manutenabilidade e desempenho
+- Implementar novas funcionalidades com responsabilidades claras desde o início. A arena coordena a partida; personagem executa ações; controlador de IA decide; HUD apresenta; cenário e efeitos ficam em seus módulos.
+- Preferir sinais tipados para eventos entre gameplay e apresentação. Referências diretas de contexto/câmera são permitidas quando simplificam o código. Não introduzir um barramento global, ECS ou hierarquias genéricas sem uma necessidade concreta.
+- Reutilizar malhas, materiais e animações imutáveis; manter recursos mutáveis por instância (por exemplo transparência da coleta e cápsula do personagem).
+- Não recriar nem atualizar recursos de física/UI a cada frame quando o estado não mudou. Não introduzir pooling sem evidência de gargalo.
+- Testar resultados observáveis: criação/colisão de projétil, consumo de munição, fim da rodada. Um temporizador encerrado sozinho não comprova o comportamento.
+- Calcular trajetórias a partir da origem real de liberação e usar a gravidade do projétil como fonte única. Preservar os comportamentos existentes ao refatorar e verificar a interface na Godot.
+- Não versionar capturas de testes nem seus arquivos `.png.import`; versionar os `.uid` dos scripts.

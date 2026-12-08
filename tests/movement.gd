@@ -5,7 +5,7 @@ func run() -> void:
 	var arena = load("res://scenes/india.tscn").instantiate()
 	root.add_child(arena)
 	await create_timer(0.5).timeout
-	arena.opponent.attack_timer = 100
+	arena.opponent.ai_controller.attack_timer = 100
 	var player = arena.player
 	Input.action_press("right")
 	await create_timer(0.6).timeout
@@ -37,7 +37,7 @@ func run() -> void:
 	await create_timer(1.0).timeout
 	assert(player.is_on_floor())
 	assert(player.current_clip in ["Idle", "Jump Land"])
-	player.begin_throw(player.position + Vector3.UP, Vector3(0, 8, -12))
+	player.begin_throw(Vector3(0, 8, -12))
 	assert(player.current_clip == "Overhand Throw")
 	assert(player.throw_delay > 0)
 	await create_timer(0.5).timeout
@@ -50,5 +50,3 @@ func run() -> void:
 	assert(arena.opponent.current_clip == "Celebration")
 	print("PASS: directional locomotion, braking, sprint, crouch, jump, throw timing, hit, death, celebration")
 	quit()
-
-

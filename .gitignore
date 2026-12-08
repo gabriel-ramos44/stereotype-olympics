@@ -19,3 +19,4 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+/tests/*.png.import

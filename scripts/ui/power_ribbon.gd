@@ -2,8 +2,10 @@ extends Control
 
 var amount := 0.0:
 	set(value):
-		amount = clampf(value, 0, 1)
-		queue_redraw()
+		var next := clampf(value, 0, 1)
+		if amount != next:
+			amount = next
+			queue_redraw()
 
 func point(t: float) -> Vector2:
 	# Shallow curved ribbon, thin at its origin and broad at full power.
@@ -36,4 +38,3 @@ func _draw() -> void:
 	var cap := point(amount)
 	if amount > 0:
 		draw_line(cap + Vector2(0, -10), cap + Vector2(0, 10), Color(1, 1, 1, 0.8), 2, true)
-

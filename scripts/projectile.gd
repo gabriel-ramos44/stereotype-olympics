@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal impacted(point: Vector3, normal: Vector3)
+
 var flight_velocity := Vector3.ZERO
 var thrower: Node3D
 var age := 0.0
@@ -32,7 +34,7 @@ func _physics_process(delta: float) -> void:
 		var target := hit.get_collider()
 		if target.has_method("receive_projectile"):
 			target.receive_projectile(hit.get_position())
-		get_parent().impact(hit.get_position(), hit.get_normal())
+		impacted.emit(hit.get_position(), hit.get_normal())
 		queue_free()
 	elif age > 6.0 or position.y < -5.0:
 		queue_free()

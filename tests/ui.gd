@@ -54,4 +54,3 @@ func run() -> void:
 	assert(current_scene.hud.result_title.text == "NICE TRY!")
 	print("PASS: local hearts, contextual ribbon, no trajectory, glass results, resizing and replay")
 	quit()
-
