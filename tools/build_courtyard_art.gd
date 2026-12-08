@@ -392,9 +392,11 @@ func _initialize() -> void:
 					for z in range(-7, 8):
 						box(group, "CeramicBorder", Vector3(side * (size.x / 2 + 0.012), 0.8, z * 0.5), Vector3(0.025, 0.22, 0.44), TEAL if z % 2 == 0 else CREAM)
 	layout.free()
+	var weathering := preload("res://tools/bake_facade_weathering.gd").new(load("res://assets/environment/weathering/plaster_dusty.png"), load(KENNEY + "Textures/colormap.png"))
 	for child in art.get_children():
 		if str(child.name).begins_with("Facade"):
 			bake_facade(child)
+			weathering.apply(child)
 			architecture_collision(child)
 	var packed := PackedScene.new()
 	packed.pack(art)

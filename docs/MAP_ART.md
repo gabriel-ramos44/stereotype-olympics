@@ -20,3 +20,5 @@ As fachadas podem ser movidas como unidades na cena de arte. Suas superfícies s
 Isso sobrescreve a cena de arte. Reconstrói também as colisões dos prédios e dos adereços. A arquitetura modular usa malhas côncavas estáticas de baixa complexidade para respeitar silhuetas e aberturas; postes usam cilindros ajustados ao tronco e barris/vasos/caixas usam cilindros ou caixas. Cabos e detalhes decorativos altos ficam sem colisão. Não recolocar os limites invisíveis do blockout nem limitar a posição do personagem por coordenadas; o retângulo PLAY_AREA serve apenas ao planejamento da IA e das coletas. Cabos e detalhes são estáticos; nada é gerado ou atualizado por frame durante a partida.
 
 Validar com `tests/blockout.gd` (inícios, conexões, entradas e coletas), `tests/courtyard_art.gd` (colisões da arquitetura, encaixes e vista de apresentação) `tests/scenery_collision.gd` (movimento contra poste/prédio e impacto real de projétil), e testes de combate/equipes. As capturas ficam em `tests/` e não devem ser versionadas.
+
+O desgaste estático e a origem das texturas estão descritos em [WEATHERING_ASSETS.md](WEATHERING_ASSETS.md).
