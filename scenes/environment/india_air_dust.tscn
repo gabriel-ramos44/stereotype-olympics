@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[sub_resource type="Gradient" id="Gradient_soft"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.65, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_soft"]
+gradient = SubResource("Gradient_soft")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Material_dust"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("Texture_soft")
+billboard_mode = 1
+billboard_keep_scale = true
+cull_mode = 2
+
+[sub_resource type="QuadMesh" id="Mesh_mote"]
+material = SubResource("Material_dust")
+size = Vector2(1, 1)
+
+[sub_resource type="Gradient" id="Gradient_life"]
+offsets = PackedFloat32Array(0, 0.18, 0.7, 1)
+colors = PackedColorArray(0.82, 0.73, 0.55, 0, 0.82, 0.73, 0.55, 0.38, 0.72, 0.65, 0.51, 0.3, 0.72, 0.65, 0.51, 0)
+
+[node name="IndiaAirDust" type="CPUParticles3D"]
+position = Vector3(0, 2.8, 0)
+cast_shadow = 0
+amount = 120
+lifetime = 18.0
+preprocess = 18.0
+lifetime_randomness = 0.3
+randomness = 0.45
+fixed_fps = 30
+visibility_aabb = AABB(-21, -3, -18, 45, 9, 39)
+mesh = SubResource("Mesh_mote")
+emission_shape = 3
+emission_box_extents = Vector3(17, 2.1, 14)
+direction = Vector3(1, 0.12, 0.35)
+spread = 55.0
+gravity = Vector3(0, -0.002, 0)
+initial_velocity_min = 0.06
+initial_velocity_max = 0.18
+angle_min = -180.0
+angle_max = 180.0
+angular_velocity_min = -9.0
+angular_velocity_max = 9.0
+scale_amount_min = 0.025
+scale_amount_max = 0.075
+color_ramp = SubResource("Gradient_life")
