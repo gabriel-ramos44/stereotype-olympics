@@ -32,3 +32,11 @@ O céu usa o panorama local `sky_105_2k/sky_105_2k.png` com `PanoramaSkyMaterial
 `tools/build_city_backdrop.gd` cria duas camadas de prédios remotos com distribuição/altura determinísticas, terraços e volumes recuados. Camada próxima com janelas e cornijas simples; distante com tons atmosféricos de menor contraste. A geometria é consolidada em duas malhas/material opacos, sem física, sem sombra projetada e sem atualização durante o jogo. Não usar essas construções como limites da arena: os prédios próximos com colisão continuam delimitando a partida.
 
 O construtor principal salva essas malhas na cena. A vista de teste passou de 671 para 665 chamadas de desenho ao substituir os antigos quatro edifícios de fundo detalhados pelas duas camadas. Isso não representa benchmark de FPS: a cidade ampliada ainda adiciona triângulos e o panorama ocupa memória.
+
+## Fechamento das frestas e profundidade dos edifícios
+
+Cada fachada recebe um retorno estreito de alvenaria de 10 cm no encontro com o próximo módulo, com acabamento visível e colisão. As peças acompanham o espaçamento das fileiras e não bloqueiam rotas internas. O fechamento fica nas extremidades dos módulos, sem cobrir os recessos de portas e janelas.
+
+Um volume simples de alvenaria (`RearMasonry`) prolonga cada edifício por mais 11,1 m atrás da malha modular original, começando depois de sua face traseira. Assim, vistas elevadas a partir das caixas encontram telhados/volumes sólidos em vez de enxergar o vazio imediatamente atrás de casas baixas. A cota do fechamento fica discretamente abaixo do telhado original e varia poucos centímetros para evitar superfícies coplanares nos encontros externos.
+
+O construtor consolida esses volumes nas fachadas e gera colisão junto com o restante da arquitetura. Não há névoa, planos transparentes ou mudanças na câmera. A solução é exclusiva da construção desta arena. `tests/scenery_collision.gd` verifica frestas nas quatro fileiras e cobertura atrás das fachadas; a verificação visual inclui `seam-filled.png` e `roof-backing.png`, não versionados.

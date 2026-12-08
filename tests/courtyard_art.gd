@@ -54,6 +54,14 @@ func run():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://tests/city-view-%d.png" % direction)
 	print("PASS: saved background geometry, no background collision or shadow casting, four skyline views")
+	arena.camera.position = Vector3(-2.5, 2.3, -12)
+	arena.camera.look_at(Vector3(-2.5, 2, -17))
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://tests/seam-filled.png")
+	arena.camera.position = Vector3(11, 7, 8)
+	arena.camera.look_at(Vector3(20, 1, 17))
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://tests/roof-backing.png")
 	arena.queue_free()
 	await create_timer(0.2).timeout
 	quit()

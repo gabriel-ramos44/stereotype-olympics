@@ -209,6 +209,12 @@ func facade(at: Vector3, width: float, _height: float, angle: float, _color: Col
 	var upper := ["building-window-balcony", "building-windows-round", "building-window-awnings", "building-windows-sills", "building-window-wide-sill", "building-windows-high-top-round"]
 	var floors: int = [2, 3, 1, 2, 3, 2, 1][index % 7]
 	var floor_height := 2.8
+	# Inset solid masonry closes the 10 cm module seams without covering glazing.
+	# Extending the real building volume behind its roof blocks views into empty space
+	# from crates/jumps. Pitch-matched widths meet instead of overlapping coplanar faces.
+	var backing_height := floors * floor_height - 0.08 - index * 0.002
+	box(house, "SeamReturn", Vector3(width / 2 + 0.05, backing_height / 2, -2.45), Vector3(0.1, backing_height, 4.6), CREAM.darkened(0.08))
+	box(house, "RearMasonry", Vector3(0, backing_height / 2, -10.45), Vector3(width + 0.1, backing_height, 11.1), CREAM.darkened(0.08))
 	for floor_index in floors:
 		var piece: String = ground[index % ground.size()] if floor_index == 0 else upper[(index + floor_index * 2) % upper.size()]
 		var module := model(house, KENNEY + piece + ".glb", Vector3(0, floor_index * floor_height, -2.45), floor_height)
