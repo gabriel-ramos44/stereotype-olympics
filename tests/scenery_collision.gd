@@ -33,7 +33,7 @@ func run():
 	arena.spawn_projectile(Vector3(pole_center.x - 1.3, 1.3, pole_center.z), Vector3(10, 0, 0), arena.player)
 	var projectile = arena.get_children().filter(func(node): return node is CharacterBody3D and node.has_signal("impacted"))[0]
 	var impacts: Array = []
-	projectile.impacted.connect(func(point, _normal): impacts.append(point))
+	projectile.impacted.connect(func(point, _normal, _target): impacts.append(point))
 	await create_timer(0.3).timeout
 	assert(not is_instance_valid(projectile) and impacts.size() == 1, "Actual projectile must impact the pole")
 	arena.player.position = Vector3(-17.5, 0.05, 0)
@@ -60,7 +60,31 @@ func run():
 			var hit = space.intersect_ray(ray)
 			assert(not hit.is_empty() and str(hit.collider.get_parent().name).begins_with("Facade"), "Visible roofs must extend behind the facade rows")
 	print("PASS: facade seams closed on four sides and rear building volumes cover elevated views")
+	arena.block(Vector3(0, 30, 0), Vector3(4, 2, 4), Color.WHITE)
+	await physics_frame
+	await physics_frame
+	var top = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 32, 0), Vector3(0, 30, 0), 1))
+	var stains = arena.effects.stains
+	assert(stains.place(Vector3(2, 30, 0), Vector3.RIGHT, top.collider))
+	assert(not stains.place(Vector3(1.999, 31, 0), Vector3.UP, top.collider))
+	var before := mark_count(stains)
+	arena.spawn_projectile(Vector3(0, 32, 0), Vector3.DOWN * 6, arena.player)
+	await create_timer(0.9).timeout
+	assert(mark_count(stains) == before + 1, "Floor splatter survives droplet cleanup")
+	arena.impact(arena.player.position, Vector3.UP, arena.player)
+	assert(mark_count(stains) == before + 1, "Actors do not leave floating marks")
+	for i in 600:
+		assert(stains.place(top.position, top.normal, top.collider))
+	assert(mark_count(stains) == before + 601)
+	assert(stains.get_child_count() <= 8)
+	print("PASS: persistent floor and wall splatters, edge rejection and 600 batched marks")
 	arena.queue_free()
 	await create_timer(0.2).timeout
 	print("TEST_RESULT: PASS")
 	quit(0)
+
+func mark_count(stains: Node) -> int:
+	var total := 0
+	for renderer in stains.get_children():
+		total += renderer.multimesh.visible_instance_count
+	return total

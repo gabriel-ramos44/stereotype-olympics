@@ -30,8 +30,19 @@ func run() -> void:
 	await wait_frames(22)
 	assert(player.position.x < start.x - 3.0)
 	assert(player.mobility.is_empty())
+	assert(absf(player.velocity.x) < 0.05, "Released dodge must finish at rest")
 	await tap("dodge_right")
 	assert(player.mobility.is_empty(), "Cooldown must prevent repeated dodges")
+	await wait_frames(70)
+	Input.action_press("forward")
+	await tap("dodge_right")
+	while player.mobility_time > 0.08:
+		await wait_frames(1)
+	assert(player.current_clip == "Jog Forward", "Dodge must blend into the held direction before it ends")
+	while not player.mobility.is_empty():
+		await wait_frames(1)
+	assert(absf(player.velocity.x) < 0.05 and absf(player.velocity.z + 5) < 0.1)
+	Input.action_release("forward")
 	await wait_frames(70)
 	Input.action_press("forward")
 	await tap("roll")
@@ -40,8 +51,13 @@ func run() -> void:
 	assert(player.body_shape.shape.height < 1.0)
 	await wait_frames(12)
 	await screenshot("roll-preview")
+	while player.mobility_time > player.mobility_duration * 0.32:
+		await wait_frames(1)
+	assert(player.current_clip == "Idle" and player.mobility == "Roll")
+	var planted_position: Vector3 = player.position
 	while not player.mobility.is_empty():
 		await wait_frames(1)
+	assert(player.position.distance_to(planted_position) < 0.03, "Planted feet must stay in place during roll recovery")
 	assert(Vector2(player.velocity.x, player.velocity.z).length() < 0.05, "Roll must brake before idle")
 	var recovered_position: Vector3 = player.position
 	await wait_frames(12)
@@ -55,6 +71,9 @@ func run() -> void:
 	await wait_frames(4)
 	Input.action_press("forward")
 	await tap("roll")
+	while player.mobility_time > player.mobility_duration * 0.32:
+		await wait_frames(1)
+	assert(player.current_clip == "Jog Forward", "Held movement must resume as the feet plant")
 	while not player.mobility.is_empty():
 		await wait_frames(1)
 	assert(absf(player.velocity.z + 5.0) < 0.1, "Roll must recover into held movement")

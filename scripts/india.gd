@@ -149,8 +149,8 @@ func spawn_projectile(origin: Vector3, initial: Vector3, owner_actor: Node3D) ->
 	projectile.impacted.connect(impact)
 	add_child(projectile)
 
-func impact(point: Vector3, normal := Vector3.UP) -> void:
-	effects.play(point, normal)
+func impact(point: Vector3, normal: Vector3, target: Object) -> void:
+	effects.play(point, normal, target)
 
 func end_round(won: bool) -> void:
 	if finished:

@@ -49,6 +49,11 @@ var mobility_direction := Vector3.ZERO
 var coyote_time := 0.0
 var jump_buffer := 0.0
 var skeleton: Skeleton3D
+var throw_stride: Animation
+var stride_phase := 0.0
+var stride_rate := 0.0
+var stride_weight := 0.0
+var stride_tracks := {}
 var body_shape: CollisionShape3D
 
 func can_act() -> bool:
@@ -78,6 +83,7 @@ func _ready() -> void:
 	for key in animator.get_animation_library_list():
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
+	animator.mixer_applied.connect(apply_throw_stride)
 	hand_bone = skeleton.find_bone("RightHand")
 	face = preload("res://scripts/characters/character_face.gd").new()
 	face.actor = self
@@ -181,21 +187,40 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.5
 	visual.rotation.y = lerp_angle(visual.rotation.y, facing, 1.0 - exp(-14.0 * delta))
 	move_and_slide()
+	if action_time > 0:
+		if current_clip == "Overhand Throw":
+			update_locomotion(0.0, get_real_velocity(), true)
+			var target_weight := 1.0 if is_on_floor() and stride_rate > 0.0 else 0.0
+			stride_weight = move_toward(stride_weight, target_weight, delta * 10.0)
+			if throw_stride:
+				stride_phase = fposmod(stride_phase + delta * stride_rate / throw_stride.length, 1.0)
+		return
 	if jumping:
-		play_clip("Jump Start", 2.6, 0.08)
+		if sprinting:
+			play_clip("Ninja Jump Start", 2.8, 0.06)
+		else:
+			play_clip("Jump Start", 3.6, 0.06)
 	elif not grounded and is_on_floor():
-		play_clip("Jump Land", 2.5, 0.08)
-		action_time = 0.18
+		if Vector2(velocity.x, velocity.z).length() > 1.0:
+			update_locomotion(0.10)
+		else:
+			play_clip("Jump Land", 3.0, 0.06)
 	elif not is_on_floor():
-		if current_clip != "Jump Start" or animator.current_animation_position > 0.14:
-			play_clip("Jump", 1.0, 0.12)
-	elif action_time <= 0:
+		if current_clip in ["Ninja Jump Start", "Ninja Jump Idle"]:
+			if velocity.y <= 0:
+				play_clip("Ninja Jump Idle", 3.0, 0.09)
+		elif current_clip != "Jump Start" or velocity.y <= 0:
+			play_clip("Jump", 3.0, 0.09)
+	elif current_clip != "Jump Land" or desired.length_squared() > 0.01 or animator.current_animation_position >= 0.58 or not animator.is_playing():
 		update_locomotion()
 
-func update_locomotion() -> void:
-	var horizontal := Vector3(velocity.x, 0, velocity.z)
+func update_locomotion(blend := 0.2, movement := velocity, for_throw := false) -> void:
+	var horizontal := Vector3(movement.x, 0, movement.z)
 	var speed := horizontal.length()
 	if speed < 0.18:
+		if for_throw:
+			stride_rate = 0.0
+			return
 		play_clip("Crouch Idle" if crouching else "Idle")
 		return
 	var local := Basis(Vector3.UP, visual.rotation.y).inverse() * horizontal
@@ -207,7 +232,35 @@ func update_locomotion() -> void:
 	if sprinting and index == 0:
 		clip = "Sprint"
 	var reference_speed := 2.2 if crouching else (8.5 if clip == "Sprint" else (2.8 if prefix == "Walk" else 5.0))
-	play_clip(clip, clampf(speed / reference_speed, 0.65, 1.35), 0.2)
+	if for_throw:
+		throw_stride = animator.get_animation(clip)
+		stride_rate = clampf(speed / reference_speed, 0.15, 1.35)
+		return
+	play_clip(clip, clampf(speed / reference_speed, 0.65, 1.35), blend)
+
+# The full-body throw supplies the upper pose and the stationary follow-through.
+# Sample only the pelvis and leg tracks after the mixer evaluates that pose.
+func apply_throw_stride() -> void:
+	if current_clip != "Overhand Throw" or not throw_stride or stride_weight <= 0.0:
+		return
+	if not stride_tracks.has(throw_stride):
+		var tracks := {}
+		for i in throw_stride.get_track_count():
+			var path := throw_stride.track_get_path(i)
+			if path.get_subname_count() != 1:
+				continue
+			var bone_name := String(path.get_subname(0))
+			if bone_name in ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToes", "RightUpLeg", "RightLeg", "RightFoot", "RightToes"]:
+				tracks[i] = skeleton.find_bone(bone_name)
+		stride_tracks[throw_stride] = tracks
+	var time := stride_phase * throw_stride.length
+	for i: int in stride_tracks[throw_stride]:
+		var bone: int = stride_tracks[throw_stride][i]
+		match throw_stride.track_get_type(i):
+			Animation.TYPE_ROTATION_3D:
+				skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(throw_stride.rotation_track_interpolate(i, time), stride_weight))
+			Animation.TYPE_POSITION_3D:
+				skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone).lerp(throw_stride.position_track_interpolate(i, time), stride_weight))
 
 func begin_throw(initial: Vector3) -> void:
 	if not can_throw():
@@ -217,6 +270,9 @@ func begin_throw(initial: Vector3) -> void:
 	pending_velocity = initial
 	throw_delay = 0.42
 	action_time = 0.85
+	throw_stride = null
+	stride_weight = 0.0
+	stride_phase = animator.current_animation_position / animator.current_animation_length if animator.is_playing() and animator.current_animation_length > 0 else 0.0
 	play_clip("Overhand Throw", 1.25, 0.08)
 
 func take_hit(head_hit := false) -> void:
@@ -272,15 +328,24 @@ func process_mobility(delta: float) -> void:
 	var progress := 1.0 - mobility_time / mobility_duration
 	var speed := lerpf(12.0, 3.0, progress) if mobility == "Slide" else (10.5 if mobility.begins_with("Dodge") else 8.5)
 	var horizontal := mobility_direction * speed
-	if mobility == "Roll":
-		# Recover while still in the roll animation, rather than carrying full
-		# roll momentum into a short jog/walk/idle transition afterwards.
+	# The hips finish rotating around frame 28 of the 44-frame Cinevva roll.
+	# Match the end of the impulse to foot contact in that clip.
+	var rolling := mobility == "Roll"
+	var recovery_start := 0.45 if rolling else 0.55
+	var foot_contact := 0.64 if rolling else 1.0
+	if mobility != "Slide" and progress > recovery_start:
 		var recovery_velocity := Vector3.ZERO
 		if is_player and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var input := Input.get_vector("left", "right", "forward", "back")
-			var recovery_speed := 2.2 if Input.is_action_pressed("crouch") or not can_stand() else (8.5 if Input.is_action_pressed("sprint") and input.y < -0.5 else 5.0)
+			crouching = Input.is_action_pressed("crouch") or not can_stand()
+			sprinting = Input.is_action_pressed("sprint") and input.y < -0.5 and not crouching and not arena.charging
+			var recovery_speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if arena.charging else 5.0))
 			recovery_velocity = Basis(Vector3.UP, arena.yaw) * Vector3(input.x, 0, input.y) * recovery_speed
-		horizontal = horizontal.lerp(recovery_velocity, smoothstep(0.55, 1.0, progress))
+		horizontal = horizontal.lerp(recovery_velocity, smoothstep(recovery_start, foot_contact, progress))
+		if rolling and progress >= foot_contact:
+			update_locomotion(0.08, recovery_velocity)
+		elif not rolling and mobility_time <= 0.10 and recovery_velocity.length_squared() > 0.04:
+			update_locomotion(0.10, recovery_velocity)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 22.0 * delta

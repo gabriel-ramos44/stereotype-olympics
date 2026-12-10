@@ -354,9 +354,6 @@ func _initialize() -> void:
 			model(art, PROPS + "barrel.obj", Vector3(x, 0, z), 0.85, TEAL)
 			model(art, PROPS + "flower pot.obj", Vector3(x + 1.0, 0, z), 0.5, CLAY)
 			model(art, PROPS + "cardboard box.obj", Vector3(x - 0.8, 0, z), 0.52, SAND)
-	# Flat paving accents have no collider and do not obstruct movement.
-	for x in [-16.7, 16.7]:
-		box(art, "PavingEdge", Vector3(x, 0.012, 0), Vector3(1.8, 0.02, 29.5), Color("bb9c78"))
 	# Dress existing gameplay walls and covers without changing their collision envelopes.
 	var layout = load("res://scenes/environment/courtyard_structure.tscn").instantiate()
 	for body in layout.get_children():

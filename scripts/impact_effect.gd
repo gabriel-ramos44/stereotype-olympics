@@ -2,7 +2,7 @@ extends Node3D
 
 var brown := StandardMaterial3D.new()
 var drop_mesh := SphereMesh.new()
-var stain_mesh := SphereMesh.new()
+var stains := preload("res://scripts/scenery_splatters.gd").new()
 
 func _ready() -> void:
 	brown.albedo_color = Color("754329")
@@ -11,19 +11,14 @@ func _ready() -> void:
 	drop_mesh.height = 2.0
 	drop_mesh.radial_segments = 8
 	drop_mesh.rings = 4
-	stain_mesh.radius = 0.24
-	stain_mesh.height = 0.48
+	add_child(stains)
 
-func play(point: Vector3, normal := Vector3.UP) -> void:
+func play(point: Vector3, normal: Vector3, target: Object) -> void:
+	if target is StaticBody3D:
+		stains.place(point, normal, target)
 	var splash := Node3D.new()
 	add_child(splash)
 	splash.position = point + normal * 0.015
-	var stain := MeshInstance3D.new()
-	stain.mesh = stain_mesh
-	stain.scale = Vector3(1, 0.06, 1)
-	stain.quaternion = Quaternion(Vector3.UP, normal.normalized())
-	stain.material_override = brown
-	splash.add_child(stain)
 	for i in range(9):
 		var drop := MeshInstance3D.new()
 		drop.mesh = drop_mesh
