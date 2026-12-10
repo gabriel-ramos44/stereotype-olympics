@@ -2,6 +2,8 @@
 
 Abra `project.godot` na Godot 4.7.2 e pressione F6 na cena `scenes/india.tscn`, ou F5 para executar o projeto.
 
+Segundo minigame: abra `scenes/japan_subway.tscn` e pressione **F6** para testar **Candid Commute**, uma disputa de fotos de expressões engraçadas no vagão com um jogador local e até cinco bots. A Índia continua sendo a cena inicial. Controles, parâmetros e limites do protótipo em [docs/JAPAN_SUBWAY.md](docs/JAPAN_SUBWAY.md).
+
 ## Controles
 - WASD: mover; mouse: orientar a câmera e o lançamento.
 - Segurar botão esquerdo: carregar força; soltar: lançar um cocô cartunizado.

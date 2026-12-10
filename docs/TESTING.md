@@ -36,6 +36,10 @@ As fixtures em `tests/fixtures/` não entram na execução padrão. A autoverifi
 
 Compara o SHA-256 da arte atual com uma reconstrução normal e outra com o arquivo de saída temporariamente ausente. A comparação pressupõe a mesma versão da Godot e os mesmos assets importados. Um backup local é restaurado em `finally`. Executar sem a Godot/editor gravando a cena ao mesmo tempo. Para aceitar uma alteração intencional do cenário, reconstruir primeiro com `tools/build_courtyard_art.gd`; depois executar esta verificação.
 
-## Regressão de postura da IA
+## Minigame do metrô
+
+Executar `./tools/run_tests.ps1 -Tests subway,subway_visual`. `subway` verifica fotos reais sem meta de três, eliminação permanente, relógio e limites de captura, participantes de 1–6, classificação/empate, bots, equipes com aliados vivos e replay; `subway_visual` exige janela e verifica relógio, captura, bloqueio do eliminado, resultados, entrada e redimensionamento, além das poses. Consulte [JAPAN_SUBWAY.md](JAPAN_SUBWAY.md). Capturas locais não são versionadas.
+
+## Regressão de postura da IA (Índia)
 
 `ai_posture.gd` cria uma partida 3x3. Confirma que o Ctrl local não agacha nenhum dos cinco bots ao recuperar uma esquiva, que uma cápsula baixa recupera a altura e que um teto realmente impede essa recuperação até o bot sair de baixo dele.

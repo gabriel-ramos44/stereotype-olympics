@@ -1,0 +1,381 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func snapshot(name: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := root.get_texture().get_image()
+	assert(not frame.is_empty())
+	assert(frame.save_png("res://tests/subway-" + name + ".png") == OK)
+
+func inspect_passenger(arena: Node3D) -> void:
+	var presentation = arena.passenger.presentation
+	presentation.set_process(false)
+	for actor in arena.actors:
+		actor.hide()
+	arena.hud.hide()
+	var focus: Vector3 = arena.passenger.position + Vector3(0, 0.85, 0)
+	arena.camera.size = 2.2
+	arena.camera.position = focus + Vector3(2.3, 1.3, 2.9)
+	arena.camera.look_at(focus)
+	var heights: Array[float] = []
+	var clock: float = arena.passenger.remaining
+	for profile in range(presentation.Reading.PROFILES.size()):
+		presentation.select_reading_profile(profile)
+		await create_timer(0.35).timeout
+		assert(presentation.phone.visible)
+		var rig: Skeleton3D = presentation.skeleton
+		var head := rig.to_global(rig.get_bone_global_pose(rig.find_bone("Head")).origin)
+		var phone: MeshInstance3D = presentation.phone_body
+		var eyes := head + Vector3.UP * 0.1
+		assert(phone.global_position.distance_to(head) > 0.30, "Reading phone must stay clear of the head")
+		assert(phone.global_position.y < head.y, "Reading profiles must not cover the face")
+		assert((-phone.global_basis.z).normalized().dot((eyes - phone.global_position).normalized()) > 0.65, "The tilted screen must face the reader")
+		var gaze := (rig.global_basis * rig.get_bone_global_pose(rig.find_bone("Head")).basis.z).normalized()
+		assert(gaze.dot((phone.global_position - eyes).normalized()) > 0.95, "The passenger must look down toward the screen")
+		for hand in ["RightHand", "LeftHand"]:
+			var wrist := rig.to_global(rig.get_bone_global_pose(rig.find_bone(hand)).origin)
+			assert(wrist.distance_to(phone.global_position) < 0.19)
+		heights.append(phone.global_position.y)
+		await snapshot("passenger-reading-%d" % profile)
+	assert(heights.max() - heights.min() > 0.12, "Reading poses must vary the phone height visibly")
+	assert(arena.passenger.remaining == clock, "Visual variation cannot advance the attention clock")
+	presentation.set_process(true)
+	for actor in arena.actors:
+		actor.show()
+	arena.hud.show()
+	arena.camera.frame_slot(arena.local_slot)
+
+func inspect_turns(arena: Node3D) -> void:
+	var reader = arena.passenger.presentation
+	reader.set_process(false)
+	for actor in arena.actors:
+		actor.hide()
+	arena.hud.hide()
+	var focus: Vector3 = arena.passenger.position + Vector3(0, 0.75, 0)
+	arena.camera.size = 2.5
+	arena.camera.position = focus + Vector3(2.3, 1.6, 3.0)
+	arena.camera.look_at(focus)
+	for direction in [-1.0, 1.0]:
+		reader.rotation.y = 0.0
+		reader.begin_scan_turn(direction * 1.1, arena.passenger.warning_duration)
+		reader.animator.stop()
+		reader.animator.play(reader.turn_clip, 0.0)
+		var previous := 0.0
+		for fraction in [0.0, 0.35, 0.75]:
+			reader.advance_turn((fraction - previous) * reader.turn_duration)
+			previous = fraction
+			reader.animator.seek(reader.animator.get_animation(reader.turn_clip).length * fraction, true)
+			reader.animator.advance(0.0)
+			reader.animator.pause()
+			await snapshot("passenger-turn-%d-%d" % [int(direction), int(fraction * 100)])
+		reader.finish_turn()
+	for idle in range(reader.Reading.WATCH_IDLES.size()):
+		reader.play("PassengerWatch%d" % idle)
+		reader.animator.stop()
+		reader.animator.play(reader.active_clip, 0.0)
+		reader.animator.seek(0.9, true)
+		reader.animator.advance(0.0)
+		reader.animator.pause()
+		await snapshot("passenger-watch-idle-%d" % idle)
+	reader.begin_reading(arena.passenger.warning_duration)
+	reader.play(reader.posture_clip("Capture", "PhoneHold"))
+	reader.animator.stop()
+	reader.animator.play(reader.active_clip, 0.0)
+	reader.advance_turn(reader.turn_duration * 0.5)
+	reader.animator.seek(0.4, true)
+	reader.animator.advance(0.0)
+	reader.animator.pause()
+	await snapshot("passenger-reading-return")
+	reader.advance_turn(reader.turn_duration)
+	reader.animator.play(reader.posture_clip("Capture", "PhoneHold"))
+	reader.set_process(true)
+	for actor in arena.actors:
+		actor.show()
+	arena.hud.show()
+	arena.camera.frame_slot(arena.local_slot)
+
+func inspect_pepper_spray() -> void:
+	var arena = load("res://scenes/japan_subway.tscn").instantiate()
+	arena.participant_count = 3
+	arena.distraction_seed = 6351
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	arena.start_round()
+	arena.bots.clear()
+	var effects = arena.pepper_effects
+	effects.set_process(false)
+	var reader = arena.passenger.presentation
+	reader.set_process(false)
+	arena.passenger.phase = arena.Passenger.Phase.WATCHING
+	var input := InputEventMouseButton.new()
+	input.button_index = MOUSE_BUTTON_LEFT
+	input.pressed = true
+	arena._unhandled_input(input)
+	assert(arena.player.eliminated and not arena.finished)
+	effects.advance(effects.AIM_TIME + 0.01)
+	await create_timer(0.25).timeout
+	effects.advance(effects.RAISE_TIME + 0.04)
+	assert(effects.burst != null and reader.pepper_mount.visible)
+	effects.advance(0.06)
+	effects.advance(0.07)
+	assert(effects.burst.face_material.get_shader_parameter("age") > effects.burst.TRAVEL_TIME)
+	await snapshot("pepper-spray-gameplay")
+	# Freeze presentation and toggle only the effect to verify actual shader output.
+	arena.process_mode = Node.PROCESS_MODE_DISABLED
+	effects.burst.hide()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var before_smoke := root.get_texture().get_image()
+	effects.burst.show()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var after_smoke := root.get_texture().get_image()
+	arena.process_mode = Node.PROCESS_MODE_INHERIT
+	var changed_pixels := 0
+	for y in after_smoke.get_height():
+		for x in after_smoke.get_width():
+			var before := before_smoke.get_pixel(x, y)
+			var after := after_smoke.get_pixel(x, y)
+			if absf(before.r - after.r) + absf(before.g - after.g) + absf(before.b - after.b) > 0.04:
+				changed_pixels += 1
+	assert(changed_pixels > 8, "The supplied smoke shader must visibly render between nozzle and face")
+	arena.hud.hide()
+	arena.actors[2].hide()
+	var focus: Vector3 = (arena.passenger.position + arena.player.position) * 0.5 + Vector3.UP * 0.8
+	arena.camera.size = 4.4
+	arena.camera.position = focus + Vector3(2.8, 3.4, 5.0)
+	arena.camera.look_at(focus)
+	effects.advance(0.0)
+	await snapshot("pepper-spray-close")
+	effects.advance(effects.BURST_TIME + 0.05 - effects.burst.age)
+	assert(effects.burst.age < effects.BURST_TIME + effects.burst.TAIL_TIME, "Mist must linger after emission stops")
+	await snapshot("pepper-spray-mist")
+	assert(arena.player.presentation.fainted)
+	await create_timer(0.6).timeout
+	await snapshot("pepper-spray-fainted")
+	arena.actors[1].request_capture(true)
+	arena.actors[1].tick(0.0, true)
+	assert(effects.pending.size() == 1)
+	effects.advance(effects.TOTAL_TIME)
+	effects.advance(effects.AIM_TIME + 0.01)
+	await create_timer(0.25).timeout
+	effects.advance(effects.RAISE_TIME + 0.04)
+	assert(effects.active_target == arena.actors[1] and effects.burst != null)
+	await snapshot("pepper-spray-bot")
+	arena.start_round()
+	assert(effects.active_target == null and effects.burst == null and not reader.pepper_mount.visible)
+	assert(not arena.player.eliminated and not arena.actors[1].eliminated)
+	await process_frame
+	arena.queue_free()
+	await process_frame
+
+func run() -> void:
+	var arena = load("res://scenes/japan_subway.tscn").instantiate()
+	arena.distraction_seed = 6351
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	await create_timer(0.3).timeout
+	assert(arena.hud.intro.visible and not arena.started)
+	await snapshot("intro")
+	arena.hud.ready_button.pressed.emit()
+	assert(arena.started and not arena.hud.intro.visible)
+	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
+	arena.bots.clear()
+	await create_timer(0.25).timeout
+	assert(not arena.hud.capture_panel.visible)
+	await snapshot("idle-six")
+	await inspect_passenger(arena)
+	await inspect_turns(arena)
+	for actor in arena.actors:
+		actor.request_capture(true)
+		actor.tick(0.65, false)
+	await create_timer(0.45).timeout
+	for actor in arena.actors:
+		assert(actor.raised and actor.presentation.phone.visible)
+		assert(actor.presentation.active_clip == actor.presentation.posture_clip("Capture", ""))
+		var presentation = actor.presentation
+		var phone: MeshInstance3D = presentation.phone_body
+		assert(phone.global_basis.y.normalized().dot(Vector3.UP) > 0.98, "The phone must be held in portrait orientation")
+		var direction: Vector3 = arena.passenger.global_position - phone.global_position
+		direction.y = 0.0
+		assert(phone.global_basis.z.normalized().dot(direction.normalized()) > 0.93, "The back camera must face the passenger")
+		var rig: Skeleton3D = presentation.skeleton
+		var head := rig.to_global(rig.get_bone_global_pose(rig.find_bone("Head")).origin)
+		var clearance := (phone.global_position - head).dot(phone.global_basis.z.normalized())
+		assert(clearance > 0.30, "The camera must be held in front of the face with head clearance")
+		for hand in ["RightHand", "LeftHand"]:
+			var skeleton: Skeleton3D = presentation.skeleton
+			var wrist := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone(hand)).origin)
+			assert(wrist.distance_to(phone.global_position) < 0.19, "Both hands must grip the same phone")
+	await snapshot("all-seated-capture")
+	# Inspect the grip at a useful scale, beyond the gameplay camera's silhouette.
+	var close_actor = arena.actors[4]
+	for actor in arena.actors:
+		actor.visible = actor == close_actor
+	arena.passenger.hide()
+	arena.hud.hide()
+	var focus: Vector3 = close_actor.position + Vector3(0, 0.74, 0)
+	arena.camera.size = 2.1
+	arena.camera.position = focus + Vector3(-2.8, 1.4, -0.3)
+	arena.camera.look_at(focus)
+	await snapshot("phone-grip-close")
+	arena.camera.position = focus + Vector3(-0.3, 1.1, 3.0)
+	arena.camera.look_at(focus)
+	await snapshot("phone-reach-profile")
+	for actor in arena.actors:
+		actor.show()
+	arena.passenger.show()
+	arena.hud.show()
+	arena.camera.frame_slot(arena.local_slot)
+	for actor in arena.actors:
+		actor.request_capture(false)
+	await create_timer(0.4).timeout
+	for actor in arena.actors:
+		assert(not actor.presentation.phone.visible and actor.presentation.active_clip == actor.presentation.posture_clip("Idle", ""), "Lowering must return the device to the lap and hide it")
+	await snapshot("phones-lowered")
+	var input := InputEventMouseButton.new()
+	input.button_index = MOUSE_BUTTON_LEFT
+	input.pressed = true
+	arena._unhandled_input(input)
+	arena.advance(0.65)
+	await create_timer(0.25).timeout
+	assert(arena.player.raised and arena.player.presentation.phone.visible)
+	assert(arena.hud.capture_panel.visible and arena.hud.progress_bar.value > 0.4)
+	await snapshot("capture")
+	input.pressed = false
+	arena._unhandled_input(input)
+	assert(not arena.player.raised and arena.player.progress == 0.0)
+	var key := InputEventKey.new()
+	key.keycode = KEY_SPACE
+	key.pressed = true
+	arena._unhandled_input(key)
+	input.pressed = true
+	arena._unhandled_input(input)
+	input.pressed = false
+	arena._unhandled_input(input)
+	assert(arena.player.requested, "Releasing mouse must preserve held Space")
+	arena._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(not arena.player.requested and not arena.space_pressed)
+	# Holding a partial capture into a scan is caught at the transition.
+	input.pressed = true
+	arena._unhandled_input(input)
+	arena.advance(0.2)
+	arena.passenger.remaining = arena.passenger.cue_duration + 0.05
+	arena.advance(0.1)
+	assert(arena.passenger.warning_active and arena.passenger.phase == arena.Passenger.Phase.PHONE)
+	var cue_time: float = arena.passenger.remaining
+	var reader = arena.passenger.presentation
+	assert(is_equal_approx(reader.animator.get_animation(reader.active_clip).length / reader.animator.speed_scale, cue_time), "Cue playback must fit the sampled time left")
+	assert(not arena.player.eliminated and arena.player.raised)
+	await create_timer(0.3).timeout
+	assert(arena.passenger.presentation.active_clip == arena.passenger.presentation.posture_clip("Cue", ""))
+	await snapshot("distraction-ending")
+	arena.advance(arena.passenger.remaining)
+	assert(arena.passenger.phase == arena.Passenger.Phase.TURNING)
+	assert(arena.passenger.presentation.turn_active)
+	assert(is_equal_approx(arena.passenger.presentation.animator.get_animation(arena.passenger.presentation.active_clip).length / arena.passenger.presentation.animator.speed_scale, arena.pepper_effects.AIM_TIME), "A caught contestant triggers the spray reaction's aiming step")
+	assert(arena.player.eliminated and arena.player.stopped and arena.player.progress == 0.0)
+	assert(not arena.player.presentation.phone.visible)
+	input.pressed = false
+	arena._unhandled_input(input)
+	arena.advance(0.4)
+	await create_timer(0.2).timeout
+	await snapshot("warning")
+	arena.advance(0.45)
+	# A caught local player cannot retry while the others finish their round.
+	input.pressed = true
+	arena._unhandled_input(input)
+	assert(arena.player.eliminated and not arena.player.raised and not arena.player.requested)
+	assert(not arena.finished and arena.hud.capture_label.text.begins_with("CAUGHT!"))
+	arena.advance(0.05)
+	assert(arena.player.eliminated and not arena.player.presentation.phone.visible)
+	await create_timer(0.15).timeout
+	assert(arena.hud.capture_label.text.begins_with("CAUGHT!"))
+	await snapshot("caught")
+	arena.start_round()
+	for photo in range(4):
+		arena.player.request_capture(false)
+		arena.player.request_capture(true)
+		arena.player.tick(1.5, false)
+	arena.check_round_end()
+	assert(not arena.finished, "Four photos cannot end a timed round")
+	arena.time_left = 0.05
+	arena.passenger.remaining = 1.0
+	arena.advance(0.06)
+	assert(arena.hud.result.visible and arena.hud.result_title.text == "YOU WIN!")
+	await create_timer(0.25).timeout
+	await snapshot("result")
+	DisplayServer.window_set_size(Vector2i(960, 540))
+	await create_timer(0.3).timeout
+	assert(root.get_visible_rect().encloses(arena.hud.result.get_global_rect()))
+	assert(root.get_visible_rect().encloses(arena.hud.replay_button.get_global_rect()))
+	await snapshot("result-small")
+	arena.hud.replay_button.pressed.emit()
+	assert(not arena.finished and not arena.player.raised and arena.player.photos == 0)
+	assert(not arena.player.eliminated and arena.hud.clock_label.text == "0:45")
+	assert(not arena.hud.capture_panel.visible)
+	await create_timer(0.3).timeout
+	await snapshot("sitting-replay")
+	arena.start_round()
+	await create_timer(0.3).timeout
+	await snapshot("sitting-next-replay")
+	arena.queue_free()
+	await process_frame
+	arena = load("res://scenes/japan_subway.tscn").instantiate()
+	arena.distraction_seed = 6351
+	arena.participant_count = 5
+	arena.local_slot = 4
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	await create_timer(0.2).timeout
+	assert(root.get_visible_rect().encloses(arena.hud.intro.get_global_rect()))
+	await snapshot("intro-small")
+	arena.start_round()
+	await create_timer(0.25).timeout
+	assert(root.get_visible_rect().encloses(arena.hud.clock_panel.get_global_rect()))
+	assert(arena.actors.size() == 5 and arena.player.slot == 4)
+	for actor in arena.actors:
+		assert(root.get_visible_rect().has_point(arena.camera.unproject_position(actor.global_position + Vector3.UP)), "Every participant must remain in the local view")
+	await snapshot("five-opposite-view")
+	arena.passenger.phase = arena.Passenger.Phase.WATCHING
+	input.pressed = true
+	arena._unhandled_input(input)
+	assert(arena.player.eliminated and not arena.finished)
+	assert(root.get_visible_rect().encloses(arena.hud.capture_panel.get_global_rect()))
+	await snapshot("caught-small")
+	arena.time_left = 0.01
+	arena.advance(0.02)
+	assert(arena.hud.result_title.text == "CAUGHT!")
+	assert(root.get_visible_rect().encloses(arena.hud.result.get_global_rect()))
+	await snapshot("caught-result-small")
+	arena.queue_free()
+	await process_frame
+	# Solo capture ends immediately on a flagrant and only replay restores eligibility.
+	arena = load("res://scenes/japan_subway.tscn").instantiate()
+	arena.participant_count = 1
+	arena.distraction_seed = 6351
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	arena.start_round()
+	arena.passenger.phase = arena.Passenger.Phase.WATCHING
+	input.pressed = true
+	arena._unhandled_input(input)
+	assert(arena.finished and arena.player.eliminated)
+	assert(arena.hud.result_title.text == "CAUGHT!" and not arena.hud.clock_panel.visible)
+	await snapshot("solo-caught-result")
+	arena.hud.replay_button.pressed.emit()
+	assert(not arena.player.eliminated and not arena.finished)
+	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
+	arena.time_left = 0.01
+	arena.advance(0.02)
+	assert(arena.hud.result_title.text == "TIME'S UP!" and not arena.player.eliminated)
+	await snapshot("solo-time-up")
+	arena.queue_free()
+	await process_frame
+	await inspect_pepper_spray()
+	print("PASS: subway rendered intro, local phone/input, capture, warning, caught, result, replay and small five-player view")
+	print("TEST_RESULT: PASS")
+	quit(0)

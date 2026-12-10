@@ -14,7 +14,7 @@ if (-not $GodotPath) {
     else { $GodotPath = (Get-Command godot -ErrorAction Stop).Source }
 }
 $GodotPath = (Resolve-Path -LiteralPath $GodotPath).Path
-$rendered = @('ui','faces','movement','mobility','pickup_visual','combat_polish','blockout','courtyard_art','india_haze')
+$rendered = @('ui','faces','movement','mobility','pickup_visual','combat_polish','blockout','courtyard_art','india_haze','subway_visual')
 $allTests = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'tests') -Filter '*.gd' | Sort-Object BaseName | Select-Object -ExpandProperty BaseName)
 if ($Tests.Count -eq 0) {
     $Tests = if ($Headless) { @($allTests | Where-Object { $_ -notin $rendered }) } else { $allTests }

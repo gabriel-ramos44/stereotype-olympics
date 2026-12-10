@@ -28,6 +28,10 @@ Inspecionar HUD ocioso (só corações), perda de vida, força em vários nívei
 ## Idioma
 Todos os textos apresentados no jogo devem estar em inglês. Strings de origem legíveis em inglês devem passar por `tr()` nos pontos de apresentação/definição, preparando a localização futura sem adicionar idiomas ou seletor agora. Não concatenar fragmentos de frases traduzíveis. Documentação interna pode permanecer em português.
 
+## Rodada cronometrada do metrô
+
+O minigame do metrô usa relógio compacto em vidro no topo central, sem placar permanente. O progresso e a quantidade de fotos locais aparecem durante a captura ou em feedback breve. Um flagrante mostra o estado local eliminado e a contagem congelada até o fim, sem permitir novas tentativas. O resultado apresenta as fotos obtidas e replay. Não importar corações, munição ou medidor de arremesso para essa mecânica. O HUD apenas apresenta tempo e estado enviados pelas regras.
+
 ## Munição limitada
 Com a mecânica de munição aprovada, o HUD também pode mostrar um indicador de cinco cocozinhos para a munição local, abaixo dos corações. Usar a mesma cápsula de vidro translúcido e brilho dos corações; ícones preenchidos mostram cargas disponíveis e contornos esmaecidos mostram cargas gastas. Com zero cargas, manter os cinco vazios e mostrar discretamente o tempo até a recuperação de emergência, em inglês. Não mostrar munição inimiga nem adicionar listas de comandos ou alertas permanentes. Coletas são indicadas pelos objetos no cenário, sem marcadores que ocupem o HUD.
 
