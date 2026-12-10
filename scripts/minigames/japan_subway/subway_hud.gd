@@ -2,6 +2,9 @@ extends CanvasLayer
 ## Event-driven local feedback. Capture progress is contextual; no opponent HUD.
 
 const Sports = preload("res://scripts/ui/sports_theme.gd")
+const FocusRing = preload("res://scripts/minigames/japan_subway/subway_focus_ring.gd")
+const SHUTTER_SOUND = preload("res://assets/standalone-sounds/camera_shutter.mp3")
+const ERROR_SOUND = preload("res://assets/standalone-sounds/error.mp3")
 signal ready_pressed
 signal replay_pressed
 var root: Control
@@ -11,9 +14,8 @@ var result_title: Label
 var result_detail: Label
 var capture_panel: PanelContainer
 var capture_label: Label
-var progress_bar: ProgressBar
-var feedback_time := 0.0
-var feedback := ""
+var focus_ring: FocusRing
+var feedback_audio: AudioStreamPlayer
 var replay_button: Button
 var ready_button: Button
 var instructions: Label
@@ -26,6 +28,13 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Sports.make_theme()
 	add_child(root)
+	feedback_audio = AudioStreamPlayer.new()
+	feedback_audio.name = "PhotoFeedbackAudio"
+	feedback_audio.volume_db = -6.0
+	add_child(feedback_audio)
+	focus_ring = FocusRing.new()
+	root.add_child(focus_ring)
+	focus_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	intro = centered_panel(Vector2(480, 310))
 	var intro_box := VBoxContainer.new()
 	intro_box.add_theme_constant_override("separation", 14)
@@ -79,12 +88,6 @@ func _ready() -> void:
 	capture_panel.add_child(capture_box)
 	capture_label = label("", 17)
 	capture_box.add_child(capture_label)
-	progress_bar = ProgressBar.new()
-	progress_bar.max_value = 1.0
-	progress_bar.show_percentage = false
-	progress_bar.custom_minimum_size.y = 6
-	progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	capture_box.add_child(progress_bar)
 	capture_panel.hide()
 	ready_button.grab_focus()
 
@@ -106,38 +109,35 @@ func centered_panel(dimensions: Vector2) -> PanelContainer:
 	return panel
 
 func attach_player(player: Node3D) -> void:
-	player.capture_changed.connect(func(amount: float): progress_bar.value = amount)
+	player.focus_missed.connect(show_photo_feedback.bind(false))
 	player.state_changed.connect(func(): refresh_capture(player))
 	player.caught.connect(func(): refresh_capture(player))
-	player.photo_taken.connect(func():
-		show_feedback(tr("Photo saved!  Photos: {count}").format({"count": player.photos}), player))
+	player.photo_taken.connect(show_photo_feedback.bind(true))
 
 func configure_round(duration: float) -> void:
-	instructions.text = tr("Take as many photos as you can in {seconds}s!\nHold left mouse or Space while they use their phone.\nWhen they look up, lower your phone!\nGet caught and you are out for the round.").format({"seconds": ceili(duration)})
+	instructions.text = tr("Take as many photos as you can in {seconds}s!\nHold left mouse or Space to focus.\nRelease when the focus marks align and turn green.\nLower your phone before they look up!").format({"seconds": ceili(duration)})
 
 func refresh_time(seconds: int) -> void:
 	clock_label.text = tr("{minutes}:{seconds}").format({"minutes": seconds / 60, "seconds": "%02d" % (seconds % 60)})
 
 func refresh_capture(player: Node3D) -> void:
-	capture_panel.visible = not result.visible and (player.eliminated or player.raised or feedback_time > 0.0)
-	progress_bar.visible = player.raised
+	capture_panel.visible = not result.visible and player.eliminated
+	if player.raised or player.eliminated:
+		focus_ring.clear_feedback()
+		feedback_audio.stop()
 	if player.eliminated:
 		capture_label.text = tr("CAUGHT! You are out.\nPhotos: {count}").format({"count": player.photos})
 	else:
-		capture_label.text = feedback if feedback_time > 0.0 and not player.raised else tr("Taking photo…  Photos: {count}").format({"count": player.photos})
+		capture_label.text = ""
 
-func show_feedback(value: String, player: Node3D) -> void:
-	feedback = value
-	feedback_time = 1.2
-	refresh_capture(player)
-
-func tick(delta: float, player: Node3D) -> void:
-	if feedback_time > 0.0:
-		feedback_time = maxf(0.0, feedback_time - delta)
-		if feedback_time == 0.0:
-			refresh_capture(player)
+func show_photo_feedback(success: bool) -> void:
+	feedback_audio.stream = SHUTTER_SOUND if success else ERROR_SOUND
+	feedback_audio.play()
+	focus_ring.show_feedback(success, maxf(0.45, feedback_audio.stream.get_length()))
 
 func show_result(player: Node3D, winners: Array[int], team_photos: int, solo: bool, team_match: bool) -> void:
+	focus_ring.clear_feedback()
+	feedback_audio.stop()
 	capture_panel.hide()
 	clock_panel.hide()
 	if player.eliminated:
@@ -156,7 +156,6 @@ func reset() -> void:
 	intro.hide()
 	result.hide()
 	capture_panel.hide()
-	feedback_time = 0.0
-	feedback = ""
-	progress_bar.value = 0.0
+	focus_ring.clear_feedback()
+	feedback_audio.stop()
 	clock_panel.show()

@@ -48,6 +48,80 @@ func inspect_passenger(arena: Node3D) -> void:
 	arena.hud.show()
 	arena.camera.frame_slot(arena.local_slot)
 
+func inspect_focus_release() -> void:
+	var arena = load("res://scenes/japan_subway.tscn").instantiate()
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	arena.start_round()
+	arena.bots.clear()
+	arena.passenger.remaining = 20.0
+	var input := InputEventMouseButton.new()
+	input.button_index = MOUSE_BUTTON_LEFT
+	input.pressed = true
+	arena._unhandled_input(input)
+	arena.advance(0.5)
+	await snapshot("focus-approaching")
+	arena.scenery.poster_rng.seed = 905
+	var found_rare := false
+	for index in range(200):
+		if arena.scenery.roll_route_poster():
+			found_rare = true
+			break
+	assert(found_rare)
+	await snapshot("rare-poster")
+	var ring = arena.hud.focus_ring
+	assert(ring.visible)
+	assert(not arena.hud.capture_panel.visible, "Focus uses the framing marks without a permanent instruction panel")
+	assert(ring.focus_bounds.has_point(arena.camera.unproject_position(arena.passenger.presentation.face_position())))
+	assert(ring.focus_bounds.has_point(arena.camera.unproject_position(arena.passenger.global_position)))
+	arena.advance(1.0)
+	assert(arena.player.in_focus() and arena.player.photos == 0)
+	await snapshot("focus-aligned-small")
+	input.pressed = false
+	arena._unhandled_input(input)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	assert(arena.player.photos == 1 and ring.visible and ring.feedback_success)
+	assert(not arena.hud.capture_panel.visible)
+	assert(arena.hud.feedback_audio.playing and arena.hud.feedback_audio.stream == arena.hud.SHUTTER_SOUND)
+	await snapshot("focus-success-feedback")
+	await create_timer(0.6).timeout
+	assert(not ring.visible and not arena.hud.feedback_audio.playing)
+	# Other contestants cannot trigger the local player's sound or indicator.
+	var bot = arena.actors[1]
+	bot.request_capture(true)
+	bot.tick(bot.capture_time, false)
+	bot.request_capture(false)
+	assert(not arena.hud.feedback_audio.playing and not ring.visible)
+	input.pressed = true
+	arena._unhandled_input(input)
+	arena.advance(1.8)
+	await snapshot("focus-too-late")
+	input.pressed = false
+	arena._unhandled_input(input)
+	assert(arena.player.photos == 1 and not ring.feedback_success and ring.feedback_left > 0.0)
+	assert(arena.hud.feedback_audio.playing and arena.hud.feedback_audio.stream == arena.hud.ERROR_SOUND)
+	assert(not arena.hud.capture_panel.visible)
+	await snapshot("focus-error-feedback")
+	input.pressed = true
+	arena._unhandled_input(input)
+	assert(ring.feedback_left == 0.0 and not arena.hud.feedback_audio.playing, "A new attempt cancels the previous response without a cooldown")
+	arena.advance(1.5)
+	arena._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(arena.player.photos == 1 and not arena.player.raised and not arena.hud.feedback_audio.playing)
+	input.pressed = false
+	arena._unhandled_input(input)
+	input.pressed = true
+	arena._unhandled_input(input)
+	arena.advance(0.2)
+	input.pressed = false
+	arena._unhandled_input(input)
+	assert(arena.hud.feedback_audio.playing and ring.feedback_left > 0.0)
+	arena.start_round()
+	assert(not arena.hud.feedback_audio.playing and ring.feedback_left == 0.0 and not ring.visible)
+	arena.queue_free()
+	await process_frame
+
 func inspect_turns(arena: Node3D) -> void:
 	var reader = arena.passenger.presentation
 	reader.set_process(false)
@@ -119,6 +193,7 @@ func inspect_pepper_spray() -> void:
 	await create_timer(0.25).timeout
 	effects.advance(effects.RAISE_TIME + 0.04)
 	assert(effects.burst != null and reader.pepper_mount.visible)
+	assert(effects.spray_audio.playing and effects.SPRAY_SOUNDS.has(effects.spray_audio.stream))
 	effects.advance(0.06)
 	effects.advance(0.07)
 	assert(effects.burst.face_material.get_shader_parameter("age") > effects.burst.TRAVEL_TIME)
@@ -243,7 +318,7 @@ func run() -> void:
 	arena.advance(0.65)
 	await create_timer(0.25).timeout
 	assert(arena.player.raised and arena.player.presentation.phone.visible)
-	assert(arena.hud.capture_panel.visible and arena.hud.progress_bar.value > 0.4)
+	assert(not arena.hud.capture_panel.visible and arena.hud.focus_ring.visible)
 	await snapshot("capture")
 	input.pressed = false
 	arena._unhandled_input(input)
@@ -300,6 +375,8 @@ func run() -> void:
 		arena.player.request_capture(false)
 		arena.player.request_capture(true)
 		arena.player.tick(1.5, false)
+		arena.player.request_capture(false)
+	assert(arena.player.photos == 4)
 	arena.check_round_end()
 	assert(not arena.finished, "Four photos cannot end a timed round")
 	arena.time_left = 0.05
@@ -376,6 +453,7 @@ func run() -> void:
 	arena.queue_free()
 	await process_frame
 	await inspect_pepper_spray()
+	await inspect_focus_release()
 	print("PASS: subway rendered intro, local phone/input, capture, warning, caught, result, replay and small five-player view")
 	print("TEST_RESULT: PASS")
 	quit(0)

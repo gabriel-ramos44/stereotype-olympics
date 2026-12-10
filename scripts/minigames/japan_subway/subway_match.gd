@@ -90,6 +90,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.attach_player(player)
+	hud.focus_ring.attach(player, passenger.presentation, camera)
 	hud.configure_round(round_duration)
 	time_changed.connect(hud.refresh_time)
 	pepper_effects = PepperSpray.new()
@@ -107,6 +108,7 @@ func _ready() -> void:
 
 func start_round() -> void:
 	pepper_effects.reset()
+	scenery.roll_route_poster()
 	if started:
 		seating_offset = (seating_offset + 3) % Character.SEATED_VARIANTS.size()
 	left_pressed = false
@@ -149,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func update_local_capture() -> void:
 	if not started or finished or player.eliminated or time_left <= 0.0:
 		return
-	player.request_capture(left_pressed or space_pressed)
+	player.request_capture(left_pressed or space_pressed, passenger.phase == Passenger.Phase.PHONE)
 	# Resolve an invalid press in the input event, without waiting for a physics step.
 	player.tick(0.0, passenger.watches(player.sector), passenger.phase == Passenger.Phase.PHONE)
 
@@ -157,7 +159,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player != null:
 		left_pressed = false
 		space_pressed = false
-		player.request_capture(false)
+		player.cancel_capture()
 
 func _physics_process(delta: float) -> void:
 	if not started or finished:
@@ -167,7 +169,7 @@ func _physics_process(delta: float) -> void:
 func advance(delta: float) -> void:
 	if not started or finished:
 		return
-	# Evaluate each attention/capture boundary, even when a delayed frame spans phases.
+	# Evaluate each attention boundary, even when a delayed frame spans phases.
 	var remaining := minf(maxf(delta, 0.0), time_left)
 	var first := true
 	while not finished and (first or remaining > 0.0):
@@ -175,9 +177,6 @@ func advance(delta: float) -> void:
 		if passenger.remaining <= 0.0:
 			passenger.tick(0.0)
 		var step := minf(remaining, passenger.remaining)
-		for actor in actors:
-			if actor.requested and not actor.stopped and not actor.needs_release:
-				step = minf(step, maxf(0.0, actor.capture_time - actor.progress))
 		simulate_step(step)
 		remaining = maxf(0.0, remaining - step)
 
@@ -191,7 +190,6 @@ func simulate_step(step: float) -> void:
 		actor.tick(step, passenger.watches(actor.sector), capture_allowed and passenger.phase == Passenger.Phase.PHONE)
 	publish_time()
 	check_round_end()
-	hud.tick(step, player)
 
 func publish_time() -> void:
 	var seconds := ceili(time_left)

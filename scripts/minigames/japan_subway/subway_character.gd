@@ -2,8 +2,8 @@ extends Node3D
 ## Presentation only. The original model, skeleton and UVs stay intact.
 
 const MODEL = preload("res://assets/reanimated-char/character-medium.glb")
-const DEFAULT_APPEARANCE = preload("res://assets/characters/appearances/indian_male.tres")
-const FACE_SHADER = preload("res://scripts/characters/facial_expression.gdshader")
+const DEFAULT_APPEARANCE = preload("res://assets/characters/appearances/japanese_male.tres")
+const FacialPose = preload("res://scripts/characters/facial_pose.gd")
 const Appearance = preload("res://scripts/characters/character_appearance.gd")
 const AnimationSet = preload("res://scripts/minigames/japan_subway/subway_animation_library.gd")
 const PhoneAnimation = preload("res://scripts/minigames/japan_subway/subway_phone_animation.gd")
@@ -22,6 +22,7 @@ var visual: Node3D
 var animator: AnimationPlayer
 var skeleton: Skeleton3D
 var face_material: ShaderMaterial
+var face_pose: FacialPose
 var phone: BoneAttachment3D
 var phone_body: MeshInstance3D
 var active_clip := ""
@@ -74,14 +75,8 @@ func posture_clip(state: String, standing_clip: String) -> String:
 	return "Seat%d%s" % [seated_variant, state] if seated_variant >= 0 else standing_clip
 
 func apply_appearance() -> void:
-	face_material = ShaderMaterial.new()
-	face_material.shader = FACE_SHADER
-	face_material.set_shader_parameter("skin_texture", appearance.skin_texture)
-	face_material.set_shader_parameter("clean_face_texture", appearance.clean_face_texture)
-	face_material.set_shader_parameter("expression_atlas", appearance.expression_atlas)
-	face_material.set_shader_parameter("atlas_columns", float(appearance.atlas_columns))
-	var region: Rect2 = appearance.face_region
-	face_material.set_shader_parameter("face_rect", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
+	face_pose = FacialPose.new(appearance)
+	face_material = face_pose.material
 	for mesh in visual.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null or mesh.mesh.get_surface_count() != 1:
 			continue
@@ -157,11 +152,22 @@ func reset_pose() -> void:
 	reaction_left = 0.0
 	aim_weight = 0.0
 	phone.hide()
+	clear_mouth()
 	set_face(appearance.neutral_frame)
 	play(posture_clip("Idle", "Idle"))
 
 func set_face(frame: int) -> void:
-	face_material.set_shader_parameter("expression_frame", frame)
+	face_pose.set_frame(frame)
+
+func set_expression(value: Appearance.FaceExpression) -> void:
+	set_face(appearance.expression_frame_for(value))
+
+func set_mouth(shape: Appearance.Mouth) -> void:
+	if not fainted and reaction_left <= 0.0:
+		face_pose.set_mouth(shape)
+
+func clear_mouth() -> void:
+	face_pose.clear_mouth()
 
 func face_position() -> Vector3:
 	var head := skeleton.get_bone_global_pose(head_bone)
@@ -195,6 +201,7 @@ func set_phone_state(raised: bool) -> void:
 func react() -> void:
 	if fainted:
 		return
+	clear_mouth()
 	reaction_left = 0.65
 	phone.hide()
 	play(posture_clip("React", "Hit Head"))
@@ -204,6 +211,7 @@ func faint() -> void:
 	if fainted or seated_variant < 0:
 		return
 	fainted = true
+	clear_mouth()
 	focused = false
 	celebrating = false
 	reaction_left = 0.0

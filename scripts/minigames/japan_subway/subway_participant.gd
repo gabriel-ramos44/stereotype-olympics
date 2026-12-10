@@ -4,7 +4,11 @@ extends Node3D
 signal state_changed
 signal capture_changed(amount: float)
 signal photo_taken
+signal focus_missed
 signal caught
+
+# Allowed distance from 1.0 in the focus curve, shared with the visible target band.
+const FOCUS_TOLERANCE := 0.08
 
 var is_player := false
 var team_id := 0
@@ -15,43 +19,57 @@ var capture_time := 1.5
 var progress := 0.0
 var eliminated := false
 var raised := false
-var needs_release := false
 var requested := false
 var stopped := false
 var presentation: Node3D
 
-func request_capture(pressed: bool) -> void:
+func request_capture(pressed: bool, capture_allowed := true) -> void:
 	if stopped or eliminated:
 		return
+	if pressed == requested:
+		return
+	if not capture_allowed:
+		catch_attempt()
+		return
+	var success := not pressed and in_focus()
 	requested = pressed
+	set_raised(pressed)
+	set_progress(0.0)
 	if not pressed:
-		needs_release = false
-		set_raised(false)
-		set_progress(0.0)
+		if success:
+			photos += 1
+			photo_taken.emit()
+		else:
+			focus_missed.emit()
+		state_changed.emit()
+
+func in_focus() -> bool:
+	return raised and absf(focus_amount() - 1.0) <= FOCUS_TOLERANCE + 0.00001
+
+func focus_amount() -> float:
+	# The same quadratic curve drives ring movement and the release judgement.
+	var elapsed := progress / capture_time
+	return elapsed * elapsed
 
 func tick(delta: float, watched: bool, capture_allowed := true) -> void:
 	if stopped:
 		return
-	if not requested or needs_release:
+	if not requested:
 		return
 	# A wrong-time attempt is a flagrant, never a paused capture.
-	# This also wins over capture completion on the same simulation step.
+	# Holding through the unsafe boundary is caught regardless of focus alignment.
 	if watched or not capture_allowed:
-		eliminated = true
-		needs_release = true
-		stop()
-		caught.emit()
-		state_changed.emit()
+		catch_attempt()
 		return
 	set_raised(true)
-	set_progress(minf(capture_time, progress + delta))
-	if progress >= capture_time:
-		photos += 1
-		needs_release = true
-		set_raised(false)
-		set_progress(0.0)
-		photo_taken.emit()
-		state_changed.emit()
+	# Holding past focus never saves a photo or repeats the opportunity.
+	set_progress(minf(capture_time + 0.5, progress + maxf(delta, 0.0)))
+
+func catch_attempt() -> void:
+	eliminated = true
+	stop()
+	caught.emit()
+	state_changed.emit()
 
 func set_raised(value: bool) -> void:
 	if raised != value:
@@ -65,6 +83,9 @@ func set_progress(value: float) -> void:
 
 func stop() -> void:
 	stopped = true
+	cancel_capture()
+
+func cancel_capture() -> void:
 	requested = false
 	set_raised(false)
 	set_progress(0.0)
@@ -74,7 +95,6 @@ func reset_round() -> void:
 	eliminated = false
 	stopped = false
 	requested = false
-	needs_release = false
 	set_raised(false)
 	set_progress(0.0)
 	state_changed.emit()

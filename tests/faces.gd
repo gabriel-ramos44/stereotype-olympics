@@ -1,9 +1,104 @@
 extends SceneTree
+const Appearance = preload("res://scripts/characters/character_appearance.gd")
+const FacialPose = preload("res://scripts/characters/facial_pose.gd")
 func _initialize():
 	call_deferred("run")
 func capture(file: String):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tests/" + file + ".png")
+
+func check_extended(a, b):
+	a.face.set_expression(Appearance.FaceExpression.HAPPY)
+	b.face.set_expression(Appearance.FaceExpression.ANGRY)
+	await capture("face-happy-angry")
+	a.face.set_expression(Appearance.FaceExpression.SURPRISED)
+	b.face.set_expression(Appearance.FaceExpression.WORRIED)
+	await capture("face-surprised-worried")
+	a.face.set_expression(Appearance.FaceExpression.HAPPY)
+	var eyes: int = a.face.material.get_shader_parameter("expression_frame")
+	var other_eyes: int = b.face.material.get_shader_parameter("expression_frame")
+	for pair in [[Appearance.Mouth.CLOSED, Appearance.Mouth.SOFT], [Appearance.Mouth.OPEN, Appearance.Mouth.WIDE], [Appearance.Mouth.ROUND, Appearance.Mouth.TEETH]]:
+		a.face.set_mouth(pair[0])
+		b.face.set_mouth(pair[1])
+		assert(a.face.material.get_shader_parameter("mouth_frame") == a.appearance.mouth_frames[pair[0]])
+		assert(b.face.material.get_shader_parameter("mouth_frame") == b.appearance.mouth_frames[pair[1]])
+		assert(a.face.material.get_shader_parameter("expression_frame") == eyes)
+		assert(b.face.material.get_shader_parameter("expression_frame") == other_eyes)
+		await capture("face-mouth-%d-%d" % [pair[0], pair[1]])
+	# Mouth motion cannot erase the emotion and blinking cannot interrupt the mouth.
+	a.face.blink()
+	assert(a.face.expression == Appearance.FaceExpression.BLINK)
+	assert(a.face.pose.mouth_shape == Appearance.Mouth.ROUND)
+	await create_timer(0.16).timeout
+	assert(a.face.expression == Appearance.FaceExpression.HAPPY and a.face.pose.mouth_shape == Appearance.Mouth.ROUND)
+	a.face.clear_mouth()
+	assert(a.face.pose.mouth_shape == a.appearance.default_mouth_for(a.appearance.happy_frame))
+	b.face.clear_mouth()
+	a.face.set_expression(Appearance.FaceExpression.NEUTRAL)
+	b.face.set_expression(Appearance.FaceExpression.NEUTRAL)
+	# A resource with an old full-face atlas and no mouth layer remains supported.
+	var legacy := Appearance.new()
+	legacy.skin_texture = a.appearance.skin_texture
+	legacy.clean_face_texture = a.appearance.clean_face_texture
+	legacy.expression_atlas = load("res://assets/characters/faces/coordinated-expressions.svg")
+	var old_pose := FacialPose.new(legacy)
+	old_pose.set_frame(legacy.impact_frame)
+	assert(not old_pose.material.get_shader_parameter("use_mouth_atlas"))
+	var expanded: Resource = a.appearance.duplicate()
+	expanded.mouth_frames = PackedInt32Array([5, 4, 3, 2, 1, 0])
+	var remapped := FacialPose.new(expanded)
+	remapped.set_mouth(Appearance.Mouth.OPEN)
+	assert(remapped.material.get_shader_parameter("mouth_frame") == 3)
+	assert(a.appearance.mouth_frames[Appearance.Mouth.OPEN] == 2, "Skin mapping must remain independent")
+func check_japanese(arena, a, b):
+	var japanese = arena.Actor.new()
+	japanese.arena = arena
+	japanese.appearance = load("res://assets/characters/appearances/japanese_male.tres")
+	arena.add_child(japanese)
+	japanese.set_physics_process(false)
+	japanese.face.automatic_blink = false
+	japanese.face.blink_timer.stop()
+	japanese.animator.play("Idle")
+	japanese.animator.advance(0.0)
+	japanese.animator.active = false
+	japanese.visual.rotation = Vector3.ZERO
+	japanese.position = b.position
+	b.hide()
+	# Publish the newly applied skeleton pose before the first capture.
+	await create_timer(0.05).timeout
+	assert(japanese.face.material != a.face.material)
+	assert(japanese.face.material.shader == a.face.material.shader)
+	assert(japanese.appearance.expression_atlas != a.appearance.expression_atlas)
+	assert(japanese.appearance.mouth_atlas == a.appearance.mouth_atlas)
+	assert(japanese.face.material.get_shader_parameter("skin_texture") == japanese.appearance.skin_texture)
+	for state in range(8):
+		a.face.set_expression(state)
+		japanese.face.set_expression(state)
+		assert(japanese.face.pose.frame == japanese.appearance.expression_frame_for(state))
+		await capture("face-japanese-expression-%d" % state)
+	a.face.set_expression(Appearance.FaceExpression.NEUTRAL)
+	japanese.face.set_expression(Appearance.FaceExpression.HAPPY)
+	for shape in range(6):
+		japanese.face.set_mouth(shape)
+		assert(japanese.face.pose.mouth_shape == shape)
+		assert(a.face.pose.mouth_override == -1)
+		await capture("face-japanese-mouth-%d" % shape)
+	japanese.face.clear_mouth()
+	assert(japanese.face.pose.mouth_shape == Appearance.Mouth.TEETH)
+	japanese.face.set_expression(Appearance.FaceExpression.NEUTRAL)
+	var previous_camera: Transform3D = arena.camera.global_transform
+	var previous_fov: float = arena.camera.fov
+	arena.camera.position = Vector3(0, 0.95, 3.4)
+	arena.camera.fov = 52
+	arena.camera.look_at(Vector3(0, 0.85, 0))
+	for view in [["front", 0.0], ["side", PI * 0.5], ["back", PI]]:
+		japanese.visual.rotation.y = view[1]
+		await capture("face-japanese-outfit-" + view[0])
+	arena.camera.global_transform = previous_camera
+	arena.camera.fov = previous_fov
+	japanese.queue_free()
+	b.show()
+
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
 	root.add_child(arena)
@@ -51,8 +146,12 @@ func run():
 	assert(a.face.expression == 1 and b.face.expression == 0)
 	await create_timer(0.16).timeout
 	assert(a.face.expression == 0)
+	await check_extended(a, b)
+	await check_japanese(arena, a, b)
+	a.face.set_mouth(Appearance.Mouth.OPEN)
 	a.take_hit(true)
 	assert(a.face.expression == 2)
+	assert(a.face.pose.mouth_override == -1 and a.face.pose.mouth_shape == Appearance.Mouth.WIDE, "Impact overrides a speaking mouth")
 	a.face.blink()
 	assert(a.face.expression == 2, "Blink cannot interrupt impact")
 	await create_timer(0.4).timeout
@@ -61,6 +160,8 @@ func run():
 	a.take_hit()
 	await create_timer(0.4).timeout
 	assert(a.face.expression == 2, "Defeated actors must not resume blinking")
+	a.face.set_mouth(Appearance.Mouth.TEETH)
+	assert(a.face.pose.mouth_override == -1, "A speaking request cannot override defeat")
 	var variant: Resource = a.appearance.duplicate()
 	variant.neutral_frame = variant.focused_frame
 	var extra = arena.Actor.new()

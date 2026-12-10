@@ -97,8 +97,9 @@ func take_photo(actor: Node3D) -> void:
 	actor.request_capture(false)
 	actor.request_capture(true)
 	actor.tick(actor.capture_time, false)
-	assert(actor.photos == previous + 1)
+	assert(actor.photos == previous)
 	actor.request_capture(false)
+	assert(actor.photos == previous + 1)
 
 func expire(arena: Node3D) -> void:
 	arena.time_left = 0.05
@@ -128,6 +129,29 @@ func assert_reading_variation(arena: Node3D) -> void:
 	reader.begin_reading()
 	reader._process(2.0)
 	assert(arena.passenger.remaining == attention_time and arena.passenger.phase == attention_phase)
+
+func assert_independent_mouths(arena: Node3D) -> void:
+	var appearance = arena.player.presentation.appearance
+	var a = arena.player.presentation
+	var b = arena.actors[1].presentation
+	a.set_expression(a.Appearance.FaceExpression.HAPPY)
+	var other_frame: int = b.face_material.get_shader_parameter("expression_frame")
+	for shape in a.Appearance.Mouth.values():
+		a.set_mouth(shape)
+		assert(a.face_material.get_shader_parameter("expression_frame") == appearance.happy_frame)
+		assert(a.face_material.get_shader_parameter("mouth_frame") == appearance.mouth_frames[shape])
+		assert(b.face_material.get_shader_parameter("expression_frame") == other_frame)
+	assert(a.face_material.get_shader_parameter("mouth_atlas") == b.face_material.get_shader_parameter("mouth_atlas"))
+	a.react()
+	assert(a.face_pose.mouth_override == -1)
+	a.set_mouth(a.Appearance.Mouth.OPEN)
+	assert(a.face_pose.mouth_override == -1, "Reaction must take priority over speaking")
+	a.reset_pose()
+	a.set_mouth(a.Appearance.Mouth.ROUND)
+	a.faint()
+	a.set_mouth(a.Appearance.Mouth.OPEN)
+	assert(a.face_pose.mouth_override == -1 and a.face_pose.mouth_shape == a.Appearance.Mouth.WIDE)
+	a.reset_pose()
 
 func assert_passenger_turns(arena: Node3D) -> void:
 	var reader = arena.passenger.presentation
@@ -187,7 +211,9 @@ func assert_pepper_spray() -> void:
 	var reader = arena.passenger.presentation
 	reader.set_process(false)
 	var emitted: Array[int] = []
+	var sounds: Array[AudioStream] = []
 	effects.burst_started.connect(func(slot: int, _origin: Vector3, _face: Vector3): emitted.append(slot))
+	effects.burst_started.connect(func(_slot: int, _origin: Vector3, _face: Vector3): sounds.append(effects.spray_audio.stream))
 	take_photo(arena.player)
 	var clock: float = arena.time_left
 	var attention: float = arena.passenger.remaining
@@ -203,8 +229,13 @@ func assert_pepper_spray() -> void:
 	reader.animator.seek(0.2, true)
 	reader.animator.advance(0.0)
 	assert(reader.pepper_mount.visible and not reader.phone.visible)
+	assert(not effects.spray_audio.playing, "Aiming cannot play the discharge sound early")
 	effects.advance(effects.RAISE_TIME + 0.01)
 	assert(effects.burst != null and effects.burst.visible and emitted == [0])
+	assert(effects.spray_audio.playing and effects.SPRAY_SOUNDS.has(effects.spray_audio.stream))
+	assert(effects.spray_audio.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED and effects.spray_audio.attenuation_filter_db == 0.0)
+	assert(is_equal_approx(effects.spray_audio.volume_db, effects.SOUND_GAIN_DB[effects.last_sound]))
+	assert(effects.spray_audio.global_position.is_equal_approx(effects.burst.source_position))
 	assert(effects.burst.source_position.is_equal_approx(reader.pepper_nozzle.global_position))
 	assert(effects.burst.source_position.distance_to(reader.face_position()) > 0.25, "The spray must come from an extended can, away from the passenger's face")
 	assert(effects.burst.face_position.is_equal_approx(arena.player.presentation.face_position()))
@@ -230,6 +261,9 @@ func assert_pepper_spray() -> void:
 		assert(effects.burst != null and effects.burst.face_position.is_equal_approx(arena.actors[slot].presentation.face_position()))
 		effects.advance(effects.TOTAL_TIME)
 	assert(emitted == [0, 1, 2] and effects.active_target == null and effects.burst == null)
+	assert(not effects.spray_audio.playing)
+	assert(sounds.size() == 3 and sounds.all(func(sound): return sounds.count(sound) == 1), "Use all three variations before recycling the bag")
+	var previous_sound: AudioStream = sounds.back()
 	for actor in arena.actors:
 		var presentation = actor.presentation
 		assert(presentation.fainted and not presentation.phone.visible)
@@ -251,10 +285,12 @@ func assert_pepper_spray() -> void:
 	arena.player.tick(0.0, true)
 	effects.advance(effects.AIM_TIME + effects.RAISE_TIME + 0.01)
 	assert(effects.burst != null)
+	assert(effects.spray_audio.stream != previous_sound and effects.spray_audio.playing, "A new bag cannot repeat the last sound")
 	arena.start_round()
 	effects.advance(5.0)
 	assert(effects.burst == null and effects.active_target == null and effects.pending.is_empty())
 	assert(not reader.pepper_active and not reader.pepper_mount.visible and not arena.player.eliminated)
+	assert(not effects.spray_audio.playing, "Replay cancels the spray audio")
 	arena.queue_free()
 
 func assert_attention_boundaries() -> void:
@@ -269,11 +305,81 @@ func assert_attention_boundaries() -> void:
 	arena.start_round()
 	arena.passenger.remaining = 1.55
 	arena.player.request_capture(true)
-	arena.advance(1.6)
+	arena.advance(1.5)
+	arena.player.request_capture(false)
+	arena.advance(0.1)
 	assert(arena.player.photos == 1 and not arena.player.eliminated, "A photo completed before the unsafe boundary remains valid")
 	arena.queue_free()
 
+func assert_focus_release() -> void:
+	var actor := Participant.new()
+	root.add_child(actor)
+	var missed: Array[int] = [0]
+	actor.focus_missed.connect(func(): missed[0] += 1)
+	for offset in [-0.081, -0.08, 0.0, 0.08, 0.081]:
+		actor.reset_round()
+		actor.request_capture(true)
+		actor.tick(actor.capture_time * sqrt(1.0 + offset), false)
+		assert(actor.photos == 0 and actor.raised)
+		var expected := 1 if absf(offset) <= actor.FOCUS_TOLERANCE else 0
+		var previous_misses := missed[0]
+		actor.request_capture(false)
+		assert(actor.photos == expected and missed[0] == previous_misses + 1 - expected)
+		assert(not actor.raised and actor.progress == 0.0 and not actor.eliminated)
+		actor.request_capture(false)
+		assert(actor.photos == expected and missed[0] == previous_misses + 1 - expected)
+	# Equal time intervals move the ring farther near the target than at the start.
+	actor.reset_round()
+	actor.request_capture(true)
+	actor.tick(actor.capture_time * 0.25, false)
+	var early_travel: float = actor.focus_amount()
+	actor.tick(actor.capture_time * 0.5, false)
+	var before_final: float = actor.focus_amount()
+	actor.tick(actor.capture_time * 0.25, false)
+	assert(actor.focus_amount() - before_final > early_travel * 3.0)
+	assert(actor.in_focus() and actor.photos == 0)
+	actor.cancel_capture()
+	actor.reset_round()
+	actor.request_capture(true)
+	actor.tick(actor.capture_time, false)
+	actor.cancel_capture()
+	actor.request_capture(false)
+	assert(actor.photos == 0 and not actor.raised, "Focus loss cancels even a perfectly aligned hold")
+	actor.request_capture(true)
+	actor.tick(actor.capture_time, false)
+	actor.request_capture(false, false)
+	assert(actor.eliminated and actor.photos == 0, "Unsafe release must catch before awarding a focused photo")
+	actor.queue_free()
+
+func assert_rare_poster() -> void:
+	var arena = make_match(3)
+	arena.scenery.poster_rng.seed = 905
+	var reference := RandomNumberGenerator.new()
+	reference.seed = 905
+	var rare_count := 0
+	var attention: float = arena.passenger.remaining
+	var clock: float = arena.time_left
+	var material: StandardMaterial3D = arena.scenery.route_map_material
+	for index in range(200):
+		var expected: bool = reference.randf() < arena.scenery.EASTER_EGG_CHANCE
+		assert(arena.scenery.roll_route_poster() == expected)
+		assert(material.albedo_texture == (arena.scenery.CONNECTION_POSTER if expected else arena.scenery.ROUTE_MAP))
+		rare_count += int(expected)
+	assert(rare_count > 0 and rare_count < 40, "The rare poster must appear sometimes while the route map remains usual")
+	var selected: Texture2D = material.albedo_texture
+	arena.advance(0.2)
+	assert(material.albedo_texture == selected, "Poster cannot reroll during the round")
+	assert(is_equal_approx(arena.time_left, clock - 0.2) and is_equal_approx(arena.passenger.remaining, attention - 0.2))
+	# Replay consumes exactly one draw from the dedicated presentation RNG.
+	var expected: bool = reference.randf() < arena.scenery.EASTER_EGG_CHANCE
+	arena.start_round()
+	assert(material == arena.scenery.route_map_material)
+	assert(material.albedo_texture == (arena.scenery.CONNECTION_POSTER if expected else arena.scenery.ROUTE_MAP))
+	arena.queue_free()
+
 func run() -> void:
+	assert_rare_poster()
+	assert_focus_release()
 	assert_attention_boundaries()
 	assert_distraction_timing()
 	assert_pepper_spray()
@@ -287,9 +393,16 @@ func run() -> void:
 	assert(actor.progress == 0.0 and not actor.raised)
 	actor.request_capture(true)
 	actor.tick(actor.capture_time, false)
-	actor.tick(10.0, false)
-	assert(actor.photos == 1, "Each new photo still requires release and another hold")
+	assert(actor.photos == 0 and actor.in_focus(), "Holding alone never saves a photo")
 	actor.request_capture(false)
+	assert(actor.photos == 1)
+	actor.request_capture(true)
+	actor.tick(10.0, false)
+	assert(actor.photos == 1 and actor.raised, "Holding past focus cannot save or repeat photos")
+	actor.request_capture(false)
+	assert(actor.photos == 1 and not actor.eliminated, "Late release misses without eliminating")
+	actor.request_capture(false)
+	assert(actor.photos == 1, "Duplicate releases cannot score")
 	for photo in range(3):
 		take_photo(actor)
 	assert(actor.photos == 4, "Photos have no three-photo cap")
@@ -319,8 +432,8 @@ func run() -> void:
 	assert(cue_match.passenger.warning_active and not cue_match.player.eliminated)
 	assert(cue_match.passenger.presentation.attention_warning)
 	cue_match.advance(0.11)
-	assert(cue_match.player.photos == 1, "Complete a real photo during the cue")
 	cue_match.player.request_capture(false)
+	assert(cue_match.player.photos == 1, "Release in focus during the cue saves a real photo")
 	cue_match.left_pressed = true
 	cue_match.update_local_capture()
 	cue_match.advance(cue_match.passenger.remaining)
@@ -390,7 +503,8 @@ func run() -> void:
 	deadline.passenger.remaining = 5.0
 	deadline.player.request_capture(true)
 	deadline.advance(2.0)
-	assert(deadline.finished and deadline.player.photos == 1, "A safe photo completed exactly at the deadline counts")
+	deadline.player.request_capture(false)
+	assert(deadline.finished and deadline.player.photos == 0, "Timeout cancels a held focus, even if aligned")
 	deadline.queue_free()
 	await process_frame
 	# High saved scores do not let a caught contestant win.
@@ -419,6 +533,7 @@ func run() -> void:
 	tied.queue_free()
 	await process_frame
 	var teams = make_match(6, 3)
+	assert_independent_mouths(teams)
 	assert_reading_variation(teams)
 	assert_passenger_turns(teams)
 	for candidate in teams.actors:

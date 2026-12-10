@@ -14,8 +14,8 @@ var reset_left := 0.0
 func tick(delta: float) -> void:
 	if actor.stopped or actor.eliminated:
 		return
-	if actor.needs_release:
-		actor.request_capture(false)
+	if actor.raised and actor.progress >= actor.capture_time:
+		actor.request_capture(false, passenger.phase == passenger.Phase.PHONE)
 		reset_left = rng.randf_range(0.3, 0.85)
 		return
 	if reset_left > 0.0:
@@ -31,4 +31,4 @@ func tick(delta: float) -> void:
 	if reaction_left > 0.0:
 		reaction_left -= delta
 		return
-	actor.request_capture(wants_capture)
+	actor.request_capture(wants_capture, passenger.phase == passenger.Phase.PHONE)
