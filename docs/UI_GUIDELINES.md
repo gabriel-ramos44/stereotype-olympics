@@ -35,3 +35,7 @@ O minigame do metrô usa relógio compacto em vidro no topo central, sem placar 
 ## Munição limitada
 Com a mecânica de munição aprovada, o HUD também pode mostrar um indicador de cinco cocozinhos para a munição local, abaixo dos corações. Usar a mesma cápsula de vidro translúcido e brilho dos corações; ícones preenchidos mostram cargas disponíveis e contornos esmaecidos mostram cargas gastas. Com zero cargas, manter os cinco vazios e mostrar discretamente o tempo até a recuperação de emergência, em inglês. Não mostrar munição inimiga nem adicionar listas de comandos ou alertas permanentes. Coletas são indicadas pelos objetos no cenário, sem marcadores que ocupem o HUD.
 
+## Protótipo de travessia
+
+`street_crossing.tscn` usa câmera isométrica fixa e não tem vida ou munição. Mostrar ajuda somente antes da corrida/na pausa, e resultado com replay ao terminar, mantendo o tema de vidro compartilhado. Durante a travessia, não mostrar mira, placar ou lista de comandos. Anéis discretos no chão identificam os times; a área segura e a chegada são indicadas no próprio cenário. Conferir veículos/personagens visíveis, olhar à frente, resultado e redimensionamento na suíte `street_visual`.
+

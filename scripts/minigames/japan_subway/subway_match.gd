@@ -39,8 +39,12 @@ var time_left := 0.0
 var last_clock_second := -1
 var winning_teams: Array[int] = []
 var pepper_effects: PepperSpray
+var round_chime := AudioStreamPlayer.new()
 
 func _ready() -> void:
+	round_chime.stream = preload("res://assets/standalone-sounds/subway_chime.mp3")
+	round_chime.volume_db = -6.0
+	add_child(round_chime)
 	participant_count = clampi(participant_count, 1, 6)
 	team_size = clampi(team_size, 1, 3)
 	local_slot = clampi(local_slot, 0, participant_count - 1)
@@ -56,6 +60,7 @@ func _ready() -> void:
 	passenger.timing_seed = distraction_seed
 	add_child(passenger)
 	passenger.presentation = PassengerVisual.new()
+	passenger.presentation.appearance = preload("res://assets/characters/appearances/japanese_female.tres")
 	passenger.add_child(passenger.presentation)
 	for slot in range(participant_count):
 		var actor := Participant.new()
@@ -68,11 +73,14 @@ func _ready() -> void:
 		add_child(actor)
 		actors.append(actor)
 		actor.presentation = Character.new()
+		if slot % 2 == 1:
+			actor.presentation.appearance = preload("res://assets/characters/appearances/japanese_male_shirt.tres")
 		actor.presentation.seated_variant = slot
 		actor.presentation.rotation.y = PI * 0.5 if actor.position.x < 0.0 else -PI * 0.5
 		var direction: Vector3 = passenger.position - actor.position
 		actor.presentation.phone_aim_yaw = wrapf(atan2(direction.x, direction.z) - actor.presentation.rotation.y, -PI, PI)
 		actor.add_child(actor.presentation)
+		actor.photo_taken.connect(actor.presentation.flash_photo)
 		actor.state_changed.connect(func(): actor.presentation.set_phone_state(actor.raised))
 		actor.caught.connect(actor.presentation.react)
 		if actor.is_player:
@@ -132,6 +140,7 @@ func start_round() -> void:
 	passenger.reset_cycle()
 	hud.reset()
 	started = true
+	round_chime.play()
 	publish_time()
 
 func _unhandled_input(event: InputEvent) -> void:

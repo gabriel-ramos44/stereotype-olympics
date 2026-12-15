@@ -26,6 +26,13 @@ var face_pose: FacialPose
 var phone: BoneAttachment3D
 var phone_body: MeshInstance3D
 var active_clip := ""
+var photo_flash: Node3D
+
+func flash_photo() -> void:
+	if photo_flash == null:
+		photo_flash = preload("res://scripts/minigames/japan_subway/subway_photo_flash.gd").new()
+		add_child(photo_flash)
+	photo_flash.fire(phone_body.to_global(Vector3(-0.045, 0.09, 0.025) / 0.48))
 var reaction_left := 0.0
 var focused := false
 var celebrating := false
@@ -50,6 +57,11 @@ func _ready() -> void:
 	animator.mixer_applied.connect(apply_phone_aim)
 	animator.animation_finished.connect(finish_phone_transition)
 	apply_appearance()
+	if appearance.head_accessory:
+		var mount := BoneAttachment3D.new()
+		mount.bone_name = "Head"
+		skeleton.add_child(mount)
+		mount.add_child(appearance.head_accessory.instantiate())
 	build_phone()
 	play(posture_clip("Idle", "Idle"))
 	if seated_variant >= 0:

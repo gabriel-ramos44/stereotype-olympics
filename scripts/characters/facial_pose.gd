@@ -26,6 +26,9 @@ func _init(value: Appearance) -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("skin_texture", appearance.skin_texture)
+	material.set_shader_parameter("use_clothing", appearance.clothing_texture != null)
+	if appearance.clothing_texture != null:
+		material.set_shader_parameter("clothing_texture", appearance.clothing_texture)
 	material.set_shader_parameter("clean_face_texture", appearance.clean_face_texture)
 	material.set_shader_parameter("expression_atlas", appearance.expression_atlas)
 	material.set_shader_parameter("atlas_columns", float(appearance.atlas_columns))

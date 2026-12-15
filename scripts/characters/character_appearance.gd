@@ -4,6 +4,9 @@ enum FaceExpression { NEUTRAL, BLINK, IMPACT, FOCUSED, HAPPY, ANGRY, SURPRISED, 
 enum Mouth { CLOSED, SOFT, OPEN, WIDE, ROUND, TEETH }
 
 @export var skin_texture: Texture2D
+@export var head_accessory: PackedScene
+# Optional RGBA clothing over the body base. Null preserves legacy complete skins.
+@export var clothing_texture: Texture2D
 @export var clean_face_texture: Texture2D
 @export var expression_atlas: Texture2D
 # Normalized UVs, independent of texture resolution. All skins use the same model layout.

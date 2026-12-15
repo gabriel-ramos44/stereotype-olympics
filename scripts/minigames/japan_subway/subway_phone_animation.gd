@@ -49,6 +49,9 @@ static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: 
 			# Photographers reach out, with a slight elbow bend; the passenger reads closer.
 			var wrist_offset := Vector3(sign_side * 0.10, -0.08, 0.43) if extended else Vector3(sign_side * 0.10, -0.12, 0.29)
 			var elbow_offset := Vector3(sign_side * 0.22, -0.16, 0.18) if extended else Vector3(sign_side * 0.25, -0.23, 0.04)
+			if extended and side == "Left":
+				# Cradle the lower corner, leaving the camera and shutter hand clear.
+				wrist_offset += Vector3(-0.014, -0.034, -0.014)
 			if not reading.is_empty():
 				wrist_offset = reading["wrist"] + Vector3(sign_side * 0.10, 0, 0)
 				elbow_offset = Vector3(sign_side * 0.24, -0.23, 0.12)
@@ -56,7 +59,12 @@ static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: 
 			var elbow := shoulder_center + elbow_offset / MODEL_SCALE
 			solve_arm(skeleton, side, wrist, elbow)
 			# Fingers run up the two edges; thumbs face the screen from each side.
-			set_global_basis(skeleton, skeleton.find_bone(side + "Hand"), phone_basis * Basis(Vector3.UP, PI if side == "Right" else 0.0))
+			var grip_yaw := PI if side == "Right" else 0.0
+			if extended and side == "Left":
+				# The support palm faces the phone's side, so its fingers wrap
+				# inward rather than pointing out in front of the camera.
+				grip_yaw = deg_to_rad(-70.0)
+			set_global_basis(skeleton, skeleton.find_bone(side + "Hand"), phone_basis * Basis(Vector3.UP, grip_yaw))
 		if not reading.is_empty():
 			var hand_pose := skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))
 			var screen := hand_pose * MOUNT_OFFSET

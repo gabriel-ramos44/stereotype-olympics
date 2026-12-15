@@ -176,17 +176,8 @@ func _physics_process(delta: float) -> void:
 			return
 	if action_time > 0 and current_clip in ["Overhand Throw", "Hit Chest", "Hit Head"]:
 		desired *= 0.25
-	var acceleration := 22.0 if grounded else 8.0
-	if desired.length_squared() < 0.01:
-		acceleration = 30.0 if grounded else 3.0
-	velocity.x = move_toward(velocity.x, desired.x, acceleration * delta)
-	velocity.z = move_toward(velocity.z, desired.z, acceleration * delta)
-	if not grounded:
-		velocity.y -= 22.0 * delta
-	elif not jumping:
-		velocity.y = -0.5
 	visual.rotation.y = lerp_angle(visual.rotation.y, facing, 1.0 - exp(-14.0 * delta))
-	move_and_slide()
+	preload("res://scripts/characters/ground_motion.gd").step(self, desired, delta, grounded, jumping)
 	if action_time > 0:
 		if current_clip == "Overhand Throw":
 			update_locomotion(0.0, get_real_velocity(), true)

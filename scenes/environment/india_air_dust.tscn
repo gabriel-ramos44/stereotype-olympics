@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="Gradient" id="DustEdge"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="DustTexture"]
+gradient = SubResource("DustEdge")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="DustMaterial"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.81, 0.67, 0.46, 0.40)
+albedo_texture = SubResource("DustTexture")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="Mote"]
+material = SubResource("DustMaterial")
+size = Vector2(0.055, 0.04)
+
+[sub_resource type="Gradient" id="Fade"]
+offsets = PackedFloat32Array(0, 0.2, 0.75, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[node name="FacadeDust" type="CPUParticles3D"]
+cast_shadow = 0
+amount = 16
+lifetime = 5.0
+preprocess = 5.0
+fixed_fps = 20
+mesh = SubResource("Mote")
+emission_shape = 3
+emission_box_extents = Vector3(2.6, 0.85, 1.1)
+direction = Vector3(1, 0.22, 0.12)
+spread = 24.0
+gravity = Vector3(0, 0.012, 0)
+initial_velocity_min = 0.16
+initial_velocity_max = 0.36
+scale_amount_min = 0.55
+scale_amount_max = 1.15
+color_ramp = SubResource("Fade")

@@ -30,6 +30,38 @@ static func padded_box(size: Vector3, radius: float) -> ArrayMesh:
 	tool.generate_normals()
 	return tool.commit()
 
+static func triangular_grip() -> ArrayMesh:
+	# Round each corner and extrude the molded handle in the XY plane.
+	var corners := [Vector2(0, 0.10), Vector2(-0.10, -0.075), Vector2(0.10, -0.075)]
+	var path := PackedVector2Array()
+	for i in range(3):
+		var corner: Vector2 = corners[i]
+		var start := corner.lerp(corners[(i + 2) % 3], 0.18)
+		var end := corner.lerp(corners[(i + 1) % 3], 0.18)
+		for j in range(5):
+			var t := j / 4.0
+			path.append(start.lerp(corner, t).lerp(corner.lerp(end, t), t))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(path.size()):
+		var a := path[i]
+		var b := path[(i + 1) % path.size()]
+		var front := Vector3(0, 0, 0.018)
+		var outer_a := Vector3(a.x, a.y, 0)
+		var outer_b := Vector3(b.x, b.y, 0)
+		var inner_a := outer_a * 0.65
+		var inner_b := outer_b * 0.65
+		quad(tool, outer_a + front, outer_b + front, inner_b + front, inner_a + front)
+		quad(tool, inner_a - front, inner_b - front, outer_b - front, outer_a - front)
+		quad(tool, outer_a - front, outer_b - front, outer_b + front, outer_a + front)
+		quad(tool, inner_a + front, inner_b + front, inner_b - front, inner_a - front)
+	tool.generate_normals()
+	return tool.commit()
+
+static func quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	triangle(tool, a, b, c)
+	triangle(tool, a, c, d)
+
 static func triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	tool.add_vertex(a)
 	tool.add_vertex(c)

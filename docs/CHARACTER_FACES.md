@@ -2,6 +2,8 @@
 
 O modelo, esqueleto, UVs e skin originais permanecem compartilhados. `CharacterAppearance` define as texturas, a região UV e os mapeamentos dos atlas. Cada personagem tem um `FacialPose` com seu próprio material e estado; texturas e shader são compartilhados.
 
+As aparências agora usam base corporal e roupa separadas. Consulte [CHARACTER_SKINS.md](CHARACTER_SKINS.md) para os arquivos em `assets/characters/layers/`, o campo opcional `clothing_texture`, as combinações e os guias UV. As texturas completas citadas abaixo são as fontes preservadas; os recursos atuais apontam para as camadas extraídas delas.
+
 ## Formas disponíveis
 
 `Appearance.FaceExpression` mantém os quatro valores antigos (NEUTRAL, BLINK, IMPACT, FOCUSED) e acrescenta HAPPY, ANGRY, SURPRISED e WORRIED. Os valores antigos não foram renumerados.

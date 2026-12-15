@@ -1,0 +1,132 @@
+extends SceneTree
+
+var arena: Node3D
+var hits := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+func run() -> void:
+	arena = load("res://scenes/street_crossing.tscn").instantiate()
+	arena.section_count = 1
+	root.add_child(arena)
+	arena.traffic.traffic_seed = 1701
+	arena.traffic.reset()
+	arena.set_bots_enabled(false)
+	assert(not arena.running and arena.traffic.vehicles.size() == 48)
+	assert(arena.camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
+	var car = arena.traffic.vehicles[0]
+	var original: Vector3 = car.position
+	await frames(5)
+	assert(car.position == original, "Traffic waits for Ready")
+	arena.start()
+	await frames(10)
+	assert(car.position.x > original.x, "Traffic actually advances")
+	var facing: float = arena.player.view_yaw
+	Input.action_press("right")
+	await frames(16)
+	Input.action_release("right")
+	assert(absf(angle_difference(arena.player.view_yaw, facing)) > 0.5, "Movement changes facing")
+	var retained: float = arena.player.view_yaw
+	await frames(10)
+	assert(is_equal_approx(arena.player.view_yaw, retained), "Stopping retains the last direction")
+	assert(arena.player.request_push())
+	var expected := Basis(Vector3.UP, retained) * Vector3.FORWARD
+	assert(arena.player.push_direction.dot(expected) > 0.99, "Push follows movement facing")
+	arena.reset_positions()
+	await frames(5)
+	var target = arena.actors[1]
+	target.position = arena.player.position + Vector3.FORWARD * 0.75
+	arena.traffic.sync_actor(target)
+	await frames(4)
+	assert(arena.player.grab.request())
+	await frames(15)
+	assert(arena.player.grab.target == target, "Street runners can really grab")
+	arena.player.grab.release()
+	# Force a fast vehicle completely through a stationary runner in a single step.
+	arena.reset_positions()
+	arena.traffic.set_physics_process(false)
+	arena.traffic.lane_changes_enabled = false
+	for vehicle in arena.traffic.vehicles:
+		vehicle.position.x = -34
+		vehicle.speed = 0
+	car.position = Vector3(-8, 0.55, 6)
+	car.speed = 32
+	car.direction = 1
+	arena.player.position = Vector3(0, 0.02, 6)
+	arena.traffic.sync_actor(arena.player)
+	arena.runner_hit.connect(func(_actor): hits += 1)
+	arena.traffic.step(0.5)
+	assert(hits == 1 and arena.is_crashed(arena.player) and arena.player.position.z < 9, "Swept contact starts a fall at the impact location instead of instantly respawning")
+	assert(not arena.finished and arena.player.health == 1, "Traffic is a setback, not elimination")
+	assert(arena.hit_protection[arena.player] > 0)
+	await frames(80)
+	assert(not arena.is_crashed(arena.player) and arena.player.position.z > 9 and arena.player.active, "Respawn happens only after the fall/ground hold")
+	# Jump clearance and grazing outside the road lane do not count as impacts.
+	assert(not car.hits_segment(Vector3(0, 2, 6), Vector3(0, 2, 6), 0.36, 1.8, Vector3(-8, 0.55, 6), Vector3(8, 0.55, 6)))
+	assert(not car.hits_segment(Vector3(0, 0, 9), Vector3(0, 0, 9), 0.36, 1.8, Vector3(-8, 0.55, 6), Vector3(8, 0.55, 6)))
+	car.position = Vector3(39, 0.55, 6)
+	car.speed = 1
+	for other in arena.traffic.vehicles:
+		if other != car:
+			other.position.x = -24
+	arena.traffic.step(0.1)
+	assert(car.position.x < -36, "Vehicles recycle beyond the visible street")
+	arena.pause()
+	var paused: Vector3 = car.position
+	await frames(10)
+	assert(car.position == paused)
+	arena.start()
+	arena.actors[1].position = Vector3(2, 0.02, -14)
+	arena.check_finish()
+	assert(arena.finished and arena.winning_team == 1 and not arena.running, "Opponent crossing ends the race")
+	arena.start()
+	assert(not arena.finished and arena.running and arena.player.position.z > 9, "Result replay resets runners")
+	arena.queue_free()
+	await frames(3)
+	arena = load("res://scenes/street_crossing.tscn").instantiate()
+	arena.team_size = 3
+	arena.section_count = 1
+	root.add_child(arena)
+	arena.traffic.traffic_seed = 1701
+	arena.traffic.reset()
+	arena.set_bots_enabled(false)
+	arena.start()
+	await frames(5)
+	assert(arena.actors.size() == 6)
+	for i in arena.actors.size():
+		for j in range(i + 1, arena.actors.size()):
+			assert(arena.actors[i].position.distance_to(arena.actors[j].position) > 1.0, "Six starts have clear body spacing")
+	arena.on_vehicle_hit(arena.player)
+	assert(not arena.finished)
+	arena.actors[2].position.z = -14
+	arena.check_finish()
+	assert(arena.finished and arena.winning_team == 0, "An allied runner can win after the local runner is hit")
+	arena.start()
+	arena.actors[0].position.z = -14
+	arena.actors[3].position.z = -14
+	arena.check_finish()
+	assert(arena.finished and arena.winning_team == -1, "Same-tick arrivals share the result")
+	arena.queue_free()
+	await frames(3)
+	arena = load("res://scenes/street_crossing.tscn").instantiate()
+	arena.section_count = 1
+	root.add_child(arena)
+	arena.traffic.traffic_seed = 1701
+	arena.traffic.reset()
+	arena.start()
+	var crossed := false
+	for i in 1200:
+		await physics_frame
+		if arena.finished:
+			crossed = true
+			break
+	assert(crossed and arena.winning_team == 1, "A bot must actually navigate the traffic and reach the far sidewalk")
+	arena.queue_free()
+	await frames(3)
+	print("TEST_RESULT: PASS")
+	quit()

@@ -1,5 +1,13 @@
 # Stereotype Olympics — protótipo Índia
 
+Movimento acessível do canguru: `scenes/kangaroo_arcade.tscn` → **F6** para a plataforma plana. Segurar direção + Espaço encadeia saltos e ganha embalo, sem air strafe. O Ocean também usa este perfil por padrão; o laboratório `kangaroo_bhop.tscn` preserva Source para comparação.
+
+Teste do mapa CS:S Ocean: `scenes/kangaroo_ocean.tscn` → **F6**. Estrutura neutra com colisão, sem lógica de entidades Source. Detalhes em [docs/BHOP_OCEAN.md](docs/BHOP_OCEAN.md).
+
+Laboratório de auto-bhop com montaria: abrir `scenes/kangaroo_bhop.tscn` e pressionar **F6**. Plataforma plana, física inspirada em servidores CS:Source, sem pista ou combate. Parâmetros, controles e limites em [docs/KANGAROO_BHOP.md](docs/KANGAROO_BHOP.md).
+
+Novo blockout de travessia: abrir `scenes/street_crossing.tscn` e pressionar **F6** para testar **Street Crossing**, com câmera isométrica fixa, personagens orientados pelo movimento, 47 metros de percurso em dois trechos de seis faixas, carros e scooters com modelos locais e ativação do trânsito por proximidade dos participantes e empurrão/pegada. Consulte [docs/STREET_CROSSING.md](docs/STREET_CROSSING.md).
+
 Abra `project.godot` na Godot 4.7.2 e pressione F6 na cena `scenes/india.tscn`, ou F5 para executar o projeto.
 
 Segundo minigame: abra `scenes/japan_subway.tscn` e pressione **F6** para testar **Candid Commute**, uma disputa de fotos de expressões engraçadas no vagão com um jogador local e até cinco bots. A Índia continua sendo a cena inicial. Controles, parâmetros e limites do protótipo em [docs/JAPAN_SUBWAY.md](docs/JAPAN_SUBWAY.md).

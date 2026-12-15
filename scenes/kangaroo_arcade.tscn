@@ -1,0 +1,10 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/kangaroo_bhop.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/minigames/kangaroo/arcade_settings.gd" id="2"]
+
+[sub_resource type="Resource" id="ArcadeSettings"]
+script = ExtResource("2")
+
+[node name="KangarooArcade" instance=ExtResource("1")]
+movement_settings = SubResource("ArcadeSettings")

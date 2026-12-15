@@ -44,12 +44,52 @@ func check_extended(a, b):
 	var old_pose := FacialPose.new(legacy)
 	old_pose.set_frame(legacy.impact_frame)
 	assert(not old_pose.material.get_shader_parameter("use_mouth_atlas"))
+	assert(not old_pose.material.get_shader_parameter("use_clothing"), "Complete legacy skins need no clothing layer")
 	var expanded: Resource = a.appearance.duplicate()
 	expanded.mouth_frames = PackedInt32Array([5, 4, 3, 2, 1, 0])
 	var remapped := FacialPose.new(expanded)
 	remapped.set_mouth(Appearance.Mouth.OPEN)
 	assert(remapped.material.get_shader_parameter("mouth_frame") == 3)
 	assert(a.appearance.mouth_frames[Appearance.Mouth.OPEN] == 2, "Skin mapping must remain independent")
+func check_outfit_combinations(arena, a, japanese, clothing_override: Texture2D = null, capture_prefix := "face-outfits-swapped-"):
+	var actors := []
+	for pair in [[a, japanese], [japanese, a]]:
+		var identity = pair[0]
+		var outfit = pair[1]
+		var variant = arena.Actor.new()
+		variant.arena = arena
+		variant.appearance = identity.appearance.duplicate()
+		variant.appearance.clothing_texture = clothing_override if clothing_override != null else outfit.appearance.clothing_texture
+		arena.add_child(variant)
+		variant.position = identity.position
+		variant.set_physics_process(false)
+		variant.face.automatic_blink = false
+		variant.face.blink_timer.stop()
+		variant.animator.play("Idle")
+		variant.animator.advance(0.0)
+		variant.animator.active = false
+		variant.visual.rotation = Vector3.ZERO
+		assert(variant.face.material.get_shader_parameter("skin_texture") == identity.appearance.skin_texture)
+		assert(variant.face.material.get_shader_parameter("clothing_texture") == variant.appearance.clothing_texture)
+		assert(variant.appearance.expression_atlas == identity.appearance.expression_atlas)
+		assert(identity.appearance.clothing_texture != variant.appearance.clothing_texture)
+		actors.append(variant)
+	a.hide()
+	japanese.hide()
+	await create_timer(0.05).timeout
+	for view in [["front", 0.0], ["side", PI * 0.5], ["back", PI]]:
+		for actor in actors:
+			actor.visual.rotation.y = view[1]
+		await create_timer(0.05).timeout
+		await capture(capture_prefix + view[0])
+	var indian_clothing: Image = a.appearance.clothing_texture.get_image()
+	var chest := Vector2i(indian_clothing.get_width() * 0.315, indian_clothing.get_height() * 0.77)
+	assert(indian_clothing.get_pixelv(chest).a == 0.0, "Open collar reveals the wearer's body, not the outfit author's skin")
+	for actor in actors:
+		actor.queue_free()
+	a.show()
+	japanese.show()
+
 func check_japanese(arena, a, b):
 	var japanese = arena.Actor.new()
 	japanese.arena = arena
@@ -94,9 +134,46 @@ func check_japanese(arena, a, b):
 	for view in [["front", 0.0], ["side", PI * 0.5], ["back", PI]]:
 		japanese.visual.rotation.y = view[1]
 		await capture("face-japanese-outfit-" + view[0])
+	await check_outfit_combinations(arena, a, japanese)
+	var shirt_appearance = load("res://assets/characters/appearances/japanese_male_shirt.tres")
+	assert(shirt_appearance.skin_texture == japanese.appearance.skin_texture)
+	await check_outfit_combinations(arena, a, japanese, shirt_appearance.clothing_texture, "face-formal-shirt-")
 	arena.camera.global_transform = previous_camera
 	arena.camera.fov = previous_fov
 	japanese.queue_free()
+	b.show()
+
+func check_female(arena, a, b):
+	var female = arena.Actor.new()
+	female.arena = arena
+	female.appearance = load("res://assets/characters/appearances/japanese_female.tres")
+	arena.add_child(female)
+	female.position = b.position
+	female.set_physics_process(false)
+	female.face.automatic_blink = false
+	female.face.blink_timer.stop()
+	female.animator.play("Idle")
+	female.animator.advance(0.0)
+	female.animator.active = false
+	female.visual.rotation = Vector3.ZERO
+	b.hide()
+	await create_timer(0.05).timeout
+	assert(female.face.material != a.face.material)
+	assert(female.appearance.expression_atlas != a.appearance.expression_atlas)
+	assert(female.appearance.mouth_atlas == a.appearance.mouth_atlas)
+	for state in range(8):
+		female.face.set_expression(state)
+		assert(female.face.pose.frame == female.appearance.expression_frame_for(state))
+		await capture("face-japanese-female-expression-%d" % state)
+	female.face.set_expression(Appearance.FaceExpression.NEUTRAL)
+	for shape in range(6):
+		female.face.set_mouth(shape)
+		assert(female.face.pose.mouth_shape == shape)
+		assert(a.face.pose.mouth_override == -1)
+	female.face.clear_mouth()
+	female.visual.rotation.y = PI
+	await capture("face-japanese-female-back")
+	female.queue_free()
 	b.show()
 
 func run():
@@ -148,6 +225,7 @@ func run():
 	assert(a.face.expression == 0)
 	await check_extended(a, b)
 	await check_japanese(arena, a, b)
+	await check_female(arena, a, b)
 	a.face.set_mouth(Appearance.Mouth.OPEN)
 	a.take_hit(true)
 	assert(a.face.expression == 2)

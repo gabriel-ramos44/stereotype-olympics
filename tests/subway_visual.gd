@@ -79,11 +79,11 @@ func inspect_focus_release() -> void:
 	await snapshot("focus-aligned-small")
 	input.pressed = false
 	arena._unhandled_input(input)
+	assert(arena.hud.feedback_audio.playing and arena.hud.feedback_audio.stream == arena.hud.SHUTTER_SOUND)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(arena.player.photos == 1 and ring.visible and ring.feedback_success)
 	assert(not arena.hud.capture_panel.visible)
-	assert(arena.hud.feedback_audio.playing and arena.hud.feedback_audio.stream == arena.hud.SHUTTER_SOUND)
 	await snapshot("focus-success-feedback")
 	await create_timer(0.6).timeout
 	assert(not ring.visible and not arena.hud.feedback_audio.playing)
@@ -92,6 +92,8 @@ func inspect_focus_release() -> void:
 	bot.request_capture(true)
 	bot.tick(bot.capture_time, false)
 	bot.request_capture(false)
+	assert(bot.presentation.photo_flash != null and bot.presentation.photo_flash.visible, "A successful photo must flash at the phone")
+	await snapshot("photo-flash")
 	assert(not arena.hud.feedback_audio.playing and not ring.visible)
 	input.pressed = true
 	arena._unhandled_input(input)
@@ -300,6 +302,27 @@ func run() -> void:
 	arena.camera.position = focus + Vector3(-0.3, 1.1, 3.0)
 	arena.camera.look_at(focus)
 	await snapshot("phone-reach-profile")
+	# Both bench orientations and all six seated variants need a close inspection.
+	var grip_sheet := Image.create(1920, 1440, false, Image.FORMAT_RGB8)
+	for slot in range(arena.actors.size()):
+		var subject = arena.actors[slot]
+		for actor in arena.actors:
+			actor.visible = actor == subject
+		var grip_focus: Vector3 = subject.presentation.phone_body.global_position
+		var grip_basis: Basis = subject.presentation.phone_body.global_basis.orthonormalized()
+		arena.camera.size = 1.4
+		for view in range(2):
+			var axis: Vector3 = grip_basis.z if view == 0 else grip_basis.x
+			if view == 1 and slot == 5:
+				axis = -axis # Inspect from the aisle rather than behind the end wall.
+			arena.camera.position = grip_focus + axis * 2.8 + Vector3.UP * 0.9
+			arena.camera.look_at(grip_focus)
+			await snapshot("phone-grip-slot-%d-view-%d" % [slot, view])
+			var thumb := root.get_texture().get_image()
+			thumb.convert(Image.FORMAT_RGB8)
+			thumb.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+			grip_sheet.blit_rect(thumb, Rect2i(0, 0, 640, 360), Vector2i((slot % 3) * 640, (slot / 3 * 2 + view) * 360))
+	assert(grip_sheet.save_png("res://tests/subway-phone-grips-six.png") == OK)
 	for actor in arena.actors:
 		actor.show()
 	arena.passenger.show()

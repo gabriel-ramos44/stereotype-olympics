@@ -50,15 +50,15 @@ func box(title: String, at: Vector3, dimensions: Vector3, color: String) -> Mesh
 func _ready() -> void:
 	poster_rng.randomize()
 	# Continue past both camera views: no transverse front edge in the frame.
-	box("Floor", Vector3(0, -0.12, INTERIOR_CENTER), Vector3(5.8, 0.24, INTERIOR_LENGTH), "a6bec5")
-	box("Aisle", Vector3(0, 0.008, INTERIOR_CENTER), Vector3(2.8, 0.012, INTERIOR_LENGTH - 0.2), "a8bac3")
+	box("Floor", Vector3(0, -0.12, INTERIOR_CENTER), Vector3(5.8, 0.24, INTERIOR_LENGTH), "879ba6")
+	box("Aisle", Vector3(0, 0.008, INTERIOR_CENTER), Vector3(2.8, 0.012, INTERIOR_LENGTH - 0.2), "90a3b0")
 	for side in [-1.0, 1.0]:
 		build_side_wall(side)
 		build_bench(side, -4.18, 1.1, 1)
-		box("RearLowWall", Vector3(side * 2.85, 0.36, -4.23), Vector3(0.12, 0.72, 1.54), "dce7e7")
+		box("RearLowWall", Vector3(side * 2.85, 0.36, -4.23), Vector3(0.12, 0.72, 1.54), "ddd6c7")
 		for center: float in BENCH_CENTERS:
 			build_bench(side, center, 4.46, 5)
-			box("CutawayWall", Vector3(side * 2.85, 0.36, center + 0.5), Vector3(0.12, 0.72, 5.9), "dce7e7")
+			box("CutawayWall", Vector3(side * 2.85, 0.36, center + 0.5), Vector3(0.12, 0.72, 5.9), "ddd6c7")
 			box("WallStripe", Vector3(side * 2.77, 0.65, center + 0.5), Vector3(0.04, 0.085, 5.85), "65a2af")
 			if not in_play_area(center):
 				build_luggage_rack(side, center)
@@ -76,16 +76,16 @@ func _ready() -> void:
 				continue
 			box("Strap", Vector3(side * 1.35, 2.57, z), Vector3(0.035, 0.44, 0.035), "899ba4")
 			grip(Vector3(side * 1.35, 2.28, z))
-	box("RearWall", Vector3(0, 1.5, -4.95), Vector3(5.8, 3, 0.12), "e0e9e6")
+	box("RearWall", Vector3(0, 1.5, -4.95), Vector3(5.8, 3, 0.12), "e7dfce")
 	build_gangway()
 	build_rear_details()
 	for z in [-3.45, 4.65, 12.75, 20.85]:
-		box("FloorJoint", Vector3(0, 0.017, z), Vector3(5.55, 0.007, 0.025), "9cb4ba")
+		box("FloorJoint", Vector3(0, 0.017, z), Vector3(5.55, 0.007, 0.025), "80939e")
 	for side in [-1.0, 1.0]:
 		box("FloorEdge", Vector3(side * 1.83, 0.017, INTERIOR_CENTER), Vector3(0.035, 0.008, INTERIOR_LENGTH - 0.2), "e4e6d0")
 	for slot in range(SLOTS.size()):
 		var seat_position: Vector3 = Vector3(signf(SLOTS[slot].x) * 2.38, 0.339, SLOTS[slot].z)
-		var marker := padded("Slot%d" % slot, seat_position, Vector3(0.64, 0.018, 0.86), "80b3bc", 0.065)
+		var marker := padded("Slot%d" % slot, seat_position, Vector3(0.64, 0.018, 0.86), "ad655c", 0.065)
 		slot_markers.append(marker)
 	var world := WorldEnvironment.new()
 	world.name = "SubwayEnvironment"
@@ -151,38 +151,39 @@ func rail(title: String, start: Vector3, end: Vector3, radius: float, color: Str
 
 func grip(at: Vector3) -> void:
 	if not meshes.has("grip"):
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.067
-		ring.outer_radius = 0.095
-		ring.rings = 12
-		ring.ring_segments = 6
-		meshes["grip"] = ring
+		meshes["grip"] = InteriorMesh.triangular_grip()
 	var item := MeshInstance3D.new()
 	item.name = "StrapGrip"
 	item.mesh = meshes["grip"]
 	item.material_override = material("eef6f3")
 	item.position = at
-	item.rotation.x = PI * 0.5
 	add_child(item)
 
 func build_bench(side: float, center: float, length: float, cushions: int) -> void:
-	box("BenchBase", Vector3(side * 2.38, 0.12, center), Vector3(0.6, 0.24, length), "72888e")
+	box("BenchBase", Vector3(side * 2.38, 0.12, center), Vector3(0.6, 0.24, length), "515960")
 	box("BenchVent", Vector3(side * 2.065, 0.14, center), Vector3(0.025, 0.15, length - 0.12), "4d6974")
 	for row in range(3):
 		box("VentSlat", Vector3(side * 2.045, 0.095 + row * 0.045, center), Vector3(0.02, 0.012, length - 0.2), "869da4")
 	var width := length / cushions
 	for cushion in range(cushions):
 		var z := center - length * 0.5 + width * (cushion + 0.5)
-		padded("SeatCushion", Vector3(side * 2.38, 0.28, z), Vector3(0.68, 0.1, width - 0.03), "65a2af", 0.07)
-		var back := padded("BackCushion", Vector3(side * 2.69, 0.65, z), Vector3(0.13, 0.65, width - 0.03), "80b3bc", 0.045)
+		padded("SeatCushion", Vector3(side * 2.38, 0.28, z), Vector3(0.68, 0.1, width - 0.03), "99564e", 0.07)
+		var back := padded("BackCushion", Vector3(side * 2.69, 0.65, z), Vector3(0.13, 0.65, width - 0.03), "ad655c", 0.045)
 		back.rotation.z = side * -0.08
 	for z in [center - length * 0.5, center + length * 0.5]:
-		padded("BenchEnd", Vector3(side * 2.4, 0.49, z), Vector3(0.72, 0.64, 0.09), "e0e9e6", 0.035)
-		rail("Armrest", Vector3(side * 2.72, 0.78, z), Vector3(side * 2.08, 0.78, z), 0.025, "d2e1e3")
+		var divider := padded("BenchEnd", Vector3(side * 2.4, 0.49, z), Vector3(0.72, 0.09, 0.64), "e7dfce", 0.14)
+		divider.rotation.x = PI * 0.5
+		var tip := Vector3(side * 2.18, 0.81, z)
+		rail("Armrest", Vector3(side * 2.64, 0.81, z), tip, 0.025, "b4cbd0")
+		for step in range(1, 5):
+			var angle := step * PI / 8.0
+			var next := Vector3(side * (2.18 - 0.14 * sin(angle)), 0.67 + 0.14 * cos(angle), z)
+			rail("ArmrestBend", tip, next, 0.025, "b4cbd0")
+			tip = next
 		if in_play_area(z):
 			continue
 		# Molded dividers and curved supports frame each bench beside the vestibule.
-		rail("DividerCurve", Vector3(side * 2.08, 0.78, z), Vector3(side * 1.97, 1.02, z), 0.025, "d2e1e3")
+		rail("DividerCurve", tip, Vector3(side * 1.97, 1.02, z), 0.025, "d2e1e3")
 		rail("DividerPole", Vector3(side * 1.97, 1.02, z), Vector3(side * 1.97, 2.8, z), 0.025, "d2e1e3")
 		rail("CeilingSupport", Vector3(side * 1.97, 2.8, z), Vector3(side * 1.35, 2.8, z), 0.025, "d2e1e3")
 
@@ -197,7 +198,7 @@ func build_side_wall(side: float) -> void:
 	wall.name = "LeftUpperWall" if side < 0 else "RightUpperWall"
 	add_child(wall)
 	side_walls[side] = wall
-	box("SidePanel", Vector3(side * 2.85, 1.86, INTERIOR_CENTER), Vector3(0.12, 2.28, INTERIOR_LENGTH), "e0e9e6").reparent(wall)
+	box("SidePanel", Vector3(side * 2.85, 1.86, INTERIOR_CENTER), Vector3(0.12, 2.28, INTERIOR_LENGTH), "e7dfce").reparent(wall)
 	box("UpperTrim", Vector3(side * 2.75, 2.96, INTERIOR_CENTER), Vector3(0.18, 0.12, INTERIOR_LENGTH), "a7c9c6").reparent(wall)
 	for z: float in BOARDING_POSITIONS:
 		build_boarding_door(side, wall, z)

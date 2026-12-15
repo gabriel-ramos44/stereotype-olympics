@@ -8,14 +8,19 @@
 
 [ext_resource type="Texture2D" path="res://assets/environment/weathering/plaster_dusty.png" id="5_plaster"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_damdh"]
-albedo_texture = ExtResource("3_ground")
-normal_enabled = true
-normal_scale = 0.35
-normal_texture = ExtResource("4_normal")
-texture_filter = 5
-uv1_scale = Vector3(11.5, 10, 1)
-roughness = 0.95
+[ext_resource type="Texture2D" path="res://assets/freestylized_textures/ground_tiles_12_1k/ground_tiles_12_ambientOcclusion_1k.png" id="6_ao"]
+
+[ext_resource type="Texture2D" path="res://assets/freestylized_textures/ground_tiles_12_1k/ground_tiles_12_roughness_1k.png" id="7_roughness"]
+
+[ext_resource type="Shader" path="res://assets/environment/india_ground.gdshader" id="8_ground_shader"]
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_damdh"]
+shader = ExtResource("8_ground_shader")
+shader_parameter/ground_color = ExtResource("3_ground")
+shader_parameter/ground_normal = ExtResource("4_normal")
+shader_parameter/ground_roughness = ExtResource("7_roughness")
+shader_parameter/ground_ao = ExtResource("6_ao")
+shader_parameter/normal_strength = 1.0
 
 [sub_resource type="BoxMesh" id="BoxMesh_ycedb"]
 size = Vector3(46, 0.5, 40)
