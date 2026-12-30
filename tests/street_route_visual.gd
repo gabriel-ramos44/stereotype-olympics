@@ -32,6 +32,9 @@ func run() -> void:
 		if point.name == "start":
 			assert(arena.traffic.active_vehicle_count == 48, "The distant section stays asleep at the start")
 		await create_timer(0.25).timeout
+		# The OS may have moved focus to another window during setup.
+		if not arena.running and not arena.finished:
+			arena.start()
 		await capture(point.name)
 		if point.name == "grass-median":
 			var marker_mask = arena.get_node("RunnerMarkerMask")

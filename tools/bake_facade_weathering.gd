@@ -1,9 +1,13 @@
-# Offline vertex tint bake: no extra textures, layers, surfaces or frame updates in-game.
+# Keep the original palette UVs and bake the ground-level stains into vertex colors.
 extends RefCounted
 var dusty: Image
 var palette: Image
-var materials: Dictionary = {}
+var facade := ShaderMaterial.new()
 func _init(dust_texture: Texture2D, palette_texture: Texture2D) -> void:
+	facade.shader = preload("res://assets/environment/india_facade.gdshader")
+	facade.set_shader_parameter("palette",palette_texture)
+	facade.set_shader_parameter("plaster",dust_texture)
+	facade.set_shader_parameter("wear",preload("res://assets/environment/india_wear.res"))
 	dusty = dust_texture.get_image()
 	palette = palette_texture.get_image()
 	if dusty.is_compressed(): dusty.decompress()
@@ -13,11 +17,6 @@ func apply(house: Node3D) -> void:
 		if not node is MeshInstance3D: continue
 		var material: StandardMaterial3D = node.material_override
 		if not material or not material.albedo_texture or not "colormap" in material.albedo_texture.resource_path: continue
-		var key := material.get_instance_id()
-		if not materials.has(key):
-			var tinted := material.duplicate() as StandardMaterial3D
-			tinted.vertex_color_use_as_albedo = true
-			materials[key] = tinted
 		var result := ArrayMesh.new()
 		for surface_index in node.mesh.get_surface_count():
 			var arrays: Array = node.mesh.surface_get_arrays(surface_index)
@@ -40,4 +39,4 @@ func apply(house: Node3D) -> void:
 			arrays[Mesh.ARRAY_COLOR] = colors
 			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		node.mesh = result
-		node.material_override = materials[key]
+		node.material_override = facade

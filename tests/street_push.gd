@@ -42,7 +42,7 @@ func run() -> void:
 	target = arena.actors[3]
 	arena.push_landed.connect(func(_source, _target): hits += 1)
 	player.push_started.connect(func(_source, _direction): started += 1)
-	await pair(Vector3(0.7, 0, -0.75))
+	await pair(Vector3(1.1, 0, -0.35))
 	var before := target.position
 	var axis := (target.position - player.position).normalized()
 	click()
@@ -87,6 +87,11 @@ func run() -> void:
 	assert(Vector2(player.velocity.x, player.velocity.z).length() > 7.0, "A running shove should retain most sprint momentum")
 	Input.action_release("forward")
 	Input.action_release("sprint")
+	await pair(Vector3.FORWARD * 1.43)
+	var previous_hits := hits
+	click()
+	await frames(20)
+	assert(hits == previous_hits + 1, "A front opponent at the increased reach receives a real push")
 	arena.pause()
 	assert(arena.push_buffer_time == 0)
 	arena.queue_free()

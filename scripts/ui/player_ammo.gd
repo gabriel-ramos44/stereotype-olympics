@@ -22,18 +22,13 @@ func _ready() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_style_box(Sports.glass(), Rect2(Vector2.ZERO, size))
-	draw_style_box(Sports.glass_shine(), Rect2(6, 4, size.x - 12, size.y * 0.42))
 	for i in range(CAPACITY):
 		var points := PackedVector2Array()
-		var center := Vector2(23 + i * 27.5, 25)
+		var center := Vector2(10 + i * 20, 12)
 		for point in silhouette:
-			points.append(center + point)
+			points.append(center + point * 0.64)
 		var full := i < ammo
-		draw_colored_polygon(points, Color(0.46, 0.25, 0.14, 0.92) if full else Color(0.3, 0.5, 0.6, 0.12))
+		draw_colored_polygon(points, Color("86512d") if full else Color("e4d7ca"))
 		if not points.is_empty():
 			points.append(points[0])
-			draw_polyline(points, Color(1, 1, 1, 0.85 if full else 0.32), 1.1, true)
-		if full:
-			draw_line(center + Vector2(-5, 3), center + Vector2(5, 4), Color(0.95, 0.72, 0.49, 0.55), 1.2, true)
-			draw_arc(center + Vector2(-2, -3), 3, PI, TAU * 0.83, 10, Color(1, 0.87, 0.7, 0.65), 1.3, true)
+			draw_polyline(points, Color("86512d") if full else Color("897b70"), 1.1, true)

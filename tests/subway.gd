@@ -17,6 +17,7 @@ func make_match(count: int, team_size := 1, local_slot := 0):
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	arena.start_round()
+	arena.advance(3.0)
 	return arena
 
 func assert_seated(presentation: Node3D) -> void:
@@ -45,6 +46,49 @@ func assert_seated_actions(presentation: Node3D) -> void:
 		presentation.animator.play(presentation.posture_clip(state, ""), 0.0)
 		presentation.animator.seek(0.1, true)
 		assert_seated(presentation)
+
+	assert_seated_transitions(presentation)
+
+func assert_seated_transitions(p: Node3D) -> void:
+	var rig: Skeleton3D = p.skeleton
+	var player: AnimationPlayer = p.animator
+	p.reset_pose()
+	player.advance(0.3)
+	p.set_phone_state(true)
+	player.advance(0.04)
+	assert(not p.phone_body.is_visible_in_tree())
+	p.set_phone_state(false)
+	player.advance(0.01)
+	assert(not p.phone_body.is_visible_in_tree(), "Early release must not flash the device")
+	p.set_phone_state(true)
+	player.advance(0.14)
+	assert(p.phone_body.is_visible_in_tree())
+	player.advance(0.2)
+	player.advance(0.2)
+	assert(p.active_clip.ends_with("Capture"))
+	var head := rig.get_bone_global_pose(p.head_bone)
+	var screen: Vector3 = rig.get_bone_global_pose(rig.find_bone("RightHand")) * p.phone_body.position
+	var eyes := head.origin + Vector3.UP * (0.10 / 0.48)
+	assert(head.basis.z.normalized().dot((screen - eyes).normalized()) > 0.94, "Capture must face the screen")
+	p.react()
+	for frame in 12:
+		player.advance(1.0 / 60.0)
+	assert(not p.phone.visible and rig.get_bone_global_pose(p.head_bone).basis.z.y > 0.25)
+	player.advance(0.15)
+	p.faint()
+	for frame in 9:
+		player.advance(1.0 / 60.0)
+	var recoil := rig.get_bone_global_pose(p.head_bone).basis.z.y
+	player.advance(0.5)
+	assert_seated(p)
+	assert(rig.get_bone_global_pose(p.head_bone).basis.z.y > recoil)
+	for side in ["Left", "Right"]:
+		var wrist := rig.get_bone_global_pose(rig.find_bone(side + "Hand")).origin
+		var hip := rig.get_bone_global_pose(rig.find_bone("Hips")).origin
+		assert(wrist.y < hip.y + 0.48 and wrist.z > hip.z, "Hands must fall toward the lap")
+	p.reset_pose()
+	player.advance(0.3)
+	assert(not p.fainted and not p.phone.visible and p.active_clip.ends_with("Idle"))
 
 func assert_distraction_timing() -> void:
 	var observer := Passenger.new()
@@ -141,7 +185,9 @@ func assert_independent_mouths(arena: Node3D) -> void:
 		assert(a.face_material.get_shader_parameter("expression_frame") == appearance.happy_frame)
 		assert(a.face_material.get_shader_parameter("mouth_frame") == appearance.mouth_frames[shape])
 		assert(b.face_material.get_shader_parameter("expression_frame") == other_frame)
-	assert(a.face_material.get_shader_parameter("mouth_atlas") == b.face_material.get_shader_parameter("mouth_atlas"))
+	for subject in [a,b]:
+		assert(subject.face_material.get_shader_parameter("mouth_atlas") == subject.appearance.mouth_atlas)
+	assert(a.face_material != b.face_material)
 	a.react()
 	assert(a.face_pose.mouth_override == -1)
 	a.set_mouth(a.Appearance.Mouth.OPEN)
@@ -150,7 +196,7 @@ func assert_independent_mouths(arena: Node3D) -> void:
 	a.set_mouth(a.Appearance.Mouth.ROUND)
 	a.faint()
 	a.set_mouth(a.Appearance.Mouth.OPEN)
-	assert(a.face_pose.mouth_override == -1 and a.face_pose.mouth_shape == a.Appearance.Mouth.WIDE)
+	assert(a.face_pose.mouth_override == -1 and a.face_pose.mouth_shape == appearance.default_mouth_for(appearance.expression_frame_for(a.Appearance.FaceExpression.DEFEAT)))
 	a.reset_pose()
 
 func assert_passenger_turns(arena: Node3D) -> void:
@@ -267,7 +313,7 @@ func assert_pepper_spray() -> void:
 	for actor in arena.actors:
 		var presentation = actor.presentation
 		assert(presentation.fainted and not presentation.phone.visible)
-		assert(presentation.face_material.get_shader_parameter("expression_frame") == presentation.appearance.impact_frame)
+		assert(presentation.face_material.get_shader_parameter("expression_frame") == presentation.appearance.expression_frame_for(presentation.Appearance.FaceExpression.DEFEAT))
 		presentation.animator.advance(0.8)
 		var head: Basis = presentation.skeleton.get_bone_global_pose(presentation.head_bone).basis
 		assert(head.z.dot(Vector3.UP) > 0.7, "The fainted seated head must lean back, looking upward")
@@ -278,6 +324,7 @@ func assert_pepper_spray() -> void:
 		assert(presentation.active_clip.ends_with("Faint") and not presentation.phone.visible, "Fainting persists until replay")
 	assert(arena.time_left == clock and arena.passenger.remaining == attention, "Reaction presentation cannot consume gameplay time or change phases")
 	arena.start_round()
+	arena.advance(3.0)
 	for actor in arena.actors:
 		assert(not actor.presentation.fainted)
 		assert(actor.presentation.face_material.get_shader_parameter("expression_frame") == actor.presentation.appearance.neutral_frame)
@@ -287,6 +334,7 @@ func assert_pepper_spray() -> void:
 	assert(effects.burst != null)
 	assert(effects.spray_audio.stream != previous_sound and effects.spray_audio.playing, "A new bag cannot repeat the last sound")
 	arena.start_round()
+	arena.advance(3.0)
 	effects.advance(5.0)
 	assert(effects.burst == null and effects.active_target == null and effects.pending.is_empty())
 	assert(not reader.pepper_active and not reader.pepper_mount.visible and not arena.player.eliminated)
@@ -303,6 +351,7 @@ func assert_attention_boundaries() -> void:
 	arena.advance(8.0)
 	assert(arena.player.eliminated and arena.player.photos == 0, "A long frame cannot skip a dangerous phase and award a photo")
 	arena.start_round()
+	arena.advance(3.0)
 	arena.passenger.remaining = 1.55
 	arena.player.request_capture(true)
 	arena.advance(1.5)
@@ -373,6 +422,7 @@ func assert_rare_poster() -> void:
 	# Replay consumes exactly one draw from the dedicated presentation RNG.
 	var expected: bool = reference.randf() < arena.scenery.EASTER_EGG_CHANCE
 	arena.start_round()
+	arena.advance(3.0)
 	assert(material == arena.scenery.route_map_material)
 	assert(material.albedo_texture == (arena.scenery.CONNECTION_POSTER if expected else arena.scenery.ROUTE_MAP))
 	arena.queue_free()
@@ -456,8 +506,14 @@ func run() -> void:
 		for candidate in arena.actors:
 			assert(candidate.get_script() == Participant)
 			assert(candidate.presentation.seated_variant == candidate.slot)
+			var portrait: Texture2D = candidate.presentation.appearance.hud_portrait
+			assert(portrait != null, "Every subway participant needs a scoreboard portrait")
+			assert(portrait.get_height() == 2 * portrait.get_width(), "Expected active and eliminated portraits")
 			assert_seated(candidate.presentation)
-			assert(candidate.presentation.animator.get_animation_library("") == arena.player.presentation.animator.get_animation_library(""))
+			const Clips = preload("res://scripts/minigames/japan_subway/subway_animation_library.gd")
+			const ModularLook = preload("res://scripts/characters/base15_appearance.gd")
+			var modular := candidate.presentation.appearance is ModularLook
+			assert(candidate.presentation.animator.get_animation_library("") == (Clips.base15_library if modular else Clips.library))
 			assert(candidate.presentation.face_material != arena.passenger.presentation.face_material)
 		assert(arena.passenger.presentation.seated_variant == -1)
 		arena.bots.clear()
@@ -472,10 +528,14 @@ func run() -> void:
 		var old_phase: int = arena.passenger.phase
 		arena.advance(20.0)
 		assert(arena.passenger.phase == old_phase and arena.player.photos == 4)
+		var previous_look = arena.actors[0].presentation.appearance
 		var previous: Array = arena.actors.map(func(a): return a.presentation.seated_variant)
 		arena.hud.replay_button.pressed.emit()
+		arena.advance(3.0)
 		assert(not arena.finished and arena.player.photos == 0 and not arena.player.eliminated)
 		assert(arena.time_left == arena.round_duration and arena.hud.clock_panel.visible)
+		assert(arena.hud.route.progress == 0.0 and arena.hud.route.totals.count(0) == count)
+		assert(arena.actors[0].presentation.appearance != previous_look)
 		var selected: Array = arena.actors.map(func(a): return a.presentation.seated_variant)
 		for index in range(selected.size()):
 			assert(selected.count(selected[index]) == 1 and selected[index] != previous[index])
@@ -493,6 +553,7 @@ func run() -> void:
 	var deadline = make_match(1)
 	deadline.round_duration = 0.5
 	deadline.start_round()
+	deadline.advance(3.0)
 	deadline.passenger.remaining = 5.0
 	deadline.player.request_capture(true)
 	deadline.advance(2.0)
@@ -500,6 +561,7 @@ func run() -> void:
 	assert(not deadline.player.raised and deadline.player.progress == 0.0)
 	deadline.round_duration = 1.5
 	deadline.start_round()
+	deadline.advance(3.0)
 	deadline.passenger.remaining = 5.0
 	deadline.player.request_capture(true)
 	deadline.advance(2.0)
@@ -515,6 +577,9 @@ func run() -> void:
 	for photo in range(2):
 		take_photo(ranking.actors[1])
 	take_photo(ranking.actors[2])
+	assert(ranking.hud.route.totals[0] == 5 and ranking.hud.route.totals[2] == 1)
+	ranking.hud.route.update_route(4.5,45.0)
+	assert(ranking.hud.route.urgent and is_equal_approx(ranking.hud.route.progress,0.9))
 	ranking.player.request_capture(true)
 	ranking.player.tick(0.0, true)
 	assert(not ranking.finished)
@@ -533,6 +598,7 @@ func run() -> void:
 	tied.queue_free()
 	await process_frame
 	var teams = make_match(6, 3)
+	assert(teams.actors[0].presentation.appearance.shirt != teams.actors[1].presentation.appearance.shirt)
 	assert_independent_mouths(teams)
 	assert_reading_variation(teams)
 	assert_passenger_turns(teams)
@@ -556,6 +622,7 @@ func run() -> void:
 	assert(teams.winner_team == 0 and teams.player.eliminated)
 	assert(teams.hud.result_title.text == "CAUGHT!")
 	teams.start_round()
+	teams.advance(3.0)
 	for candidate in teams.living_actors(0):
 		take_photo(candidate)
 		candidate.request_capture(true)

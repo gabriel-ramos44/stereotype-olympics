@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await physics_frame
 	await create_timer(0.5).timeout

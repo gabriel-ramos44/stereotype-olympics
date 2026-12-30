@@ -8,16 +8,25 @@ func _ready() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("bcdce8")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("ccdeec")
-	environment.ambient_light_energy = 0.36
+	environment.ambient_light_color = Color("dce9ff")
+	environment.ambient_light_energy = 0.44
 	world.environment = environment
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-36, -84, 0)
-	sun.light_color = Color("ffe3bf")
-	sun.light_energy = 0.80
+	sun.rotation_degrees = Vector3(-47, -95, 0)
+	sun.light_color = Color("ffe0ba")
+	sun.light_energy = 0.67
+	sun.light_specular = 0.45
+	sun.shadow_blur = 0.85
+	sun.shadow_bias = 0.14
 	sun.shadow_enabled = true
 	add_child(sun)
+	var bounce := DirectionalLight3D.new()
+	bounce.rotation_degrees = Vector3(-12, 56, 0)
+	bounce.light_color = Color("ffecd6")
+	bounce.light_energy = 0.14
+	bounce.light_specular = 0.0
+	add_child(bounce)
 	var extension := Route.SECTION_LENGTH * (section_count - 1)
 	var center := -2.0 - extension * 0.5
 	block("Road", Vector3(0, -0.25, center), Vector3(76, 0.5, 52 + extension), Color("53636d"))
@@ -29,11 +38,14 @@ func _ready() -> void:
 		if section > 0:
 			block("ConnectingSidewalk", Vector3(0, 0.012, -13.75 + offset + Route.SECTION_LENGTH), Vector3(76, 0.02, 3.5), Color("bdcfc9"), false)
 		for z in [4.5, 1.5, -6, -9]:
-			paint_row(Vector3(-34, 0.02, z + offset), 18, 4, Vector3(1.8, 0.025, 0.07), Color("dbe4de"))
+			paint_row(Vector3(-34, 0.008, z + offset), 18, 4, Vector3(1.68, 0.004, 0.095), Color("e6e4dc"))
 		for z in [8.0, -12.0]:
 			block("CurbLine", Vector3(0, 0.055, z + offset), Vector3(76, 0.11, 0.19), Color("9ca69b"), false)
-	paint_row(Vector3(-18, 0.03, Route.finish_z(section_count)), 19, 2, Vector3(0.48, 0.035, 0.45), Color("e4f3e9"))
-	paint_row(Vector3(-17, 0.03, Route.finish_z(section_count)), 18, 2, Vector3(0.48, 0.035, 0.45), Color("699b92"))
+	for row in 2:
+		var z := Route.finish_z(section_count) + (row - 0.5) * 0.28
+		for parity in 2:
+			var color := Color("fff4d9") if row == parity else Color("15877c")
+			paint_row(Vector3(-18.25 + parity * 0.5, 0.042, z), 37, 1, Vector3(0.5, 0.004, 0.28), color)
 	for x in [-18.5, 18.5]:
 		# Invisible runner boundaries let traffic continue beyond the playable area.
 		block("RunnerLimit", Vector3(x, 1.5, center), Vector3(0.3, 3, 32 + extension), Color("83a6b2"))
@@ -65,6 +77,7 @@ func paint_row(start: Vector3, count: int, spacing: float, size: Vector3, color:
 	for i in count:
 		row.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3.RIGHT * spacing * i))
 	var marks := MultiMeshInstance3D.new()
+	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marks.multimesh = row
 	marks.position = start
 	add_child(marks)

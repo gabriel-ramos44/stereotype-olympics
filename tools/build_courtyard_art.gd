@@ -6,6 +6,20 @@ var art := Node3D.new()
 var surfaces: Dictionary = {}
 var boxes: Dictionary = {}
 var palette: Image
+const Cover = preload("res://tools/courtyard_cover.gd")
+const Frontage = preload("res://tools/courtyard_frontage.gd")
+var finish := ShaderMaterial.new()
+var trim_cache := {}
+var fronts := {}
+
+func detail(parent: Node3D, label: String, mesh: ArrayMesh, at := Vector3.ZERO) -> void:
+	var node := MeshInstance3D.new()
+	node.name = label
+	node.position = at
+	node.mesh = mesh
+	node.material_override = finish
+	attach(node,parent)
+
 const SAND := Color("d6ae76")
 const CREAM := Color("ebc995")
 const CLAY := Color("b87552")
@@ -121,6 +135,8 @@ func opening_details(node: Node3D) -> void:
 		var width := maxf(bounds.size.x, bounds.size.z)
 		if width < 0.1 or bounds.size.y < 0.2: continue
 		var door := node.position.y < 0.01 and bounds.position.y < 0.04
+		if normal.z > .9 and bounds.size.z < .01:
+			node.set_meta("openings",node.get_meta("openings",[])+[bounds])
 		var name := "door-brown" if door else "window-brown"
 		# Tall round openings use the matching curved frame; keep their blue pane intact.
 		if not door and ("round" in str(node.name)):
@@ -204,6 +220,7 @@ func facade(at: Vector3, width: float, _height: float, angle: float, _color: Col
 	house.position = at
 	house.rotation.y = angle
 	attach(house, art)
+	var details := Frontage.new()
 	# Use the complete modules, including recessed glazing, sills and architectural trim.
 	var ground := ["building-door-window", "building-window-door-window-round", "building-edges-door", "building-door-window-narrow"]
 	var upper := ["building-window-balcony", "building-windows-round", "building-window-awnings", "building-windows-sills", "building-window-wide-sill", "building-windows-high-top-round"]
@@ -219,6 +236,10 @@ func facade(at: Vector3, width: float, _height: float, angle: float, _color: Col
 		var piece: String = ground[index % ground.size()] if floor_index == 0 else upper[(index + floor_index * 2) % upper.size()]
 		var module := model(house, KENNEY + piece + ".glb", Vector3(0, floor_index * floor_height, -2.45), floor_height)
 		module.scale.x = width / (floor_height / 0.625)
+		for opening: AABB in module.get_meta("openings",[]):
+			var doorway := floor_index == 0 and opening.position.y < .04
+			details.opening(module.transform*opening,"round" in piece and not doorway,doorway,index)
+	fronts[house] = details.roof(width,floors,index)
 	var roof_kind: String = ["roof-flat-top", "roof-flat-border-corner", "roof-flat-awning-a", "roof-flat-border-straight", "roof-flat-awning-c"][index % 5]
 	var roof := model(house, KENNEY + roof_kind + ".glb", Vector3(0, floors * floor_height, -2.45), 0.952)
 	roof.scale.x = width / 4.48
@@ -239,7 +260,7 @@ func corner_building(at: Vector3, angle: float, index: int) -> void:
 	for floor_index in range(3):
 		model(corner, KENNEY + modules[floor_index] + ".glb", Vector3(0, floor_index * 1.875, 0), 1.875)
 	model(corner, KENNEY + "roof-flat-top.glb", Vector3(0, 5.625, 0), 0.64)
-func cable(a: Vector3, b: Vector3) -> void:
+func cable(a: Vector3, b: Vector3, casts_shadow := true) -> void:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(24):
@@ -260,6 +281,8 @@ func cable(a: Vector3, b: Vector3) -> void:
 	builder.generate_normals()
 	var node := MeshInstance3D.new()
 	node.name = "UtilityCable"
+	if not casts_shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.mesh = builder.commit()
 	node.material_override = surface(Color("252c30"))
 	attach(node, art)
@@ -293,35 +316,14 @@ func bake_facade(house: Node3D) -> void:
 		combined.mesh = batches[key].commit()
 		combined.material_override = materials_by_id[key]
 		attach(combined, house)
-func tank(at: Vector3) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.8
-	mesh.bottom_radius = 0.8
-	mesh.height = 1.65
-	mesh.radial_segments = 16
-	var node := MeshInstance3D.new()
-	node.name = "RoofWaterTank"
-	node.position = at
-	node.mesh = mesh
-	node.material_override = surface(Color("6d7772"))
-	attach(node, art)
-	for offset in [-0.57, 0.57]:
-		var band := MeshInstance3D.new()
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.77
-		ring.outer_radius = 0.84
-		ring.rings = 16
-		ring.ring_segments = 6
-		band.mesh = ring
-		band.position = at + Vector3.UP * offset
-		band.material_override = surface(WOOD)
-		attach(band, art)
 func _initialize() -> void:
+	finish.shader = preload("res://assets/environment/courtyard_finish.gdshader")
+	finish.set_shader_parameter("door_grain",bake_door_grain())
+	finish.set_shader_parameter("wear",load("res://assets/environment/india_wear.res"))
+	finish.set_shader_parameter("grain",load("res://assets/environment/weathering/plaster_dusty.png"))
 	palette = load(KENNEY + "Textures/colormap.png").get_image()
 	if palette.is_compressed(): palette.decompress()
 	art.name = "CourtyardArt"
-	tank(Vector3(-10, 7.3, 18))
-	tank(Vector3(10, 7.8, -18))
 	var backdrop := preload("res://tools/build_city_backdrop.gd").new().build()
 	attach(backdrop, art)
 	for child in backdrop.get_children(): child.owner = art
@@ -348,12 +350,16 @@ func _initialize() -> void:
 		cable(Vector3(x, 7.0, -12.5), Vector3(x, 7.0, 12.5))
 	for z in [-12.5, 12.5]:
 		for offset in [-0.28, 0.0, 0.28]:
-			cable(Vector3(-16.9, 7.0, z + offset), Vector3(16.9, 7.0, z + offset))
+			# Represent the bundle with one soft shadow across the shopfronts.
+			cable(Vector3(-16.9, 7.0, z + offset), Vector3(16.9, 7.0, z + offset),offset == 0.0)
+	var plants := Frontage.new()
 	for z in [-15.1, 15.1]:
 		for x in [-10.0, 10.0]:
 			model(art, PROPS + "barrel.obj", Vector3(x, 0, z), 0.85, TEAL)
 			model(art, PROPS + "flower pot.obj", Vector3(x + 1.0, 0, z), 0.5, CLAY)
+			plants.planter(Vector3(x+1.0,-.026,z),1.28,false)
 			model(art, PROPS + "cardboard box.obj", Vector3(x - 0.8, 0, z), 0.52, SAND)
+	detail(art,"StreetPlants",plants.mesh())
 	# Dress existing gameplay walls and covers without changing their collision envelopes.
 	var layout = load("res://scenes/environment/courtyard_structure.tscn").instantiate()
 	for body in layout.get_children():
@@ -366,11 +372,9 @@ func _initialize() -> void:
 		group.transform = body.transform
 		attach(group, art)
 		if "Cover" in body.name:
-			for z in [-1, 1]:
-				for y in [-0.3, 0.3]:
-					box(group, "CrateRail", Vector3(0, y, z * (size.z / 2 + 0.008)), Vector3(size.x, 0.12, 0.035), WOOD.lightened(0.14))
-				for x in [-size.x * 0.43, 0, size.x * 0.43]:
-					box(group, "CrateStile", Vector3(x, 0, z * (size.z / 2 + 0.025)), Vector3(0.1, 0.95, 0.035), WOOD)
+			if not trim_cache.has(size):
+				trim_cache[size] = Cover.new().crate(size)
+			detail(group,"TimberCrate",trim_cache[size])
 		else:
 			# Keep the coping top above the wall, not exactly coplanar with it.
 			var cap_size := Vector3(size.x + 0.06, 0.18, size.z + 0.06)
@@ -390,12 +394,13 @@ func _initialize() -> void:
 				cap_at.z += signf(body.position.z) * size.x / 4
 				plinth_size.z += size.x / 2
 				plinth_at.z += signf(body.position.z) * size.x / 4
-			box(group, "WallCoping", cap_at, cap_size, CREAM)
-			box(group, "WallPlinth", plinth_at, plinth_size, CLAY)
-			if "SpawnScreen" in body.name:
-				for side in [-1, 1]:
-					for z in range(-7, 8):
-						box(group, "CeramicBorder", Vector3(side * (size.x / 2 + 0.012), 0.8, z * 0.5), Vector3(0.025, 0.22, 0.44), TEAL if z % 2 == 0 else CREAM)
+			if not trim_cache.has(cap_size):
+				trim_cache[cap_size] = Cover.new().coping(cap_size)
+			detail(group,"WallCoping",trim_cache[cap_size],cap_at)
+			var key := [size,plinth_at]
+			if not trim_cache.has(key):
+				trim_cache[key] = Cover.new().dado(size,plinth_at,plinth_size)
+			detail(group,"CeramicBorder",trim_cache[key])
 	layout.free()
 	var weathering := preload("res://tools/bake_facade_weathering.gd").new(load("res://assets/environment/weathering/plaster_dusty.png"), load(KENNEY + "Textures/colormap.png"))
 	for child in art.get_children():
@@ -403,6 +408,8 @@ func _initialize() -> void:
 			bake_facade(child)
 			weathering.apply(child)
 			architecture_collision(child)
+			if fronts.has(child):
+				detail(child,"Frontage",fronts[child])
 	var packed := PackedScene.new()
 	packed.pack(art)
 	var error := ResourceSaver.save(packed, "res://scenes/environment/courtyard_art.tscn")
@@ -417,3 +424,30 @@ func _initialize() -> void:
 		return
 	art.free()
 	quit()
+
+# Bake once for the whole street. Vary growth bands and fine fibres separately.
+func bake_door_grain() -> ImageTexture:
+	const N := 512
+	var noise := FastNoiseLite.new()
+	noise.seed = 187
+	noise.frequency = .012
+	noise.fractal_octaves = 3
+	var grain := Image.create(N,N,false,Image.FORMAT_L8)
+	for y in N:
+		for x in N:
+			var warp := noise.get_noise_2d(x*.78,y*.43)*7.0
+			var u := x+warp
+			var band := noise.get_noise_2d(u*4.2,y*.39)
+			var fibre := noise.get_noise_2d(u*26.0,y*1.7)
+			var value := clampf(.53+.43*band+.34*fibre-.16*smoothstep(.32,.64,fibre),0,1)
+			grain.set_pixel(x,y,Color(value,value,value))
+	# Blend the repeat boundary along the grain; the door fits one tile vertically.
+	for y in N:
+		for x in 32:
+			var a := grain.get_pixel(x,y)
+			var b := grain.get_pixel(N-1-x,y)
+			var blend := .5*(1.0-smoothstep(0.0,32.0,x))
+			grain.set_pixel(x,y,a.lerp(b,blend))
+			grain.set_pixel(N-1-x,y,b.lerp(a,blend))
+	grain.generate_mipmaps()
+	return ImageTexture.create_from_image(grain)

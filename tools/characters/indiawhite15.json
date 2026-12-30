@@ -1,0 +1,6 @@
+{
+  "profile":"whole_white_jacket", "paint":"indiawhite15", "hair":"side_part",
+  "hair_tint":"30211e", "hair_material":{"root_color":"160f10","tip_color":"49332c","shine_color":"e6bfa0","gloss_strength":0.34},
+  "catalog":"indian_male", "textiles":{"shirt":0,"pants":1},
+  "concept":"docs/visual/indian-white-base15.png"
+}

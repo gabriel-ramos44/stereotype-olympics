@@ -8,8 +8,12 @@
 
 [ext_resource type="PackedScene" path="res://scenes/environment/india_exterior_ground.tscn" id="7_exterior"]
 [ext_resource type="PackedScene" path="res://scenes/environment/india_air_dust.tscn" id="9_dust"]
-[sub_resource type="PanoramaSkyMaterial" id="Panorama_courtyard"]
-panorama = ExtResource("6_panorama")
+[ext_resource type="Shader" path="res://assets/environment/india_sky.gdshader" id="10_sky"]
+[ext_resource type="LightmapGIData" path="res://assets/environment/india_gi.res" id="11_gi"]
+
+[sub_resource type="ShaderMaterial" id="Panorama_courtyard"]
+shader = ExtResource("10_sky")
+shader_parameter/panorama = ExtResource("6_panorama")
 
 [sub_resource type="Sky" id="Sky_courtyard"]
 sky_material = SubResource("Panorama_courtyard")
@@ -20,29 +24,50 @@ sky = SubResource("Sky_courtyard")
 sky_rotation = Vector3(0, 0.79, 0)
 background_color = Color(0.56, 0.70, 0.68, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.73, 0.80, 0.88, 1)
-ambient_light_energy = 0.42
+ambient_light_color = Color(0.87, 0.89, 1, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.46
+tonemap_mode = 2
+tonemap_white = 5.0
+tonemap_exposure = 0.85
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.58, 0.46, 0.33, 1)
-fog_light_energy = 0.85
+fog_light_color = Color(0.96, 0.87, 0.84, 1)
+fog_light_energy = 0.91
 fog_density = 1.0
-fog_depth_begin = 32.0
-fog_depth_end = 68.0
-fog_depth_curve = 1.35
-fog_sky_affect = 0.08
+fog_depth_begin = 26.0
+fog_depth_end = 89.0
+fog_depth_curve = 1.12
+fog_sky_affect = 0.0
 
 [node name="CourtyardBlockout" instance=ExtResource("8_structure")]
+
+[node name="CourtyardGI" type="LightmapGI" parent="."]
+directional = false
+light_data = ExtResource("11_gi")
 
 [node name="@WorldEnvironment@2" type="WorldEnvironment" parent="." unique_id=233598760]
 environment = SubResource("Environment_dwemp")
 
 [node name="@DirectionalLight3D@3" type="DirectionalLight3D" parent="." unique_id=1937116254]
-transform = Transform3D(0.8660254, 0.40957603, -0.28678823, 0, 0.57357645, 0.81915206, 0.5, -0.7094065, 0.49673176, 0, 0, 0)
-light_color = Color(1, 0.84, 0.64, 1)
-light_energy = 0.76
+rotation_degrees = Vector3(-50, -37, 0)
+light_color = Color(1, 0.895, 0.755, 1)
+light_energy = 0.665
+light_specular = 0.46
 shadow_enabled = true
+shadow_blur = 4.4
+shadow_opacity = 0.92
+shadow_normal_bias = 0.65
+directional_shadow_split_1 = 0.16
+directional_shadow_blend_splits = true
 directional_shadow_max_distance = 45.0
+
+[node name="CourtyardBounce" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(17, -161, 0)
+light_color = Color(1, 0.72, 0.55, 1)
+light_energy = 0.23
+light_specular = 0.0
+sky_mode = 1
 
 [node name="CourtyardArt" parent="." instance=ExtResource("2_art")]
 

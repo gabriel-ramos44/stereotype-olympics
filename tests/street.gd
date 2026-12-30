@@ -14,6 +14,10 @@ func run() -> void:
 	arena = load("res://scenes/street_crossing.tscn").instantiate()
 	arena.section_count = 1
 	root.add_child(arena)
+	for runner in arena.actors:
+		assert(runner.face.pose != null, "Street runners must initialize without India-specific signals")
+		assert(runner.face.pose.appearance == runner.appearance)
+		assert(runner.face.material == runner.face.pose.material)
 	arena.traffic.traffic_seed = 1701
 	arena.traffic.reset()
 	arena.set_bots_enabled(false)

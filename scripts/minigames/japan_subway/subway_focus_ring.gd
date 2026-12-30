@@ -13,6 +13,9 @@ var feedback_left := 0.0
 var feedback_success := false
 var last_ratio := 1.60
 var feedback_ratio := 1.0
+var network_preview := false
+var preview_held := false
+var preview_progress := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -26,22 +29,39 @@ func attach(actor: Node3D, target: Node3D, view: Camera3D) -> void:
 	subject = target
 	camera = view
 
+func preview_capture(held: bool, elapsed: float) -> void:
+	network_preview = true
+	preview_held = held
+	preview_progress = elapsed
+
+func capture_raised() -> bool:
+	return preview_held and not player.eliminated if network_preview else player.raised
+
+func focus_amount() -> float:
+	if network_preview:
+		var fraction: float = preview_progress / player.capture_time
+		return fraction * fraction
+	return player.focus_amount()
+
+func focus_aligned() -> bool:
+	return capture_raised() and absf(focus_amount() - 1.0) <= player.FOCUS_TOLERANCE + 0.00001
+
 func _process(delta: float) -> void:
 	feedback_left = maxf(0.0, feedback_left - delta)
-	visible = player != null and (player.raised or feedback_left > 0.0) and not player.stopped and not camera.is_position_behind(subject.global_position)
-	modulate.a = minf(1.0, feedback_left / 0.15) if feedback_left > 0.0 and not player.raised else 1.0
+	visible = player != null and (capture_raised() or feedback_left > 0.0) and not player.stopped and not camera.is_position_behind(subject.global_position)
+	modulate.a = minf(1.0, feedback_left / 0.15) if feedback_left > 0.0 and not capture_raised() else 1.0
 	if not visible:
 		was_in_focus = false
 		glow_left = 0.0
 		return
-	var aligned: bool = player.in_focus()
+	var aligned := focus_aligned()
 	if aligned and not was_in_focus:
 		glow_left = 0.12
 	else:
 		glow_left = maxf(0.0, glow_left - delta)
 	was_in_focus = aligned
-	if player.raised:
-		last_ratio = 1.60 - 0.60 * player.focus_amount()
+	if capture_raised():
+		last_ratio = 1.60 - 0.60 * focus_amount()
 	var top := camera.unproject_position(subject.face_position() + Vector3.UP * 0.22)
 	var bottom := camera.unproject_position(subject.global_position - Vector3.UP * 0.03)
 	var height := maxf(48.0, absf(bottom.y - top.y))
@@ -73,10 +93,10 @@ func focus_marks(ratio: float, color: Color, width: float, offset := Vector2.ZER
 func _draw() -> void:
 	if player == null:
 		return
-	var aligned: bool = player.in_focus()
+	var aligned := focus_aligned()
 	var shadow := Color(0.04, 0.12, 0.18, 0.65)
-	var fixed_color := Color("8cc8e5")
-	var moving_color := Color("f1fbff")
+	var fixed_color := Color("35c6bb")
+	var moving_color := Color("fff5e6")
 	if aligned:
 		fixed_color = Color("75dba2")
 		moving_color = Color("bcffd3")

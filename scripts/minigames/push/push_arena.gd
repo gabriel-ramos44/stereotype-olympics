@@ -26,9 +26,10 @@ func _ready() -> void:
 	for team in range(2):
 		for slot in range(clampi(team_size, 1, 3)):
 			var actor := Actor.new()
+			actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot(catalog_game(), team * team_size + slot)
 			actor.name = "Team%dPlayer%d" % [team, slot]
 			actor.team_id = team
-			actor.is_player = team == 0 and slot == 0
+			actor.is_player = team * team_size + slot == int(get_meta("local_slot", 0))
 			actor.position = spawn_at(team, slot)
 			actor.view_yaw = 0.0 if team == 0 else PI
 			add_child(actor)
@@ -60,6 +61,9 @@ func _ready() -> void:
 
 func create_scenery() -> Node3D:
 	return preload("res://scripts/minigames/push/push_scenery.gd").new()
+
+func catalog_game() -> String:
+	return "push"
 
 func create_bot() -> Node:
 	return preload("res://scripts/minigames/push/push_bot.gd").new()
@@ -106,7 +110,7 @@ func set_bots_enabled(value: bool) -> void:
 			bot.actor.grab.interrupt()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(hud):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(hud) and not has_meta("online"):
 		pause()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -141,7 +145,7 @@ func _physics_process(_delta: float) -> void:
 func living_actors(team := -1) -> Array[CharacterBody3D]:
 	var result: Array[CharacterBody3D] = []
 	for actor in actors:
-		if is_instance_valid(actor) and (team < 0 or actor.team_id == team):
+		if is_instance_valid(actor) and not actor.has_meta("vacant") and (team < 0 or actor.team_id == team):
 			result.append(actor)
 	return result
 

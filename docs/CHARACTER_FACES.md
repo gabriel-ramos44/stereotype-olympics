@@ -1,5 +1,37 @@
 # Expressões e bocas dos personagens
 
+## Base15 e novos personagens
+
+O piloto é o surfista. A [identidade facial](../scripts/characters/face_identity.gd) guarda cores, escala dos olhos e boca, espessura da sobrancelha, largura do nariz e força do relevo. Uma textura RGBA opcional em `markings` permite sardas, pintas ou bigode nas coordenadas do rosto. As variantes compartilham a identidade e podem ajustar a cor da sobrancelha por `brow_tint`.
+
+### Produção
+
+1. Ajustar uma nova identidade no gerador da aparência, como em [surfer15_textures.gd](../tools/surfer15_textures.gd). Preservar o UV2 e a máscara do rosto da Base15. Usar escalas próximas de 1 e conferir se as formas ficam dentro da célula.
+2. Chamar `bake_skin(outfit, base, identity)` depois de montar roupa e cabelo. [base15_faces.gd](../tools/base15_faces.gd) desenha SVG em células de 132 × 104, rasteriza a 2× e grava os atlas no recurso. Olhos e sobrancelhas têm máscaras independentes. Ao mudar o formato de um traço, testar a família inteira de poses.
+3. O shader corporal calcula o relevo pela variação da altura das máscaras na superfície. O nariz tem volume de iluminação e os olhos têm brilho localizado. A silhueta de perfil permanece a da cabeça. As expressões comuns fazem uma transição de 120 ms. Impacto e derrota entram imediatamente.
+4. Rodar `godot --resolution 1040x480 --script tests/surfer15_faces.gd -- surfer15`. Substituir o último argumento pelo ID da nova cena. Conferir também `tests/base15_variants.gd` e `tests/fixtures/stadium_portraits.gd` com renderização habilitada.
+
+| Captura | Linha superior | Linha inferior |
+|---|---|---|
+| `<id>-faces.png` | Neutro, piscada, impacto, concentração | Feliz, irritado, surpreso, preocupado |
+| `<id>-reactions.png` | Esforço, medo, cansaço, vitória | Derrota, sorriso com piscada, olhar à esquerda e à direita |
+
+São 12 emoções e uma célula de piscada. As posições 0 a 7 foram preservadas. Os novos estados ocupam as posições 8 a 12. As bocas SMILE e GRIN ocupam 6 e 7, sem substituir OPEN. A boca do estado TIRED acompanha a respiração. O olhar é um deslocamento estilizado dos olhos inteiros.
+
+### Integração
+
+O [controlador comum](../scripts/characters/face_controller.gd) recebe eventos da apresentação. Cada ator tem seu próprio material, temporizadores e estado. Nunca modificar o recurso compartilhado em resposta a eventos. Usar `actor.face` na Índia e no Base15 e `presentation.face_controller` no metrô.
+
+- `set_expression(state)` define o repouso a ser restaurado. Uma reação ativa protege a expressão visível enquanto o repouso pode mudar.
+- `react(state, segundos)` aplica derrota (100), impacto (90), vitória (80), reações gerais (60) ou esforço e foco (40). Duração zero mantém o estado até recuperação ou reset. `reset()` limpa boca, olhar e temporizadores de reação.
+- `blink()` fecha só os olhos no Base15, por 120 ms. A piscada automática usa intervalo de 2,5 a 5 segundos e pode ser dupla. Usar `set_mouth` e `clear_mouth` para substituição temporária.
+- `set_gaze(Vector2.RIGHT)` direciona o olhar. `set_brows(lift, tilt)` ajusta altura e inclinação entre -1 e 1. Zerar ao sair da pose. Esses controles são exclusivos do perfil modular.
+- Na Índia, o carregamento local emite mudanças de faixa a 55% e 90%. O fim da rodada e os impactos vêm dos sinais do ator. No metrô, a apresentação traduz foco, reação, desmaio e vitória. O Base15 também traduz clipes de animação. Não há mensagens de rede adicionais.
+
+## Compatibilidade com personagens anteriores
+
+As aparências antigas continuam com olhos e sobrancelhas juntos. Os cinco estados adicionais usam quadros equivalentes e as duas bocas extras usam dentes por padrão. A piscada nessas aparências troca o quadro dos olhos e sobrancelhas. O desenho modular, o relevo e as transições visuais exigem o shader Base15.
+
 O modelo, esqueleto, UVs e skin originais permanecem compartilhados. `CharacterAppearance` define as texturas, a região UV e os mapeamentos dos atlas. Cada personagem tem um `FacialPose` com seu próprio material e estado; texturas e shader são compartilhados.
 
 As aparências agora usam base corporal e roupa separadas. Consulte [CHARACTER_SKINS.md](CHARACTER_SKINS.md) para os arquivos em `assets/characters/layers/`, o campo opcional `clothing_texture`, as combinações e os guias UV. As texturas completas citadas abaixo são as fontes preservadas; os recursos atuais apontam para as camadas extraídas delas.
@@ -34,7 +66,7 @@ actor.face.clear_mouth() # Volta à boca padrão da expressão atual.
 
 No subway, os mesmos métodos estão em `participant.presentation` e na apresentação do passageiro. `set_face(frame)` permanece compatível com os eventos existentes. Alterações de expressão preservam a boca definida explicitamente até `clear_mouth()`. Impacto, desmaio e reset limpam essa substituição; personagens derrotados não recebem pedidos de boca falante.
 
-O piscar da Índia preserva a boca explícita e retorna à emoção anterior. Os eventos de foco continuam selecionando neutro/concentrado, e o impacto mantém a prioridade e recuperação existentes. Não foram adicionados novos gatilhos de gameplay para as quatro emoções extras.
+O piscar da Índia preserva a boca explícita e retorna à emoção anterior. Os eventos de foco continuam selecionando neutro/concentrado, e o impacto mantém a prioridade e recuperação existentes. As reações de apresentação não alteram as regras de combate.
 
 ## Assets e compatibilidade
 

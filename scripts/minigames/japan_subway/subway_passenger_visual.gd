@@ -119,6 +119,11 @@ func choose_reading_profile() -> void:
 	select_reading_profile(pose_bag.pop_back())
 	reading_left = pose_rng.randf_range(1.2, 1.8)
 
+func show_reading_face() -> void:
+	# The legacy passenger uses the impact cell for reading. Base15 reserves it for X eyes.
+	const ModularLook = preload("res://scripts/characters/base15_appearance.gd")
+	set_face(appearance.neutral_frame if appearance is ModularLook else appearance.impact_frame)
+
 func begin_reading(return_duration := 0.85) -> void:
 	if pepper_active:
 		return

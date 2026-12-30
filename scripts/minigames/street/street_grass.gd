@@ -23,9 +23,9 @@ func _ready() -> void:
 		grass.set_shader_parameter("use_instance_height", true)
 		grass.set_shader_parameter("alpha_mode", 2)
 		grass.set_shader_parameter("wind_velocity", Vector2(0.35, 0.15))
-		grass.set_shader_parameter("color_gradient", palette([Color("738f58"), Color("64804e"), Color("567146")]))
+		grass.set_shader_parameter("color_gradient", palette([Color("668648"), Color("58773a"), Color("506d39")]))
 		ground = preload("res://assets/BinbunGrass/src/materials/grass_01/grass_ground_01.tres").duplicate()
-		ground.set_shader_parameter("color_gradient", palette([Color("6e8955"), Color("617b4b"), Color("536b43")]))
+		ground.set_shader_parameter("color_gradient", palette([Color("638344"), Color("557533"), Color("536b43")]))
 	for section in section_count:
 		for side in [-1, 1]:
 			patch(Vector3(side * 19.75, 0.041, -2.0 - section * Route.SECTION_LENGTH), 100 + section * 2 + int(side > 0))
@@ -79,3 +79,19 @@ func patch(at: Vector3, seed_value: int) -> void:
 	blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blades.extra_cull_margin = 0.2
 	bed.add_child(blades)
+
+	# Group both flower colors separately, with a clear opening at x = ±1.6.
+	for parity in 2:
+		var shrubs := MultiMesh.new()
+		shrubs.transform_format = MultiMesh.TRANSFORM_3D
+		shrubs.mesh = preload("res://scripts/minigames/street/street_foliage.gd").mesh("coral" if parity==0 else "gold")
+		shrubs.instance_count = 6
+		for i in shrubs.instance_count:
+			var x := 1.36 + (2*i+parity)*2.95 + rng.randf_range(-0.19,0.19)
+			var pos := Vector3(signf(at.x)*(x-BED_SIZE.x*0.5),0,rng.randf_range(-0.12,0.12))
+			var spin := Basis(Vector3.UP,rng.randf_range(-0.17,0.17))
+			shrubs.set_instance_transform(i,Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(0.84,1.05)),pos))
+		var flowers := MultiMeshInstance3D.new()
+		flowers.multimesh = shrubs
+		flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed.add_child(flowers)

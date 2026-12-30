@@ -5,6 +5,8 @@ func _initialize():
 	call_deferred("run")
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
+	arena.set_process_unhandled_input(false)
 	root.add_child(arena)
 	await create_timer(0.3).timeout
 	var actor = arena.player
@@ -24,7 +26,7 @@ func run():
 	actor._physics_process(0.43)
 	assert(released.size() == 1, "One projectile after wind-up")
 	assert(released[0][0].distance_to(release_origin) < 0.001)
-	var endpoint: Vector3 = released[0][0] + released[0][1] * duration + Vector3.DOWN * 9.0 * duration * duration
+	var endpoint: Vector3 = released[0][0] + released[0][1] * duration + Vector3.DOWN * arena.Projectile.GRAVITY * 0.5 * duration * duration
 	assert(endpoint.distance_to(target) < 0.001, "Arc must reach chosen target despite changed release origin")
 	assert(actor.ammo == 3)
 	for child in arena.get_children():

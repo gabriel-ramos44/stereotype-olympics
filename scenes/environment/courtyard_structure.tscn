@@ -2,94 +2,112 @@
 
 [ext_resource type="Script" path="res://scripts/india_environment.gd" id="1_3cwxm"]
 
-[ext_resource type="Texture2D" path="res://assets/environment/weathering/ground_tiles_12_dusty.png" id="3_ground"]
+[ext_resource type="Texture2D" path="res://assets/environment/india_paving.res" id="3_ground"]
 
-[ext_resource type="Texture2D" path="res://assets/freestylized_textures/ground_tiles_12_1k/ground_tiles_12_normal_gl_1k.png" id="4_normal"]
 
 [ext_resource type="Texture2D" path="res://assets/environment/weathering/plaster_dusty.png" id="5_plaster"]
+[ext_resource type="Texture2D" path="res://assets/environment/india_wear.res" id="6_wear"]
 
-[ext_resource type="Texture2D" path="res://assets/freestylized_textures/ground_tiles_12_1k/ground_tiles_12_ambientOcclusion_1k.png" id="6_ao"]
 
-[ext_resource type="Texture2D" path="res://assets/freestylized_textures/ground_tiles_12_1k/ground_tiles_12_roughness_1k.png" id="7_roughness"]
 
 [ext_resource type="Shader" path="res://assets/environment/india_ground.gdshader" id="8_ground_shader"]
+[ext_resource type="Texture2D" path="res://assets/environment/india_contacts.res" id="9_contacts"]
+[ext_resource type="Shader" path="res://assets/environment/india_plaster.gdshader" id="10_plaster"]
 
 [sub_resource type="ShaderMaterial" id="StandardMaterial3D_damdh"]
 shader = ExtResource("8_ground_shader")
-shader_parameter/ground_color = ExtResource("3_ground")
-shader_parameter/ground_normal = ExtResource("4_normal")
-shader_parameter/ground_roughness = ExtResource("7_roughness")
-shader_parameter/ground_ao = ExtResource("6_ao")
+shader_parameter/contacts = ExtResource("9_contacts")
+shader_parameter/paving = ExtResource("3_ground")
 shader_parameter/normal_strength = 1.0
 
 [sub_resource type="BoxMesh" id="BoxMesh_ycedb"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(46, 0.5, 40)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jws1t"]
 size = Vector3(46, 0.5, 40)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_no377"]
-albedo_texture = ExtResource("5_plaster")
-uv1_scale = Vector3(3, 2, 1)
-texture_filter = 5
-albedo_color = Color(0.92, 0.92, 0.92, 1)
-roughness = 0.95
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_no377"]
+shader = ExtResource("10_plaster")
+shader_parameter/plaster = ExtResource("5_plaster")
+shader_parameter/wear = ExtResource("6_wear")
 
 [sub_resource type="BoxMesh" id="BoxMesh_hp31x"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5vf8y"]
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_y2l80"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hwmlv"]
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_tvenv"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_egvfj"]
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_8a5hq"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_lg3vt"]
 size = Vector3(0.5, 2.4, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_1446g"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_pmvcj"]
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_td8ca"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_msi16"]
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_xsr1m"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_o82d7"]
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_pvayq"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hm7bv"]
 size = Vector3(4, 2.4, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_1j88t"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.6, 2.4, 8)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_6pjst"]
 size = Vector3(0.6, 2.4, 8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_fd11t"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(0.6, 2.4, 8)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_lkl4n"]
@@ -100,36 +118,48 @@ albedo_color = Color(0.47, 0.32, 0.20, 1)
 roughness = 0.95
 
 [sub_resource type="BoxMesh" id="BoxMesh_vrviq"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.2, 1, 1.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_4o1xa"]
 size = Vector3(2.2, 1, 1.2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_s4h2p"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_b78y4"]
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_rgb8m"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_e10de"]
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_dpc6r"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.2, 1, 1.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_h4td1"]
 size = Vector3(2.2, 1, 1.2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_v3fvn"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_185wr"]
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_d13nv"]
+add_uv2 = true
+uv2_padding = 4.0
 size = Vector3(2.5, 1, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ngmrs"]
@@ -142,6 +172,7 @@ script = ExtResource("1_3cwxm")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Floor" unique_id=599354323]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_damdh")
 mesh = SubResource("BoxMesh_ycedb")
 
@@ -152,6 +183,7 @@ shape = SubResource("BoxShape3D_jws1t")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.2, -3.5)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestCoreNorth" unique_id=1556594085]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_hp31x")
 
@@ -162,6 +194,7 @@ shape = SubResource("BoxShape3D_5vf8y")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.2, 3.5)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestCoreSouth" unique_id=616739027]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_y2l80")
 
@@ -172,6 +205,7 @@ shape = SubResource("BoxShape3D_hwmlv")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.2, -3.5)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastCoreNorth" unique_id=964150076]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_tvenv")
 
@@ -182,6 +216,7 @@ shape = SubResource("BoxShape3D_egvfj")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.2, 3.5)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastCoreSouth" unique_id=883455626]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_8a5hq")
 
@@ -192,6 +227,7 @@ shape = SubResource("BoxShape3D_lg3vt")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, -5)
 
 [node name="Mesh" type="MeshInstance3D" parent="NorthCoreWest" unique_id=119467744]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_1446g")
 
@@ -202,6 +238,7 @@ shape = SubResource("BoxShape3D_pmvcj")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, -5)
 
 [node name="Mesh" type="MeshInstance3D" parent="NorthCoreEast" unique_id=725643434]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_td8ca")
 
@@ -212,6 +249,7 @@ shape = SubResource("BoxShape3D_msi16")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, 5)
 
 [node name="Mesh" type="MeshInstance3D" parent="SouthCoreWest" unique_id=1158894782]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_xsr1m")
 
@@ -222,6 +260,7 @@ shape = SubResource("BoxShape3D_o82d7")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, 5)
 
 [node name="Mesh" type="MeshInstance3D" parent="SouthCoreEast" unique_id=1576403628]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_pvayq")
 
@@ -232,6 +271,7 @@ shape = SubResource("BoxShape3D_hm7bv")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.2, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestSpawnScreen" unique_id=882017887]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_1j88t")
 
@@ -242,6 +282,7 @@ shape = SubResource("BoxShape3D_6pjst")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.2, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastSpawnScreen" unique_id=392304025]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_no377")
 mesh = SubResource("BoxMesh_fd11t")
 
@@ -252,6 +293,7 @@ shape = SubResource("BoxShape3D_lkl4n")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 0.5, 1.3)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestCoreCover" unique_id=1966686074]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_vrviq")
 
@@ -262,6 +304,7 @@ shape = SubResource("BoxShape3D_4o1xa")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.5, -9)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestNorthCover" unique_id=1580327463]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_s4h2p")
 
@@ -272,6 +315,7 @@ shape = SubResource("BoxShape3D_b78y4")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.5, 9)
 
 [node name="Mesh" type="MeshInstance3D" parent="WestSouthCover" unique_id=259783655]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_rgb8m")
 
@@ -282,6 +326,7 @@ shape = SubResource("BoxShape3D_e10de")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.5, -1.3)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastCoreCover" unique_id=1710721935]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_dpc6r")
 
@@ -292,6 +337,7 @@ shape = SubResource("BoxShape3D_h4td1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, -9)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastNorthCover" unique_id=1146415369]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_v3fvn")
 
@@ -302,6 +348,7 @@ shape = SubResource("BoxShape3D_185wr")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 9)
 
 [node name="Mesh" type="MeshInstance3D" parent="EastSouthCover" unique_id=489959332]
+gi_mode = 1
 material_override = SubResource("StandardMaterial3D_fs1tg")
 mesh = SubResource("BoxMesh_d13nv")
 

@@ -3,10 +3,21 @@ func _initialize():
 	call_deferred("run")
 func create_match():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	arena.team_size = 3
 	root.add_child(arena)
 	for actor in arena.actors:
 		actor.set_physics_process(false)
+		var body = actor.skeleton.get_node("Body")
+		if arena.actors.find(actor) % 2 == 1:
+			assert(actor.appearance == preload("res://assets/characters/appearances/india15.res"))
+		else:
+			assert(actor.appearance == preload("res://assets/characters/appearances/indiawhite15.res"))
+		assert(body.mesh == actor.appearance.exposed_body)
+		assert(actor.skeleton.get_node("Shirt").mesh == actor.appearance.shirt)
+		assert(body.material_override == actor.face.material)
+		if actor != arena.player:
+			assert(actor.face.material != arena.player.face.material)
 	return arena
 func run():
 	var arena = create_match()

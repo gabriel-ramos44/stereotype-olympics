@@ -8,6 +8,7 @@ export_credentials.cfg
 # Local logs and test captures
 *.log
 /tests/*.png
+/tests/antes-depois/
 
 # Machine-specific shortcuts and OS files
 *.lnk

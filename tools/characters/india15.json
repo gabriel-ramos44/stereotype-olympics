@@ -1,0 +1,6 @@
+{
+  "profile":"whole_kurta", "paint":"india15", "hair":"india15",
+  "hair_tint":"2a2020", "hair_material":{"root_color":"130e10","tip_color":"493431","shine_color":"ebc7aa","gloss_strength":0.39},
+  "textiles":{"shirt":0,"pants":1},
+  "concept":"docs/visual/india-hero-base15.png"
+}

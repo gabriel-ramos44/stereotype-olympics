@@ -1,0 +1,6 @@
+{
+  "profile":"whole_shirt", "paint":"shirt15", "hair":"shirt15",
+  "hair_tint":"2a262b","hair_material":{"root_color":"141218","tip_color":"433e46","shine_color":"c0b8bf","gloss_strength":0.33},
+  "textiles":{"shirt":2,"pants":2},
+  "catalog":"japanese_shirt", "concept":"docs/visual/japanese-shirt-center-part.png"
+}

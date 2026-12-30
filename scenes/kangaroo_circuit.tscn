@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/minigames/kangaroo/kangaroo_match.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/kangaroo/maps/bhop_circuit.tscn" id="2"]
+
+[node name="KangarooCircuit" instance=ExtResource("1")]
+map_scene = ExtResource("2")
+lock_first_person = true
+rider_exposure = 0.64

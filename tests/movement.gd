@@ -3,6 +3,7 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await create_timer(0.5).timeout
 	arena.opponent.ai_controller.attack_timer = 100

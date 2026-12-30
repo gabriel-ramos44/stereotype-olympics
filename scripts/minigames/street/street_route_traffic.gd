@@ -41,6 +41,8 @@ func update_interest() -> void:
 			var margin := 1.5 if stream.flow_enabled[flow] else 0.0
 			var needed := false
 			for actor in arena.actors:
+				if actor.has_meta("vacant"):
+					continue
 				if actor.position.z >= low - BEHIND - margin and actor.position.z <= high + AHEAD + margin:
 					needed = true
 					break

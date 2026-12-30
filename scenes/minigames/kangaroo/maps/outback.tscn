@@ -1,0 +1,61 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/kangaroo/maps/kangaroo_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/kangaroo/maps/outback/geometry.tscn" id="2"]
+
+[ext_resource type="Shader" path="res://scenes/minigames/kangaroo/maps/outback/sky.gdshader" id="3"]
+
+[ext_resource type="Script" path="res://scripts/minigames/kangaroo/maps/outback_spider.gd" id="4"]
+
+[ext_resource type="Texture2D" path="res://assets/kangaroo/outback_clouds.res" id="5_clouds"]
+
+[sub_resource type="ShaderMaterial" id="SkyMaterial"]
+shader = ExtResource("3")
+shader_parameter/clouds = ExtResource("5_clouds")
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.93, 0.86, 1, 1)
+ambient_light_energy = 0.38
+ambient_light_sky_contribution = 0.0
+tonemap_mode = 2
+tonemap_white = 4.5
+tonemap_exposure = 0.74
+fog_enabled = true
+fog_density = 0.0022
+fog_light_color = Color(0.88, 0.73, 0.76, 1)
+fog_sky_affect = 0.06
+
+[node name="Course" instance=ExtResource("2")]
+script = ExtResource("1")
+fall_height = -5.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-41, -57, 0)
+light_color = Color(1, 0.89, 0.72, 1)
+light_energy = 0.73
+light_specular = 0.55
+shadow_enabled = true
+shadow_blur = 3.2
+shadow_opacity = 0.87
+directional_shadow_max_distance = 95.0
+directional_shadow_blend_splits = true
+
+[node name="SandBounce" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(26, 118, 0)
+light_color = Color(1, 0.58, 0.36, 1)
+light_energy = 0.16
+light_specular = 0.0
+sky_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="RockSpider" type="Path3D" parent="."]
+script = ExtResource("4")
+patrol_points = PackedVector3Array(-7.9000, -8.0548, -47.0000, -8.1360, -8.1488, -46.1581, -8.8080, -8.2967, -45.4444, -9.8137, -8.4873, -44.9675, -11.0000, -8.6813, -44.8000, -12.1863, -8.8297, -44.9675, -13.1920, -8.9053, -45.4444, -13.8640, -8.9072, -46.1581, -14.1000, -8.8414, -47.0000, -13.8640, -8.7108, -47.8419, -13.1920, -8.5283, -48.5556, -12.1863, -8.3309, -49.0325, -11.0000, -8.1652, -49.2000, -9.8137, -8.0580, -49.0325, -8.8080, -8.0093, -48.5556, -8.1360, -8.0096, -47.8419)

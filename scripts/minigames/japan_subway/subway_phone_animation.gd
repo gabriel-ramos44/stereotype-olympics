@@ -1,12 +1,23 @@
-extends RefCounted
+extends "res://scripts/characters/arm_ik.gd"
 ## Authors phone grips as ordinary animation keys at setup, never as runtime IK.
 ## All dimensions below are in character metres; the imported rig uses scale 0.48.
 
+# Fraction of the raise at which both wrists have reached the lower grip.
+const GRIP_START := 0.46
 const MODEL_SCALE := 0.48
-const MOUNT_OFFSET := Vector3(-0.10, 0.11, -0.01) / MODEL_SCALE
+const GRIP_YAW := PI + 2.25
+const GRIP_ROLL := 0.055
 const ARM_BONES := ["RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand"]
 
-static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: String, extended := false, reading: Dictionary = {}) -> Animation:
+const BASE_YAW := GRIP_YAW - 0.83
+const BASE_ROLL := 0.16
+
+static func phone_mount(modular := false) -> Transform3D:
+	# Counter the wrist roll so the screen stays vertical.
+	var mount := Basis(Vector3.UP, -BASE_YAW if modular else -GRIP_YAW) * Basis(Vector3.BACK, BASE_ROLL if modular else GRIP_ROLL)
+	return Transform3D(mount, mount * (Vector3(0.10, 0.132 if modular else 0.145, 0.015 if modular else -0.015) / MODEL_SCALE))
+
+static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: String, extended := false, reading: Dictionary = {}, modular := false) -> Animation:
 	var source := animator.get_animation(source_clip)
 	var result: Animation = source.duplicate()
 	result.loop_mode = Animation.LOOP_LINEAR
@@ -17,7 +28,7 @@ static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: 
 		if path.get_subname_count() == 0:
 			continue
 		var bone_name := String(path.get_subname(0))
-		if bone_name in ARM_BONES or bone_name.begins_with("RightHand") or bone_name.begins_with("LeftHand") or (not reading.is_empty() and bone_name == "Head"):
+		if bone_name in ARM_BONES or bone_name.begins_with("RightHand") or bone_name.begins_with("LeftHand") or ((extended or not reading.is_empty()) and bone_name == "Head"):
 			if source.track_get_type(track) == Animation.TYPE_ROTATION_3D:
 				var bone := skeleton.find_bone(bone_name)
 				if bone >= 0 and not paths.has(bone):
@@ -43,31 +54,37 @@ static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: 
 		animator.seek(minf(time, source.length - 0.001), true)
 		animator.advance(0.0)
 		var shoulder_center := (position(skeleton, "RightArm") + position(skeleton, "LeftArm")) * 0.5
+		# Keep both wrists within reach when a seated clip turns one shoulder back.
+		var reach_adjust := 0.0
+		if modular and extended:
+			var depth := position(skeleton,"RightArm").z - position(skeleton,"LeftArm").z
+			reach_adjust = maxf(0.0, absf(depth)*MODEL_SCALE - 0.04)*0.5
 		var phone_basis := Basis(Vector3.RIGHT, reading.get("tilt", 0.0))
 		for side in ["Right", "Left"]:
 			var sign_side := -1.0 if side == "Right" else 1.0
 			# Photographers reach out, with a slight elbow bend; the passenger reads closer.
-			var wrist_offset := Vector3(sign_side * 0.10, -0.08, 0.43) if extended else Vector3(sign_side * 0.10, -0.12, 0.29)
+			var wrist_offset := Vector3(sign_side * 0.10, -0.08, 0.43) if extended else Vector3(sign_side * 0.10, -0.12, 0.37)
 			var elbow_offset := Vector3(sign_side * 0.22, -0.16, 0.18) if extended else Vector3(sign_side * 0.25, -0.23, 0.04)
 			if extended and side == "Left":
 				# Cradle the lower corner, leaving the camera and shutter hand clear.
-				wrist_offset += Vector3(-0.014, -0.034, -0.014)
+				wrist_offset += Vector3(-0.014, -0.014, -0.006)
 			if not reading.is_empty():
 				wrist_offset = reading["wrist"] + Vector3(sign_side * 0.10, 0, 0)
 				elbow_offset = Vector3(sign_side * 0.24, -0.23, 0.12)
+			if modular:
+				wrist_offset.y -= 0.04
+				wrist_offset.z -= reach_adjust
 			var wrist := shoulder_center + wrist_offset / MODEL_SCALE
 			var elbow := shoulder_center + elbow_offset / MODEL_SCALE
 			solve_arm(skeleton, side, wrist, elbow)
 			# Fingers run up the two edges; thumbs face the screen from each side.
-			var grip_yaw := PI if side == "Right" else 0.0
-			if extended and side == "Left":
-				# The support palm faces the phone's side, so its fingers wrap
-				# inward rather than pointing out in front of the camera.
-				grip_yaw = deg_to_rad(-70.0)
-			set_global_basis(skeleton, skeleton.find_bone(side + "Hand"), phone_basis * Basis(Vector3.UP, grip_yaw))
-		if not reading.is_empty():
+			var yaw_offset := BASE_YAW if modular else GRIP_YAW
+			var grip_yaw := yaw_offset if side == "Right" else PI - yaw_offset
+			var grip := Basis(Vector3.BACK, sign_side * (BASE_ROLL if modular else GRIP_ROLL)) * Basis(Vector3.UP, grip_yaw)
+			set_global_basis(skeleton, skeleton.find_bone(side + "Hand"), phone_basis * grip)
+		if extended or not reading.is_empty():
 			var hand_pose := skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))
-			var screen := hand_pose * MOUNT_OFFSET
+			var screen := hand_pose * phone_mount(modular).origin
 			var head := skeleton.find_bone("Head")
 			var eyes := skeleton.get_bone_global_pose(head).origin + Vector3.UP * (0.10 / MODEL_SCALE)
 			var toward_screen := screen - eyes
@@ -78,10 +95,15 @@ static func build(animator: AnimationPlayer, skeleton: Skeleton3D, source_clip: 
 			var name := skeleton.get_bone_name(bone)
 			var rest_rotation := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 			if name.contains("Index"):
-				var curl := 0.22 if name.ends_with("1") else 0.65
-				skeleton.set_bone_pose_rotation(bone, rest_rotation * Quaternion(Vector3.RIGHT, curl))
+				var curl := 0.10 if name.ends_with("1") else 0.18
+				skeleton.set_bone_pose_rotation(bone, rest_rotation * Quaternion(Vector3.RIGHT, -curl if name.begins_with("Left") else curl))
 			elif name.contains("Thumb"):
-				skeleton.set_bone_pose_rotation(bone, rest_rotation * Quaternion(Vector3.RIGHT, 0.18))
+				var thumb := Quaternion(Vector3.RIGHT, 0.18)
+				if modular and name.ends_with("1"):
+					thumb = Quaternion(Vector3.BACK, 0.39) * Quaternion(Vector3.RIGHT, -0.20 if name.begins_with("Right") else 0.21)
+				elif modular:
+					thumb = Quaternion(Vector3.BACK, 0.28 if name.ends_with("2") else 0.12)
+				skeleton.set_bone_pose_rotation(bone, rest_rotation * thumb)
 			var rotation := skeleton.get_bone_pose_rotation(bone)
 			if sample == 0:
 				first_pose[bone] = rotation
@@ -107,7 +129,7 @@ static func transition(animator: AnimationPlayer, skeleton: Skeleton3D, source_c
 			continue
 		var path := hold.track_get_path(track)
 		var name := String(path.get_subname(0)) if path.get_subname_count() > 0 else ""
-		if name not in ARM_BONES and not name.begins_with("RightHand") and not name.begins_with("LeftHand"):
+		if name != "Head" and name not in ARM_BONES and not name.begins_with("RightHand") and not name.begins_with("LeftHand"):
 			continue
 		var existing := result.find_track(path, Animation.TYPE_ROTATION_3D)
 		if existing >= 0:
@@ -119,35 +141,16 @@ static func transition(animator: AnimationPlayer, skeleton: Skeleton3D, source_c
 		var first := idle_rotation if raising else hold_rotation
 		var last := hold_rotation if raising else idle_rotation
 		result.rotation_track_insert_key(next, 0.0, first)
-		result.rotation_track_insert_key(next, result.length * 0.5, first.slerp(last, 0.5))
+		if source_clip != "Idle":
+			# Rotate both arms around the same horizontal axis. The grip travels
+			# as a pair from the lap to the camera position.
+			var low := hold_rotation
+			if name in ["RightArm", "LeftArm"]:
+				var parent := skeleton.get_bone_parent(skeleton.find_bone(name))
+				var axes := skeleton.get_bone_global_pose(parent).basis.orthonormalized()
+				low = Quaternion(axes.inverse() * Vector3.RIGHT, 0.39) * hold_rotation
+			var fraction := GRIP_START if raising else 1.0 - GRIP_START
+			result.rotation_track_insert_key(next, result.length * fraction, low)
 		result.rotation_track_insert_key(next, result.length, last)
 	animator.stop()
 	return result
-
-static func solve_arm(skeleton: Skeleton3D, side: String, wrist: Vector3, preferred_elbow: Vector3) -> void:
-	var upper := skeleton.find_bone(side + "Arm")
-	var lower := skeleton.find_bone(side + "ForeArm")
-	var hand := skeleton.find_bone(side + "Hand")
-	var shoulder := skeleton.get_bone_global_pose(upper).origin
-	var elbow := skeleton.get_bone_global_pose(lower).origin
-	var current_wrist := skeleton.get_bone_global_pose(hand).origin
-	var upper_length := shoulder.distance_to(elbow)
-	var lower_length := elbow.distance_to(current_wrist)
-	var direction := (wrist - shoulder).normalized()
-	var reach := clampf(shoulder.distance_to(wrist), absf(upper_length - lower_length) + 0.001, (upper_length + lower_length) * 0.98)
-	var cosine := clampf((upper_length * upper_length + reach * reach - lower_length * lower_length) / (2.0 * upper_length * reach), -1.0, 1.0)
-	var bend := preferred_elbow - shoulder
-	bend = (bend - direction * bend.dot(direction)).normalized()
-	var target_elbow := shoulder + direction * upper_length * cosine + bend * upper_length * sqrt(1.0 - cosine * cosine)
-	var pose := skeleton.get_bone_global_pose(upper)
-	set_global_basis(skeleton, upper, Basis(Quaternion((elbow - shoulder).normalized(), (target_elbow - shoulder).normalized())) * pose.basis)
-	elbow = skeleton.get_bone_global_pose(lower).origin
-	current_wrist = skeleton.get_bone_global_pose(hand).origin
-	pose = skeleton.get_bone_global_pose(lower)
-	set_global_basis(skeleton, lower, Basis(Quaternion((current_wrist - elbow).normalized(), (wrist - elbow).normalized())) * pose.basis)
-
-static func set_global_basis(skeleton: Skeleton3D, bone: int, basis: Basis) -> void:
-	var parent := skeleton.get_bone_parent(bone)
-	var parent_basis := skeleton.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
-	var local := parent_basis.inverse() * basis
-	skeleton.set_bone_pose_rotation(bone, local.orthonormalized().get_rotation_quaternion())

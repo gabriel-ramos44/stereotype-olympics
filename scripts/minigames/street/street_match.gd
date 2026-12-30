@@ -1,6 +1,10 @@
 extends "res://scripts/minigames/push/push_arena.gd"
 
 const Route = preload("res://scripts/minigames/street/street_route.gd")
+
+func catalog_game() -> String:
+	return "street_crossing"
+
 @export_range(1, 2) var section_count := 2
 var FINISH_Z := -37.0
 signal runner_hit(actor: CharacterBody3D)
@@ -85,6 +89,8 @@ func pause() -> void:
 		super.pause()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if has_meta("online"):
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
 			pause()
@@ -112,7 +118,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for actor in actors:
 		hit_protection[actor] = maxf(0, hit_protection.get(actor, 0.0) - delta)
-	if is_crashed(player):
+	if has_meta("online") or is_crashed(player):
 		return
 	var input := Input.get_vector("left", "right", "forward", "back")
 	var direction: Vector3 = camera.ground_direction(input)
@@ -128,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	if grab_button_held and not player.grab.busy() and player.grab.cooldown <= 0:
 		player.grab.request()
 
-func find_push_target(source: CharacterBody3D, direction: Vector3, reach := REACH) -> CharacterBody3D:
+func find_push_target(source: CharacterBody3D, direction: Vector3, reach := 1.50) -> CharacterBody3D:
 	var best: CharacterBody3D
 	var score := INF
 	for candidate in actors:
@@ -140,7 +146,7 @@ func find_push_target(source: CharacterBody3D, direction: Vector3, reach := REAC
 		offset.y = 0
 		var distance := offset.length()
 		var alignment := direction.dot(offset.normalized())
-		if distance < 0.01 or distance > reach or alignment < 0.65 or not has_sight(source, candidate):
+		if distance < 0.01 or distance > reach or alignment < 0.20 or not has_sight(source, candidate):
 			continue
 		var candidate_score := distance + (1.0 - alignment) * 0.2
 		if candidate_score < score:
@@ -238,7 +244,7 @@ func check_finish() -> void:
 		return
 	var teams := {}
 	for actor in actors:
-		if not is_crashed(actor) and actor.position.z <= FINISH_Z:
+		if not actor.has_meta("vacant") and not is_crashed(actor) and actor.position.z <= FINISH_Z:
 			teams[actor.team_id] = true
 	if teams.is_empty():
 		return
@@ -259,6 +265,9 @@ func check_finish() -> void:
 	race_finished.emit(winning_team)
 
 func reset_positions() -> void:
+	var dressing := find_child("StreetDressing", true, false)
+	if dressing:
+		dressing.physics.reset()
 	for crash in crashes.values():
 		crash.cancel()
 	super.reset_positions()

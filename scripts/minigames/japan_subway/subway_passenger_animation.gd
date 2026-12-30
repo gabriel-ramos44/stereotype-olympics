@@ -12,7 +12,7 @@ const PROFILES := [
 	{"source": "Idle Look Around", "wrist": Vector3(0.05, -0.27, 0.34), "tilt": 0.55},
 ]
 
-static func add_clips(animator: AnimationPlayer, skeleton: Skeleton3D, library: AnimationLibrary) -> void:
+static func add_clips(animator: AnimationPlayer, skeleton: Skeleton3D, library: AnimationLibrary, modular := false) -> void:
 	Turns.add_clips(animator, skeleton, library)
 	for index in range(WATCH_IDLES.size()):
 		var idle: Animation = animator.get_animation(WATCH_IDLES[index]).duplicate()
@@ -20,7 +20,7 @@ static func add_clips(animator: AnimationPlayer, skeleton: Skeleton3D, library: 
 		library.add_animation("PassengerWatch%d" % index, idle)
 	for index in range(PROFILES.size()):
 		var profile: Dictionary = PROFILES[index]
-		var hold := PhoneAnimation.build(animator, skeleton, profile["source"], false, profile)
+		var hold := PhoneAnimation.build(animator, skeleton, profile["source"], false, profile, modular)
 		library.add_animation("Passenger%dCapture" % index, hold)
 		library.add_animation("Passenger%dRaise" % index, PhoneAnimation.transition(animator, skeleton, profile["source"], hold, true))
 		library.add_animation("Passenger%dLower" % index, PhoneAnimation.transition(animator, skeleton, profile["source"], hold, false))

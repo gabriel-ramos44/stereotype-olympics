@@ -1,0 +1,4 @@
+interface:
+  display_name: "Personagens Base15"
+  short_description: "Cria e revisa personagens Base15 do HY3D.dev na Godot"
+  default_prompt: "Use $base15 para adaptar um personagem ao jogo."

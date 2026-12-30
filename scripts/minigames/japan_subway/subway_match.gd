@@ -1,6 +1,7 @@
 extends Node3D
 ## Composition root and round rules for the independent subway minigame.
 
+const Catalog = preload("res://scripts/characters/character_catalog.gd")
 const Participant = preload("res://scripts/minigames/japan_subway/subway_participant.gd")
 const Passenger = preload("res://scripts/minigames/japan_subway/subway_passenger.gd")
 const Bot = preload("res://scripts/minigames/japan_subway/subway_bot.gd")
@@ -13,6 +14,7 @@ const PepperSpray = preload("res://scripts/minigames/japan_subway/subway_pepper_
 
 signal round_ended(winning_team: int)
 signal time_changed(seconds: int)
+signal countdown_changed(remaining: float)
 
 @export_range(1, 6) var participant_count := 6
 @export_range(0, 5) var local_slot := 0
@@ -29,6 +31,8 @@ var passenger: Passenger
 var scenery: Scenery
 var camera: View
 var hud: Hud
+const COUNTDOWN := 3.0
+var countdown_left := 0.0
 var started := false
 var finished := false
 var winner_team := -1
@@ -40,11 +44,17 @@ var last_clock_second := -1
 var winning_teams: Array[int] = []
 var pepper_effects: PepperSpray
 var round_chime := AudioStreamPlayer.new()
+@onready var ambience: AudioStreamPlayer = $CarriageAmbience
+
+var appearance_seed := 0
+var occupied_seats: Array = []
+var appearance_rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	round_chime.stream = preload("res://assets/standalone-sounds/subway_chime.mp3")
 	round_chime.volume_db = -6.0
 	add_child(round_chime)
+	round_chime.finished.connect(ambience.play)
 	participant_count = clampi(participant_count, 1, 6)
 	team_size = clampi(team_size, 1, 3)
 	local_slot = clampi(local_slot, 0, participant_count - 1)
@@ -60,8 +70,11 @@ func _ready() -> void:
 	passenger.timing_seed = distraction_seed
 	add_child(passenger)
 	passenger.presentation = PassengerVisual.new()
-	passenger.presentation.appearance = preload("res://assets/characters/appearances/japanese_female.tres")
+	passenger.presentation.appearance = Catalog.for_slot("japan_subway", 0, "passenger")
 	passenger.add_child(passenger.presentation)
+	if appearance_seed != 0:
+		appearance_rng.seed = appearance_seed
+	var roster := draw_roster()
 	for slot in range(participant_count):
 		var actor := Participant.new()
 		actor.name = "Participant%d" % (slot + 1)
@@ -72,17 +85,8 @@ func _ready() -> void:
 		actor.position = Scenery.SLOTS[slot]
 		add_child(actor)
 		actors.append(actor)
-		actor.presentation = Character.new()
-		if slot % 2 == 1:
-			actor.presentation.appearance = preload("res://assets/characters/appearances/japanese_male_shirt.tres")
-		actor.presentation.seated_variant = slot
-		actor.presentation.rotation.y = PI * 0.5 if actor.position.x < 0.0 else -PI * 0.5
-		var direction: Vector3 = passenger.position - actor.position
-		actor.presentation.phone_aim_yaw = wrapf(atan2(direction.x, direction.z) - actor.presentation.rotation.y, -PI, PI)
-		actor.add_child(actor.presentation)
-		actor.photo_taken.connect(actor.presentation.flash_photo)
+		set_participant_look(actor,roster[slot])
 		actor.state_changed.connect(func(): actor.presentation.set_phone_state(actor.raised))
-		actor.caught.connect(actor.presentation.react)
 		if actor.is_player:
 			player = actor
 		else:
@@ -98,6 +102,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.attach_player(player)
+	countdown_changed.connect(hud.show_countdown.bind(player, camera))
+	hud.route.attach(actors,local_slot)
 	hud.focus_ring.attach(player, passenger.presentation, camera)
 	hud.configure_round(round_duration)
 	time_changed.connect(hud.refresh_time)
@@ -105,6 +111,7 @@ func _ready() -> void:
 	pepper_effects.name = "PepperSprayEffects"
 	pepper_effects.passenger_visual = passenger.presentation
 	add_child(pepper_effects)
+	pepper_effects.reaction_started.connect(hud.show_alert.bind(passenger.presentation, camera))
 	pepper_effects.spray_finished.connect(on_spray_finished)
 	for actor in actors:
 		actor.caught.connect(on_actor_caught.bind(actor))
@@ -114,10 +121,50 @@ func _ready() -> void:
 	passenger.distraction_ending.connect(passenger.presentation.warn_before_scan)
 	passenger.reset_cycle()
 
+func draw_roster() -> Array[Catalog.Appearance]:
+	var looks := Catalog.paired_roster("japan_subway",participant_count,appearance_rng.randi())
+	if occupied_seats.is_empty():
+		return looks
+	# In unfilled network games the two humans may occupy non-adjacent seats.
+	var assigned := looks.duplicate()
+	var order := occupied_seats.duplicate()
+	for slot in participant_count:
+		if slot not in order:
+			order.append(slot)
+	for i in participant_count:
+		assigned[order[i]] = looks[i]
+	return assigned
+
+func set_participant_look(actor: Participant, look: Catalog.Appearance) -> void:
+	if actor.presentation:
+		if actor.presentation.appearance == look:
+			return
+		actor.presentation.free()
+	var slot := actor.slot
+	actor.presentation = Character.new()
+	actor.presentation.appearance = look
+	actor.presentation.seated_variant = slot
+	actor.presentation.rotation.y = PI * 0.5 if actor.position.x < 0.0 else -PI * 0.5
+	var direction: Vector3 = passenger.position - actor.position
+	actor.presentation.phone_aim_yaw = wrapf(atan2(direction.x, direction.z) - actor.presentation.rotation.y, -PI, PI)
+	actor.add_child(actor.presentation)
+	actor.photo_taken.connect(actor.presentation.flash_photo)
+	actor.caught.connect(actor.presentation.react)
+
 func start_round() -> void:
+	if countdown_left > 0.0:
+		return
+	round_chime.stop()
+	ambience.stop()
 	pepper_effects.reset()
 	scenery.roll_route_poster()
 	if started:
+		var roster := draw_roster()
+		var first: int = 0 if occupied_seats.is_empty() else occupied_seats[0]
+		while roster[first] == actors[first].presentation.appearance:
+			roster = draw_roster()
+		for actor in actors:
+			set_participant_look(actor,roster[actor.slot])
 		seating_offset = (seating_offset + 3) % Character.SEATED_VARIANTS.size()
 	left_pressed = false
 	space_pressed = false
@@ -139,11 +186,23 @@ func start_round() -> void:
 		bot.wants_capture = false
 	passenger.reset_cycle()
 	hud.reset()
-	started = true
-	round_chime.play()
+	started = false
 	publish_time()
+	countdown_left = COUNTDOWN
+	countdown_changed.emit(countdown_left)
+
+func sync_countdown(remaining: float) -> void:
+	if countdown_left <= 0.0:
+		return
+	countdown_left = clampf(remaining,0.0,countdown_left)
+	countdown_changed.emit(countdown_left)
+	if countdown_left == 0.0:
+		started = true
+		round_chime.play()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if has_meta("online"):
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		if started:
 			start_round()
@@ -165,17 +224,21 @@ func update_local_capture() -> void:
 	player.tick(0.0, passenger.watches(player.sector), passenger.phase == Passenger.Phase.PHONE)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player != null:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player != null and not has_meta("online"):
 		left_pressed = false
 		space_pressed = false
 		player.cancel_capture()
 
 func _physics_process(delta: float) -> void:
-	if not started or finished:
-		return
 	advance(delta)
 
 func advance(delta: float) -> void:
+	if countdown_left > 0.0:
+		var rest := countdown_left - maxf(0.0, delta)
+		sync_countdown(0.0 if rest < 0.000001 else rest)
+		if rest >= 0.0:
+			return
+		delta = -rest
 	if not started or finished:
 		return
 	# Evaluate each attention boundary, even when a delayed frame spans phases.
@@ -201,6 +264,7 @@ func simulate_step(step: float) -> void:
 	check_round_end()
 
 func publish_time() -> void:
+	hud.route.update_route(time_left,round_duration)
 	var seconds := ceili(time_left)
 	if seconds != last_clock_second:
 		last_clock_second = seconds
@@ -243,7 +307,7 @@ func check_round_end() -> void:
 func refresh_passenger(phase: int, _sector: int) -> void:
 	if phase == Passenger.Phase.PHONE:
 		passenger.presentation.begin_reading(passenger.warning_duration)
-		passenger.presentation.set_face(passenger.presentation.appearance.impact_frame)
+		passenger.presentation.show_reading_face()
 	elif phase == Passenger.Phase.TURNING:
 		passenger.presentation.begin_scan_turn(scenery.sector_yaw(passenger.sector), passenger.warning_duration)
 	elif phase == Passenger.Phase.WATCHING:
@@ -256,6 +320,8 @@ func finish_round() -> void:
 	var totals: Dictionary = {}
 	var sizes: Dictionary = {}
 	for actor in actors:
+		if actor.has_meta("vacant"):
+			continue
 		totals[actor.team_id] = totals.get(actor.team_id, 0) + actor.photos
 		sizes[actor.team_id] = sizes.get(actor.team_id, 0) + 1
 	# A caught contestant has lost. Teams remain eligible while an ally survives.

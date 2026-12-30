@@ -17,7 +17,7 @@ func _init(value: Appearance) -> void:
 		var expression_frame := appearance.expression_frame_for(state)
 		assert(expression_frame >= 0 and expression_frame < appearance.atlas_columns, "Expression frame is outside the atlas")
 	if appearance.mouth_atlas != null:
-		assert(appearance.mouth_columns > 0 and appearance.mouth_frames.size() == Appearance.Mouth.size())
+		assert(appearance.mouth_columns > 0 and appearance.mouth_frames.size() in [6,Appearance.Mouth.size()])
 		assert(appearance.default_mouth_shapes.size() == appearance.atlas_columns)
 		for mouth_frame in appearance.mouth_frames:
 			assert(mouth_frame >= 0 and mouth_frame < appearance.mouth_columns)
@@ -62,4 +62,5 @@ func clear_mouth() -> void:
 func update_mouth() -> void:
 	mouth_shape = mouth_override if mouth_override >= 0 else appearance.default_mouth_for(frame)
 	if appearance.mouth_atlas != null:
-		material.set_shader_parameter("mouth_frame", appearance.mouth_frames[mouth_shape])
+		var mapped := mouth_shape if mouth_shape < appearance.mouth_frames.size() else Appearance.Mouth.TEETH
+		material.set_shader_parameter("mouth_frame", appearance.mouth_frames[mapped])

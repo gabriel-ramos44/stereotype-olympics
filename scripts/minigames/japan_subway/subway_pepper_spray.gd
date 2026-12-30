@@ -1,6 +1,7 @@
 extends Node3D
 ## Queues caught contestants and orchestrates presentation without changing rules.
 
+signal reaction_started(target: Node3D)
 signal burst_started(slot: int, origin: Vector3, face: Vector3)
 signal spray_finished(slot: int)
 const Burst = preload("res://scripts/minigames/japan_subway/subway_spray_burst.gd")
@@ -78,6 +79,7 @@ func begin_next() -> void:
 	elapsed = 0.0
 	holding = false
 	passenger_visual.begin_pepper_spray(active_target.presentation.face_position(), AIM_TIME)
+	reaction_started.emit(active_target.presentation)
 
 func _process(delta: float) -> void:
 	advance(delta)

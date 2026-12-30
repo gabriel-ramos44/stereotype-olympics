@@ -1,0 +1,36 @@
+param([string]$GodotPath = $env:GODOT_BIN)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $GodotPath) {
+    $known = 'D:\PROJETOS\car-garage\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+    $GodotPath = if (Test-Path -LiteralPath $known) { $known } else { (Get-Command godot -ErrorAction Stop).Source }
+}
+$codeFile = Join-Path $root 'tests/run-room-code-27821.log'
+if (Test-Path -LiteralPath $codeFile) { Remove-Item -LiteralPath $codeFile }
+$processes = @()
+function Start-TestPeer($name, $arguments) {
+    Start-Process -FilePath $GodotPath -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $root "tests/run-network-$name.stdout.log") `
+        -RedirectStandardError (Join-Path $root "tests/run-network-$name.stderr.log")
+}
+try {
+    $processes += Start-TestPeer 'server' @('--headless','--','--room-server','--port=27821')
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    while ((Get-Content (Join-Path $root 'tests/run-network-server.stdout.log') -Raw -ErrorAction SilentlyContinue) -notmatch 'ROOM_SERVER_READY') {
+        if ([DateTime]::UtcNow -ge $deadline -or $processes[0].HasExited) { throw 'Room server failed to start.' }
+        Start-Sleep -Milliseconds 100
+    }
+    foreach ($role in @('host','guest')) {
+        $processes += Start-TestPeer $role @('--headless','--script','tests/fixtures/room_peer.gd','--',"--role=$role", "`"--code-file=$codeFile`"")
+    }
+    Wait-Process -Id $processes[1].Id,$processes[2].Id -Timeout 155
+    foreach ($role in @('host','guest')) {
+        $stdout = Get-Content (Join-Path $root "tests/run-network-$role.stdout.log") -Raw
+        $stderr = Get-Content (Join-Path $root "tests/run-network-$role.stderr.log") -Raw
+        Write-Host $stdout
+        if ($stdout -notmatch 'TEST_RESULT: PASS' -or $stderr -match 'SCRIPT ERROR:|Assertion failed|Parse Error') { throw "Network $role failed: $stderr" }
+    }
+    Write-Host 'TEST_RESULT: PASS'
+} finally {
+    foreach ($process in $processes) { if (-not $process.HasExited) { Stop-Process -Id $process.Id -ErrorAction SilentlyContinue } }
+}

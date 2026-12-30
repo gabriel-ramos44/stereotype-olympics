@@ -33,7 +33,7 @@ func update_availability() -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if available else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	was_available = available
 func _physics_process(delta: float) -> void:
-	if arena.finished:
+	if arena.finished or arena.countdown_left > 0:
 		return
 	elapsed += delta
 	cooldown = maxf(0, cooldown - delta)

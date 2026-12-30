@@ -53,6 +53,7 @@ func inspect_focus_release() -> void:
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	arena.start_round()
+	arena.advance(3.0)
 	arena.bots.clear()
 	arena.passenger.remaining = 20.0
 	var input := InputEventMouseButton.new()
@@ -71,7 +72,6 @@ func inspect_focus_release() -> void:
 	await snapshot("rare-poster")
 	var ring = arena.hud.focus_ring
 	assert(ring.visible)
-	assert(not arena.hud.capture_panel.visible, "Focus uses the framing marks without a permanent instruction panel")
 	assert(ring.focus_bounds.has_point(arena.camera.unproject_position(arena.passenger.presentation.face_position())))
 	assert(ring.focus_bounds.has_point(arena.camera.unproject_position(arena.passenger.global_position)))
 	arena.advance(1.0)
@@ -83,7 +83,6 @@ func inspect_focus_release() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(arena.player.photos == 1 and ring.visible and ring.feedback_success)
-	assert(not arena.hud.capture_panel.visible)
 	await snapshot("focus-success-feedback")
 	await create_timer(0.6).timeout
 	assert(not ring.visible and not arena.hud.feedback_audio.playing)
@@ -103,7 +102,6 @@ func inspect_focus_release() -> void:
 	arena._unhandled_input(input)
 	assert(arena.player.photos == 1 and not ring.feedback_success and ring.feedback_left > 0.0)
 	assert(arena.hud.feedback_audio.playing and arena.hud.feedback_audio.stream == arena.hud.ERROR_SOUND)
-	assert(not arena.hud.capture_panel.visible)
 	await snapshot("focus-error-feedback")
 	input.pressed = true
 	arena._unhandled_input(input)
@@ -120,6 +118,7 @@ func inspect_focus_release() -> void:
 	arena._unhandled_input(input)
 	assert(arena.hud.feedback_audio.playing and ring.feedback_left > 0.0)
 	arena.start_round()
+	arena.advance(3.0)
 	assert(not arena.hud.feedback_audio.playing and ring.feedback_left == 0.0 and not ring.visible)
 	arena.queue_free()
 	await process_frame
@@ -180,6 +179,7 @@ func inspect_pepper_spray() -> void:
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	arena.start_round()
+	arena.advance(3.0)
 	arena.bots.clear()
 	var effects = arena.pepper_effects
 	effects.set_process(false)
@@ -199,6 +199,7 @@ func inspect_pepper_spray() -> void:
 	effects.advance(0.06)
 	effects.advance(0.07)
 	assert(effects.burst.face_material.get_shader_parameter("age") > effects.burst.TRAVEL_TIME)
+	assert(arena.hud.alert.visible and arena.hud.sweat.visible)
 	await snapshot("pepper-spray-gameplay")
 	# Freeze presentation and toggle only the effect to verify actual shader output.
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
@@ -243,11 +244,47 @@ func inspect_pepper_spray() -> void:
 	assert(effects.active_target == arena.actors[1] and effects.burst != null)
 	await snapshot("pepper-spray-bot")
 	arena.start_round()
+	arena.advance(3.0)
 	assert(effects.active_target == null and effects.burst == null and not reader.pepper_mount.visible)
 	assert(not arena.player.eliminated and not arena.actors[1].eliminated)
 	await process_frame
 	arena.queue_free()
 	await process_frame
+
+func check_indoor_materials(arena: Node3D) -> void:
+	var shared := {}
+	var occupants: Array = []
+	occupants.append_array(arena.actors)
+	occupants.append(arena.passenger)
+	for actor in occupants:
+		var p = actor.presentation
+		var look = p.appearance
+		const ModularLook = preload("res://scripts/characters/base15_appearance.gd")
+		if look is ModularLook:
+			assert(p.skeleton.get_node("Body").material_override==p.face_material)
+			for label in look.parts():
+				var piece = p.skeleton.get_node(label)
+				# Donor hands share the body material, so face and hands receive the same light.
+				var expected = p.face_material if label=="Limbs" else look.part_materials.get(label)
+				assert(piece.mesh==look.parts()[label] and piece.material_override==expected)
+			continue
+		assert(look.portrait_outfit_mesh and look.portrait_outfit_detail)
+		assert(p.face_material.get_shader_parameter("indoor") == true)
+		assert(p.face_material.get_shader_parameter("outfit_detail") == look.portrait_outfit_detail)
+		var parts := 0
+		for item in p.visual.find_children("*", "MeshInstance3D", true, false):
+			if item.mesh == look.portrait_outfit_mesh:
+				assert(item.material_override == p.face_material)
+				parts += 1
+			elif item.mesh in [look.portrait_hair, look.portrait_footwear]:
+				var original = item.mesh.surface_get_material(0)
+				assert(original.get_shader_parameter("indoor") != true)
+				assert(item.material_override.get_shader_parameter("indoor") == true)
+				assert(shared.get(original,item.material_override) == item.material_override)
+				shared[original] = item.material_override
+				parts += 1
+		assert(parts == 3)
+
 
 func run() -> void:
 	var arena = load("res://scenes/japan_subway.tscn").instantiate()
@@ -256,13 +293,45 @@ func run() -> void:
 	arena.set_physics_process(false)
 	await create_timer(0.3).timeout
 	assert(arena.hud.intro.visible and not arena.started)
+	check_indoor_materials(arena)
+	var ambience: AudioStreamPlayer = arena.get_node("CarriageAmbience")
+	assert(not ambience.playing and ambience.stream.loop)
 	await snapshot("intro")
 	arena.hud.ready_button.pressed.emit()
+	var before_scan: float = arena.passenger.remaining
+	assert(not arena.started and not arena.round_chime.playing and arena.hud.countdown.visible)
+	assert(arena.hud.tick.playing and arena.hud.tick.pitch_scale == 1.0)
+	arena.advance(0.5)
+	await snapshot("countdown")
+	arena.left_pressed = true
+	arena.update_local_capture()
+	arena.left_pressed = false
+	arena.advance(0.5)
+	assert(arena.hud.tick.playing and arena.hud.tick.pitch_scale > 1.0)
+	arena.advance(1.0)
+	assert(arena.hud.tick.playing and arena.hud.tick.pitch_scale > 1.1)
+	arena.advance(.99)
+	assert(not ambience.playing)
+	assert(not arena.player.raised and not arena.round_chime.playing and not arena.started)
+	assert(arena.passenger.remaining == before_scan and arena.time_left == arena.round_duration)
+	arena.advance(0.01)
+	assert(arena.round_chime.playing and not arena.hud.tick.playing and arena.hud.countdown.visible)
+	assert(not ambience.playing)
+	await create_timer(.16).timeout
+	await snapshot("go")
+	await create_timer(.5).timeout
+	assert(not arena.hud.countdown.visible)
+	if arena.round_chime.playing:
+		await arena.round_chime.finished
+	assert(ambience.playing)
+	ambience.seek(ambience.stream.get_length()-0.12)
+	await create_timer(0.35).timeout
+	assert(ambience.playing and ambience.get_playback_position() < 1.0)
 	assert(arena.started and not arena.hud.intro.visible)
 	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
 	arena.bots.clear()
 	await create_timer(0.25).timeout
-	assert(not arena.hud.capture_panel.visible)
+	check_indoor_materials(arena)
 	await snapshot("idle-six")
 	await inspect_passenger(arena)
 	await inspect_turns(arena)
@@ -333,6 +402,13 @@ func run() -> void:
 	await create_timer(0.4).timeout
 	for actor in arena.actors:
 		assert(not actor.presentation.phone.visible and actor.presentation.active_clip == actor.presentation.posture_clip("Idle", ""), "Lowering must return the device to the lap and hide it")
+		var rig: Skeleton3D = actor.presentation.skeleton
+		for hand in ["RightHand", "LeftHand"]:
+			for joint in ["Index1", "Index2", "Index3"]:
+				var bone := rig.find_bone(hand + joint)
+				assert(bone >= 0)
+				var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+				assert(rest.angle_to(rig.get_bone_pose_rotation(bone)) < 0.36, "Lowering the phone must leave the fingers relaxed")
 	await snapshot("phones-lowered")
 	var input := InputEventMouseButton.new()
 	input.button_index = MOUSE_BUTTON_LEFT
@@ -341,7 +417,7 @@ func run() -> void:
 	arena.advance(0.65)
 	await create_timer(0.25).timeout
 	assert(arena.player.raised and arena.player.presentation.phone.visible)
-	assert(not arena.hud.capture_panel.visible and arena.hud.focus_ring.visible)
+	assert(arena.hud.focus_ring.visible)
 	await snapshot("capture")
 	input.pressed = false
 	arena._unhandled_input(input)
@@ -387,13 +463,14 @@ func run() -> void:
 	input.pressed = true
 	arena._unhandled_input(input)
 	assert(arena.player.eliminated and not arena.player.raised and not arena.player.requested)
-	assert(not arena.finished and arena.hud.capture_label.text.begins_with("CAUGHT!"))
+	assert(not arena.finished and arena.hud.route.board.is_visible_in_tree())
 	arena.advance(0.05)
 	assert(arena.player.eliminated and not arena.player.presentation.phone.visible)
 	await create_timer(0.15).timeout
-	assert(arena.hud.capture_label.text.begins_with("CAUGHT!"))
+	assert(arena.hud.route.totals[arena.player.slot] == arena.player.photos)
 	await snapshot("caught")
 	arena.start_round()
+	arena.advance(3.0)
 	for photo in range(4):
 		arena.player.request_capture(false)
 		arena.player.request_capture(true)
@@ -414,12 +491,17 @@ func run() -> void:
 	assert(root.get_visible_rect().encloses(arena.hud.replay_button.get_global_rect()))
 	await snapshot("result-small")
 	arena.hud.replay_button.pressed.emit()
+	assert(not ambience.playing)
+	arena.advance(3.0)
+	assert(arena.round_chime.playing and not ambience.playing)
+	await arena.round_chime.finished
 	assert(not arena.finished and not arena.player.raised and arena.player.photos == 0)
 	assert(not arena.player.eliminated and arena.hud.clock_label.text == "0:45")
-	assert(not arena.hud.capture_panel.visible)
 	await create_timer(0.3).timeout
+	assert(ambience.playing and not arena.hud.alert.visible and not arena.hud.sweat.visible)
 	await snapshot("sitting-replay")
 	arena.start_round()
+	arena.advance(3.0)
 	await create_timer(0.3).timeout
 	await snapshot("sitting-next-replay")
 	arena.queue_free()
@@ -434,8 +516,20 @@ func run() -> void:
 	assert(root.get_visible_rect().encloses(arena.hud.intro.get_global_rect()))
 	await snapshot("intro-small")
 	arena.start_round()
+	arena.advance(3.0)
 	await create_timer(0.25).timeout
 	assert(root.get_visible_rect().encloses(arena.hud.clock_panel.get_global_rect()))
+	assert(root.get_visible_rect().encloses(arena.hud.route.board.get_global_rect()))
+	assert(arena.hud.route.mirrored and arena.hud.route.totals.size() == 5)
+	var route = arena.hud.route
+	route.set_names({4:"MaximilianAlexander12345",0:"Ana",2:"João Silva"})
+	await snapshot("online-names-small")
+	assert(root.get_visible_rect().encloses(route.board.get_global_rect()))
+	assert(route.name_labels[0].text=="Ana" and route.name_labels[1].text=="Bot 2")
+	var nickname: Label = route.name_labels[4]
+	assert(nickname.clip_text and nickname.get_line_count()==1)
+	assert(nickname.text_overrun_behavior==TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE)
+	assert(nickname.position.x+nickname.size.x<=route.card_width-58)
 	assert(arena.actors.size() == 5 and arena.player.slot == 4)
 	for actor in arena.actors:
 		assert(root.get_visible_rect().has_point(arena.camera.unproject_position(actor.global_position + Vector3.UP)), "Every participant must remain in the local view")
@@ -444,7 +538,6 @@ func run() -> void:
 	input.pressed = true
 	arena._unhandled_input(input)
 	assert(arena.player.eliminated and not arena.finished)
-	assert(root.get_visible_rect().encloses(arena.hud.capture_panel.get_global_rect()))
 	await snapshot("caught-small")
 	arena.time_left = 0.01
 	arena.advance(0.02)
@@ -460,6 +553,7 @@ func run() -> void:
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	arena.start_round()
+	arena.advance(3.0)
 	arena.passenger.phase = arena.Passenger.Phase.WATCHING
 	input.pressed = true
 	arena._unhandled_input(input)
@@ -467,6 +561,7 @@ func run() -> void:
 	assert(arena.hud.result_title.text == "CAUGHT!" and not arena.hud.clock_panel.visible)
 	await snapshot("solo-caught-result")
 	arena.hud.replay_button.pressed.emit()
+	arena.advance(3.0)
 	assert(not arena.player.eliminated and not arena.finished)
 	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
 	arena.time_left = 0.01
@@ -477,6 +572,9 @@ func run() -> void:
 	await process_frame
 	await inspect_pepper_spray()
 	await inspect_focus_release()
+	# Allow the mixer to retire the last scene playback before shutting down.
+	await create_timer(0.35).timeout
+	assert(not is_instance_valid(ambience))
 	print("PASS: subway rendered intro, local phone/input, capture, warning, caught, result, replay and small five-player view")
 	print("TEST_RESULT: PASS")
 	quit(0)

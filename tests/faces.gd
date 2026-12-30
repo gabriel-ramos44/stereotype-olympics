@@ -27,7 +27,8 @@ func check_extended(a, b):
 		await capture("face-mouth-%d-%d" % [pair[0], pair[1]])
 	# Mouth motion cannot erase the emotion and blinking cannot interrupt the mouth.
 	a.face.blink()
-	assert(a.face.expression == Appearance.FaceExpression.BLINK)
+	assert(a.face.material.get_shader_parameter("blinking"))
+	assert(a.face.expression == Appearance.FaceExpression.HAPPY)
 	assert(a.face.pose.mouth_shape == Appearance.Mouth.ROUND)
 	await create_timer(0.16).timeout
 	assert(a.face.expression == Appearance.FaceExpression.HAPPY and a.face.pose.mouth_shape == Appearance.Mouth.ROUND)
@@ -178,6 +179,7 @@ func check_female(arena, a, b):
 
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await create_timer(0.25).timeout
 	arena.set_physics_process(false)
@@ -201,10 +203,23 @@ func run():
 	arena.camera.fov = 42
 	arena.camera.look_at(Vector3(0,head.y,0))
 	assert(a.face.material != b.face.material)
+	assert(a.appearance == preload("res://assets/characters/appearances/indiawhite15.res"))
 	assert(a.face.material.shader == b.face.material.shader)
-	assert(a.face.material.get_shader_parameter("skin_texture") == b.face.material.get_shader_parameter("skin_texture"))
-	for mesh in a.visual.find_children("*","MeshInstance3D",true,false):
-		assert(mesh.material_override == a.face.material, "Face shader must be assigned to body")
+	assert(b.face.material.shader == preload("res://scripts/characters/base15_skin.gdshader"))
+	assert(a.face.material.get_shader_parameter("skin_texture") == a.appearance.skin_texture)
+	assert(b.face.material.get_shader_parameter("skin_texture") == b.appearance.skin_texture)
+	for actor in [a,b]:
+		assert(actor.skeleton.get_node("Body").material_override == actor.face.material)
+		var parts = actor.appearance.parts()
+		for label in parts:
+			assert(actor.skeleton.get_node(label).mesh == parts[label])
+	arena.charging = true
+	arena.charge = 0.6
+	assert(arena.player.face.expression == Appearance.FaceExpression.EFFORT)
+	arena.charge = 1.0
+	assert(arena.player.face.pose.mouth_shape == Appearance.Mouth.WIDE)
+	arena.charging = false
+	assert(arena.player.face.pose.mouth_override == -1)
 	b.face.set_expression(1)
 	await create_timer(0.05).timeout
 	await capture("face-neutral-blink")
@@ -220,12 +235,29 @@ func run():
 	assert(a.face.expression == 3, "Blink must restore focus")
 	a.focus_changed.emit(false)
 	a.face.blink()
-	assert(a.face.expression == 1 and b.face.expression == 0)
+	assert(a.face.material.get_shader_parameter("blinking"))
+	assert(not b.face.material.get_shader_parameter("blinking"))
+	assert(a.face.expression == 0 and b.face.expression == 0)
 	await create_timer(0.16).timeout
+	assert(not a.face.material.get_shader_parameter("blinking"))
 	assert(a.face.expression == 0)
 	await check_extended(a, b)
-	await check_japanese(arena, a, b)
-	await check_female(arena, a, b)
+	# The legacy clothing swap tests require matching texture layouts.
+	var legacy = arena.Actor.new()
+	legacy.arena = arena
+	legacy.appearance = preload("res://assets/characters/appearances/indian_male.tres")
+	arena.add_child(legacy)
+	legacy.position = a.position
+	legacy.set_physics_process(false)
+	legacy.face.automatic_blink = false
+	legacy.face.blink_timer.stop()
+	legacy.animator.advance(0.0)
+	legacy.animator.pause()
+	a.hide()
+	await check_japanese(arena, legacy, b)
+	await check_female(arena, legacy, b)
+	legacy.free()
+	a.show()
 	a.face.set_mouth(Appearance.Mouth.OPEN)
 	a.take_hit(true)
 	assert(a.face.expression == 2)
@@ -250,7 +282,7 @@ func run():
 	extra.hide()
 	assert(extra.face.material.get_shader_parameter("expression_frame") == variant.focused_frame)
 	assert(b.appearance.neutral_frame == 0, "Preset changes cannot mutate shared defaults")
-	assert(extra.face.material.get_shader_parameter("clean_face_texture") == b.face.material.get_shader_parameter("clean_face_texture") )
+	assert(extra.face.material.get_shader_parameter("clean_face_texture") == a.face.material.get_shader_parameter("clean_face_texture"))
 	print("PASS: independent expressions, shared assets, blink recovery, impact priority and death")
 	arena.queue_free()
 	await create_timer(0.2).timeout

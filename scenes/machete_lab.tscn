@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://baqv8tthiftg"]
+
+[ext_resource type="Script" path="res://scripts/prototypes/machete/machete_lab.gd" id="1"]
+
+[node name="MacheteLab" type="Node3D" unique_id=197465399]
+script = ExtResource("1")

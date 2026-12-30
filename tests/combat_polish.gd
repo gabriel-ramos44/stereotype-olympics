@@ -4,6 +4,7 @@ func _initialize():
 func run():
 	seed(51)
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await create_timer(0.3).timeout
 	arena.opponent.set_physics_process(false)

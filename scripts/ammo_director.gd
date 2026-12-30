@@ -50,7 +50,7 @@ func choose(pickup: Area3D) -> bool:
 	return true
 
 func _physics_process(delta: float) -> void:
-	if arena.finished:
+	if arena.finished or arena.countdown_left > 0:
 		return
 	elapsed += delta
 	if not initialized:

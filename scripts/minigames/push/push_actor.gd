@@ -72,21 +72,36 @@ func _ready() -> void:
 	standing_shape = CapsuleShape3D.new()
 	standing_shape.radius = 0.35
 	standing_shape.height = 1.78
-	visual = MODEL.instantiate()
+	const ModularLook = preload("res://scripts/characters/base15_appearance.gd")
+	var modular := appearance is ModularLook
+	face = preload("res://scripts/characters/character_face.gd").new()
+	face.actor = self
+	face.appearance = appearance
+	if modular:
+		visual = preload("res://assets/characters/base15.scn").instantiate()
+		visual.external_animation = true
+		visual.appearance = appearance
+		visual.face = face
+	else:
+		visual = MODEL.instantiate()
 	visual.scale = Vector3.ONE * 0.48
 	add_child(visual)
 	animator = visual.find_child("AnimationPlayer", true, false)
 	if library == null:
+		var donor := MODEL.instantiate() if modular else visual
+		var source: AnimationPlayer = donor.find_child("AnimationPlayer",true,false)
 		library = AnimationLibrary.new()
 		var clips := ["Idle", "Sprint", "Crouch Idle", "Jump Start", "Jump", "Jump Land", "Ninja Jump Start", "Ninja Jump Idle"]
 		for prefix in ["Walk", "Jog", "Crouch"]:
 			for direction in ["Forward", "Forward Right", "Right", "Backward Right", "Backward", "Backward Left", "Left", "Forward Left"]:
 				clips.append(prefix + " " + direction)
 		for key: String in clips:
-			var animation := animator.get_animation(key).duplicate() as Animation
+			var animation := source.get_animation(key).duplicate() as Animation
 			animation.loop_mode = Animation.LOOP_LINEAR if key.begins_with("Walk") or key.begins_with("Jog") or key.begins_with("Crouch") or key in ["Idle", "Sprint", "Jump", "Ninja Jump Idle"] else Animation.LOOP_NONE
 			library.add_animation(key, animation)
-		preload("res://scripts/minigames/push/push_fall_animations.gd").add_to(library, animator)
+		FallAnimations.add_to(library, source)
+		if modular:
+			donor.free()
 	for key in animator.get_animation_library_list():
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
@@ -94,10 +109,8 @@ func _ready() -> void:
 	push_pose = preload("res://scripts/minigames/push/push_pose.gd").new()
 	push_pose.actor = self
 	skeleton.add_child(push_pose)
-	face = preload("res://scripts/characters/character_face.gd").new()
-	face.actor = self
-	face.appearance = appearance
-	add_child(face)
+	if not modular:
+		add_child(face)
 	grab = preload("res://scripts/minigames/push/grab_action.gd").new()
 	grab.actor = self
 	add_child(grab)

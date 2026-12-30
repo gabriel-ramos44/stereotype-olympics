@@ -1,0 +1,5 @@
+{
+  "profile":"whole_explorer", "textiles":{"shirt":1,"pants":3}, "hair":"side_part", "hair_tint":"bc5023", "hair_material":{"root_color":"662e1b","tip_color":"dd7736","shine_color":"ffccab","gloss_strength":0.38},
+  "paint":"explorer15", "catalog":"australian_outback",
+  "concept":"docs/visual/australian-outback-a-pose.png"
+}

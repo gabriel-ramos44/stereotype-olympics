@@ -15,7 +15,10 @@ if (-not $GodotPath) {
 }
 $GodotPath = (Resolve-Path -LiteralPath $GodotPath).Path
 $rendered = @('ui','faces','movement','mobility','pickup_visual','combat_polish','blockout','courtyard_art','india_haze','subway_visual','push_visual','grab_visual','street_visual','street_crash_visual','street_vehicle_render','street_route_visual','street_dressing')
-$rendered += @('bhop_visual', 'ocean_visual')
+$rendered += @('kangaroo_visual', 'kangaroo_course_visual', 'kangaroo_performance', 'kangaroo_circuit_visual', 'kangaroo_water_performance')
+$rendered += @('kangaroo_circuit_performance')
+$rendered += @('catalog_visual')
+$rendered += @('outfit_regions')
 $allTests = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'tests') -Filter '*.gd' | Sort-Object BaseName | Select-Object -ExpandProperty BaseName)
 if ($Tests.Count -eq 0) {
     $Tests = if ($Headless) { @($allTests | Where-Object { $_ -notin $rendered }) } else { $allTests }
@@ -49,7 +52,7 @@ foreach ($name in $Tests) {
     $stdout = Join-Path $projectRoot "tests/run-$logName.stdout.log"
     $stderr = Join-Path $projectRoot "tests/run-$logName.stderr.log"
     $arguments = @('--path', ('"' + $projectRoot + '"'), '--script', ('"res://tests/' + $name + '.gd"'))
-    if ($Headless -or $name -notin $rendered) { $arguments = @('--headless') + $arguments }
+    if ($Headless -or ($name -notin $rendered -and $name -ne 'knife_step')) { $arguments = @('--headless') + $arguments }
     $process = Start-Process -FilePath $GodotPath -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     try {
         $clock = [Diagnostics.Stopwatch]::StartNew()

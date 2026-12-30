@@ -3,6 +3,14 @@ extends Node3D
 const Actor = preload("res://scripts/actor.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 signal round_ended(won: bool)
+signal impact_occurred(point: Vector3, normal: Vector3, target: Object)
+signal pause_changed(value: bool)
+var match_paused := false
+@export_range(0, 5) var countdown_seconds := 3
+@export_range(10, 600) var round_duration := 90
+var countdown_left := 0.0
+var time_left := 0.0
+var clock_replica := false
 var environment_builder: Node3D
 var effects: Node3D
 @export_range(1, 3) var team_size := 1
@@ -15,7 +23,13 @@ var shake_remaining := 0.0
 var camera_height := 1.65
 var yaw := -PI / 2.0
 var pitch := -0.12
-var charge := 0.0
+var charge := 0.0:
+	set(value):
+		var previous := effort_level(charge)
+		charge = value
+		var level := effort_level(value)
+		if charging and previous != level and is_instance_valid(player):
+			player.effort_changed.emit(level)
 var charging := false:
 	set(value):
 		if charging != value:
@@ -30,6 +44,8 @@ var hud: CanvasLayer
 
 
 func _ready() -> void:
+	countdown_left = countdown_seconds
+	time_left = round_duration
 	team_size = clampi(team_size, 1, 3)
 	setup_inputs()
 	environment_builder = preload("res://scenes/courtyard_blockout.tscn").instantiate()
@@ -39,13 +55,16 @@ func _ready() -> void:
 	for team in range(2):
 		for index in range(team_size):
 			var actor := Actor.new()
+			actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("india", team * team_size + index)
 			actor.name = "Team%dPlayer%d" % [team, index]
 			actor.team_id = team
-			actor.is_player = team == 0 and index == 0
+			actor.is_player = team * team_size + index == int(get_meta("local_slot", 0))
 			actor.arena = self
 			actor.position = environment_builder.get_spawn(team, 1 if team_size == 1 else index)
 			actors.append(actor)
 			add_child(actor)
+			actor.visual.rotation.y = PI*.5 if team == 0 else -PI*.5
+			environment_builder.light_actor(actor.skeleton, actor.face.material)
 			connect_actor(actor)
 			if actor.is_player:
 				player = actor
@@ -81,13 +100,15 @@ func setup_inputs() -> void:
 		InputMap.action_add_event(action, event)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
+	if has_meta("online"):
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			charging = false
+			set_match_paused(not match_paused)
+			return
 		if event.physical_keycode == KEY_R:
 			get_tree().reload_current_scene()
-	if finished or player.health <= 0:
+	if finished or player.health <= 0 or countdown_left > 0:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
@@ -105,6 +126,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			charging = false
 			cooldown = 0.95
 
+func set_match_paused(value: bool) -> void:
+	if finished or match_paused == value:
+		return
+	match_paused = value
+	charging = false
+	get_tree().paused = value
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
+	pause_changed.emit(value)
+
 func throw_velocity() -> Vector3:
 	# Always starts upward; charge changes both range and height.
 	var elevation := clampf(0.38 + pitch, 0.14, 1.1)
@@ -112,9 +142,25 @@ func throw_velocity() -> Vector3:
 	return direction * lerpf(9.0, 23.0, charge)
 
 func _physics_process(delta: float) -> void:
+	if not finished and not clock_replica:
+		if countdown_left > 0:
+			countdown_left = maxf(0, countdown_left - delta)
+		else:
+			# Elimination remains the win condition during overtime.
+			time_left -= delta
+	if not has_meta("online"):
+		advance_charge(delta)
+	update_camera(delta)
+
+func effort_level(amount: float) -> int:
+	return int(amount >= 0.55) + int(amount >= 0.90)
+
+func advance_charge(delta: float) -> void:
 	cooldown = maxf(0, cooldown - delta)
 	if charging:
 		charge = minf(1.0, charge + delta / 1.15)
+
+func update_camera(delta: float) -> void:
 	var target_height := 1.15 if player.body_shape.shape.height < 1.0 else 1.65
 	camera_height = lerpf(camera_height, target_height, 1.0 - exp(-10.0 * delta))
 	var pivot := player.position + Vector3.UP * camera_height
@@ -151,6 +197,7 @@ func spawn_projectile(origin: Vector3, initial: Vector3, owner_actor: Node3D) ->
 
 func impact(point: Vector3, normal: Vector3, target: Object) -> void:
 	effects.play(point, normal, target)
+	impact_occurred.emit(point, normal, target)
 
 func end_round(won: bool) -> void:
 	if finished:
@@ -173,7 +220,7 @@ func build_hud() -> void:
 
 func connect_actor(actor: CharacterBody3D) -> void:
 	actor.throw_released.connect(func(origin: Vector3, initial: Vector3): spawn_projectile(origin, initial, actor))
-	actor.throw_blocked.connect(impact)
+	actor.throw_blocked.connect(impact.bind(Vector3.UP, null))
 	actor.defeated.connect(func(): on_actor_defeated(actor))
 	if actor.is_player:
 		actor.hit_received.connect(func(head_hit: bool):

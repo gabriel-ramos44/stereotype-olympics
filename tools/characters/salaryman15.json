@@ -1,0 +1,6 @@
+{
+  "profile":"whole_suit", "paint":"salaryman15", "hair":"salaryman15",
+  "hair_tint":"30292a", "hair_material":{"root_color":"151112","tip_color":"493c38","shine_color":"cdbbae","gloss_strength":0.37},
+  "textiles":{"shirt":2,"pants":2},
+  "catalog":"japanese_suit", "concept":"docs/visual/japanese-salaryman-a-pose.png"
+}

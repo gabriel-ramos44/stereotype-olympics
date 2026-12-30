@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Stereotype Olympics — India Prototype"
-run/main_scene="res://scenes/india.tscn"
+run/main_scene="res://scenes/multiplayer.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -35,6 +35,10 @@ enabled=PackedStringArray("res://addons/phantom_camera/plugin.cfg")
 [filesystem]
 
 import/blender/enabled=false
+
+[network]
+
+room_server_address="127.0.0.1"
 
 [rendering]
 

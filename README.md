@@ -1,14 +1,12 @@
 # Stereotype Olympics — protótipo Índia
 
-Movimento acessível do canguru: `scenes/kangaroo_arcade.tscn` → **F6** para a plataforma plana. Segurar direção + Espaço encadeia saltos e ganha embalo, sem air strafe. O Ocean também usa este perfil por padrão; o laboratório `kangaroo_bhop.tscn` preserva Source para comparação.
+Para criar personagens, consulte o [fluxo de produção Base15](docs/CHARACTER_BASE15.md).
 
-Teste do mapa CS:S Ocean: `scenes/kangaroo_ocean.tscn` → **F6**. Estrutura neutra com colisão, sem lógica de entidades Source. Detalhes em [docs/BHOP_OCEAN.md](docs/BHOP_OCEAN.md).
-
-Laboratório de auto-bhop com montaria: abrir `scenes/kangaroo_bhop.tscn` e pressionar **F6**. Plataforma plana, física inspirada em servidores CS:Source, sem pista ou combate. Parâmetros, controles e limites em [docs/KANGAROO_BHOP.md](docs/KANGAROO_BHOP.md).
+Percurso original do canguru: abrir `scenes/kangaroo_course.tscn` e usar **F6**. Movimento arcade, 40 saltos em cinco trechos progressivos e câmera alternável com **V**. Detalhes em [docs/KANGAROO_COURSE.md](docs/KANGAROO_COURSE.md).
 
 Novo blockout de travessia: abrir `scenes/street_crossing.tscn` e pressionar **F6** para testar **Street Crossing**, com câmera isométrica fixa, personagens orientados pelo movimento, 47 metros de percurso em dois trechos de seis faixas, carros e scooters com modelos locais e ativação do trânsito por proximidade dos participantes e empurrão/pegada. Consulte [docs/STREET_CROSSING.md](docs/STREET_CROSSING.md).
 
-Abra `project.godot` na Godot 4.7.2 e pressione F6 na cena `scenes/india.tscn`, ou F5 para executar o projeto.
+Abra `project.godot` na Godot 4.7.2. F5 abre o menu de playtest multiplayer e prática offline. F6 na cena `scenes/india.tscn` inicia diretamente a modalidade da Índia. Veja [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) para criar uma sala e testar pela rede.
 
 Segundo minigame: abra `scenes/japan_subway.tscn` e pressione **F6** para testar **Candid Commute**, uma disputa de fotos de expressões engraçadas no vagão com um jogador local e até cinco bots. A Índia continua sendo a cena inicial. Controles, parâmetros e limites do protótipo em [docs/JAPAN_SUBWAY.md](docs/JAPAN_SUBWAY.md).
 
@@ -27,7 +25,7 @@ O medidor curvo aparece somente durante o carregamento; não há prévia da traj
 - `scripts/projectile.gd`: projétil cartunizado, integração balística e colisão contínua por movimento varrido.
 - `tests/smoke.gd`: validação de força, colisão com adversário, exclusão do lançador e vitória.
 
-Personagens: character-medium de `assets/reanimated-char` com a skin indian-male-1 preservada e animações Cinevva. Caminhada, jogging e agachamento em oito direções, sprint, salto/aterrissagem, Overhand Throw, Hit Chest, Death 01 e Celebration. Aceleração, frenagem e controle aéreo usam velocidades físicas; transições têm crossfade e a cadência acompanha a velocidade. O projétil é liberado 0,42 s após iniciar o arremesso; um impacto interrompe a preparação. Cenário atual: blockout estrutural neutro, sem ambientação e sem multiplayer. Os assets Kenney permanecem disponíveis para uma etapa posterior.
+Personagens: character-medium de `assets/reanimated-char` com a skin indian-male-1 preservada e animações Cinevva. Caminhada, jogging e agachamento em oito direções, sprint, salto/aterrissagem, Overhand Throw, Hit Chest, Death 01 e Celebration. Aceleração, frenagem e controle aéreo usam velocidades físicas; transições têm crossfade e a cadência acompanha a velocidade. O projétil é liberado 0,42 s após iniciar o arremesso; um impacto interrompe a preparação. A versão inicial usava um blockout estrutural neutro, sem ambientação. Os assets Kenney permanecem disponíveis para uma etapa posterior.
 
 O exemplo FPS fica preservado em `project-examples`, excluído da importação do projeto principal por `.gdignore`. O controle WASD/mouse e o salto seguem essa referência; o lançamento usa um projétil físico próprio em vez do raycast instantâneo do FPS. Licenças dos assets permanecem nas pastas originais.
 
@@ -108,9 +106,9 @@ Selection enforces at least 4 m from living players and 6 m from active/reserved
 `tests/dynamic_ammo.gd` checks candidate count, safe spacing/previews, activation exclusion, stable active pickups and refusal when every candidate is blocked. `tests/ammunition.gd` isolates fixed pickup lifecycle to test collection/consumption independently of the director. Supply fairness uses the fastest walking access cost among living members of each team; default tests still run as a duel.
 
 ## Team-ready rules (default remains 1v1)
-Set `team_size` on IndiaArena to 1–3; the default is 1. A value of 3 creates the local player plus two allied bots against three enemy bots, using the six scene markers. This is local simulation, not network multiplayer. `actors` is the roster; `living_actors(team)` provides team-aware queries. `opponent` remains an alias to the first enemy for existing duel tests, never the source of team rules.
+Set `team_size` on IndiaArena to 1–3; the default is 1. A value of 3 creates the local player plus two allied bots against three enemy bots, using the six scene markers. This setting also remains available in offline practice. `actors` is the roster; `living_actors(team)` provides team-aware queries. `opponent` remains an alias to the first enemy for existing duel tests, never the source of team rules.
 
-Every actor has `team_id`; `is_player` only identifies local input/HUD ownership. AI selects living enemies with line-of-sight preference and modest target persistence, responds to its chosen enemy's visible wind-up and gives nearby allies some space. Friendly fire is disabled: projectiles exclude teammates physically and damage intake verifies the source team. Defeated actors stop acting/collecting, lose body collision and retain their death animation. A team wins only after the opposing team has no living actors. Local death alone cancels charging and hides the crosshair but does not end a team round; the camera stays at the local body until the result. No respawn, spectator UI or networking has been added.
+Every actor has `team_id`; `is_player` only identifies local input/HUD ownership. AI selects living enemies with line-of-sight preference and modest target persistence, responds to its chosen enemy's visible wind-up and gives nearby allies some space. Friendly fire is disabled: projectiles exclude teammates physically and damage intake verifies the source team. Defeated actors stop acting/collecting, lose body collision and retain their death animation. A team wins only after the opposing team has no living actors. Local death alone cancels charging and hides the crosshair but does not end a team round; the camera stays at the local body until the result. Respawn and spectator UI remain future work.
 
 Supply safety checks every living participant. Each team's access cost is the shortest walking cost among its living members, so the same selection works for 1v1 and 3v3. Supply count/cycle stays unchanged pending six-player balance tests. `tests/teams.gd` verifies six actors, hostile targeting, a real projectile passing an ally, source filtering, team elimination, dead collision, local death with surviving allies and per-team supply costs.
 

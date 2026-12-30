@@ -1,0 +1,7 @@
+{
+  "profile":"whole_passenger","hair":"passenger15","paint":"passenger15",
+  "height":3.8,"width":1,"depth":1,"yaw":0,
+  "hair_tint":"422a30","hair_material":{"root_color":"21151d","tip_color":"553940","shine_color":"f1d1bd","gloss_strength":0.34},
+  "textiles":{"shirt":0,"pants":2},
+  "concept":"docs/visual/japanese-passenger-concept.png"
+}

@@ -1,5 +1,7 @@
 # Skins e roupas em camadas
 
+Para personagens novos com roupas em 3D, siga o [fluxo Base15](CHARACTER_BASE15.md). Esta página descreve o sistema anterior de camadas 2D.
+
 O modelo `assets/reanimated-char/character-medium.glb`, seu esqueleto e seus UVs não foram alterados. A composição é feita no mesmo shader e na mesma malha; acrescenta uma amostra de textura quando existe roupa, sem acrescentar um material ou chamada de desenho por peça.
 
 ## Arquivos preparados

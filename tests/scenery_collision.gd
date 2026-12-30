@@ -3,6 +3,7 @@ func _initialize():
 	call_deferred("run")
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await create_timer(0.1).timeout
 	arena.set_physics_process(false)

@@ -1,8 +1,10 @@
 extends CharacterBody3D
 
 const Appearance = preload("res://scripts/characters/character_appearance.gd")
+const Daylight = preload("res://scripts/characters/daylight_appearance.gd")
 
 const MODEL = preload("res://assets/reanimated-char/character-medium.glb")
+const BODY_MESH = preload("res://assets/characters/body.res")
 const MODEL_SCALE := 0.48
 const THROW_GRAVITY := preload("res://scripts/projectile.gd").GRAVITY
 var arena: Node3D
@@ -32,6 +34,8 @@ var pending_target := Vector3.ZERO
 var pending_flight_time := 0.0
 @export var appearance: Appearance = preload("res://assets/characters/appearances/indian_male.tres")
 signal focus_changed(value: bool)
+signal effort_changed(level: int)
+signal result_presented(won: bool)
 var face: Node
 var animator: AnimationPlayer
 var visual: Node3D
@@ -74,22 +78,43 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.9
 	add_child(shape)
-	visual = MODEL.instantiate()
+	face = preload("res://scripts/characters/character_face.gd").new()
+	face.actor = self
+	face.appearance = appearance
+	effort_changed.connect(face.on_effort)
+	result_presented.connect(face.on_result)
+	const ModularLook = preload("res://scripts/characters/base15_appearance.gd")
+	var modular := appearance is ModularLook
+	if modular:
+		visual = preload("res://assets/characters/base15.scn").instantiate()
+		visual.external_animation = true
+		visual.appearance = appearance
+		visual.face = face
+	else:
+		visual = MODEL.instantiate()
 	add_child(visual)
 	visual.scale = Vector3.ONE * MODEL_SCALE
 	skeleton = visual.find_child("Skeleton3D", true, false)
 	animator = visual.find_child("AnimationPlayer", true, false)
-	var library := preload("res://scripts/character_animations.gd").get_library(animator)
+	var library := preload("res://scripts/characters/base15_animation.gd").shared_clips() if modular else preload("res://scripts/character_animations.gd").get_library(animator, skeleton)
 	for key in animator.get_animation_library_list():
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
 	animator.mixer_applied.connect(apply_throw_stride)
 	hand_bone = skeleton.find_bone("RightHand")
-	face = preload("res://scripts/characters/character_face.gd").new()
-	face.actor = self
-	face.appearance = appearance
-	add_child(face)
+	if not modular:
+		apply_legacy_look()
 	play_clip("Idle")
+
+func apply_legacy_look() -> void:
+	add_child(face)
+	# The face identifies the original skin material before the mesh swap.
+	if appearance.portrait_outfit_mesh:
+		Daylight.apply(visual, skeleton, face.material, appearance)
+	else:
+		for body in skeleton.find_children("*", "MeshInstance3D", false, false):
+			if body.material_override == face.material:
+				body.mesh = BODY_MESH
 
 func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
 	animator.speed_scale = speed
@@ -99,7 +124,38 @@ func play_clip(clip: String, speed := 1.0, blend := 0.16) -> void:
 	elif not animator.is_playing():
 		animator.play(clip, blend)
 
+var network_controlled := false
+var net_move := Vector2.ZERO
+var net_yaw := 0.0
+var net_charging := false
+var net_held := 0
+var net_pressed := 0
+const NET_KEYS := {"jump": 1, "sprint": 2, "crouch": 4, "dodge_left": 8, "dodge_right": 16, "roll": 32}
+
+func human_controlled() -> bool:
+	return is_player or network_controlled
+
+func input_captured() -> bool:
+	return network_controlled or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+func movement_input() -> Vector2:
+	return net_move if network_controlled else Input.get_vector("left", "right", "forward", "back")
+
+func control_yaw() -> float:
+	return net_yaw if network_controlled else arena.yaw
+
+func control_charging() -> bool:
+	return net_charging if network_controlled else arena.charging
+
+func held(action: String) -> bool:
+	return bool(net_held & NET_KEYS[action]) if network_controlled else Input.is_action_pressed(action)
+
+func pressed(action: String) -> bool:
+	return bool(net_pressed & NET_KEYS[action]) if network_controlled else Input.is_action_just_pressed(action)
+
 func _physics_process(delta: float) -> void:
+	if arena.countdown_left > 0:
+		return
 	if arena.finished or health <= 0:
 		throw_delay = -1.0
 		return
@@ -132,36 +188,36 @@ func _physics_process(delta: float) -> void:
 	coyote_time = 0.10 if grounded else maxf(0, coyote_time - delta)
 	jump_buffer = maxf(0, jump_buffer - delta)
 	var desired := Vector3.ZERO
-	var facing: float = arena.yaw + PI if is_player else visual.rotation.y
-	if not is_player and is_instance_valid(ai_controller.target_actor):
+	var facing: float = control_yaw() + PI if human_controlled() else visual.rotation.y
+	if not human_controlled() and is_instance_valid(ai_controller.target_actor):
 		var target_position: Vector3 = ai_controller.target_actor.position
 		facing = atan2(target_position.x - position.x, target_position.z - position.z)
 	var jumping := false
-	if is_player:
-		var input := Input.get_vector("left", "right", "forward", "back") if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Vector2.ZERO
-		var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		if captured and Input.is_action_just_pressed("jump"):
+	if human_controlled():
+		var input := movement_input() if input_captured() else Vector2.ZERO
+		var captured := input_captured()
+		if captured and pressed("jump"):
 			jump_buffer = 0.12
-		if captured and grounded and mobility_cooldown <= 0 and can_act() and not arena.charging:
-			if Input.is_action_just_pressed("dodge_left") or Input.is_action_just_pressed("dodge_right"):
-				var side := -1.0 if Input.is_action_just_pressed("dodge_left") else 1.0
-				start_mobility("Dodge Left" if side < 0 else "Dodge Right", Basis(Vector3.UP, arena.yaw) * Vector3(side, 0, 0), 0.38)
+		if captured and grounded and mobility_cooldown <= 0 and can_act() and not control_charging():
+			if pressed("dodge_left") or pressed("dodge_right"):
+				var side := -1.0 if pressed("dodge_left") else 1.0
+				start_mobility("Dodge Left" if side < 0 else "Dodge Right", Basis(Vector3.UP, control_yaw()) * Vector3(side, 0, 0), 0.38)
 				process_mobility(delta)
 				return
-			if Input.is_action_just_pressed("roll"):
+			if pressed("roll"):
 				var direction := Vector3(input.x, 0, input.y) if input.length() > 0.1 else Vector3(0, 0, 1)
-				start_mobility("Roll", Basis(Vector3.UP, arena.yaw) * direction.normalized(), 0.62)
+				start_mobility("Roll", Basis(Vector3.UP, control_yaw()) * direction.normalized(), 0.62)
 				process_mobility(delta)
 				return
-			if Input.is_action_just_pressed("crouch") and Input.is_action_pressed("sprint") and input.y < -0.5 and Vector2(velocity.x, velocity.z).length() > 6.0:
+			if pressed("crouch") and held("sprint") and input.y < -0.5 and Vector2(velocity.x, velocity.z).length() > 6.0:
 				start_mobility("Slide", Vector3(velocity.x, 0, velocity.z).normalized(), 0.78)
 				process_mobility(delta)
 				return
-		crouching = (captured and Input.is_action_pressed("crouch") and grounded) or not can_stand()
+		crouching = (captured and held("crouch") and grounded) or not can_stand()
 		set_low_profile(crouching)
-		sprinting = Input.is_action_pressed("sprint") and input.y < -0.5 and not crouching and not arena.charging and action_time <= 0
-		var speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if arena.charging else 5.0))
-		desired = Basis(Vector3.UP, arena.yaw) * Vector3(input.x, 0, input.y) * speed
+		sprinting = held("sprint") and input.y < -0.5 and not crouching and not control_charging() and action_time <= 0
+		var speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if control_charging() else 5.0))
+		desired = Basis(Vector3.UP, control_yaw()) * Vector3(input.x, 0, input.y) * speed
 		if coyote_time > 0 and jump_buffer > 0 and not crouching and (action_time <= 0 or current_clip == "Jump Land"):
 			velocity.y = 7.0
 			jumping = true
@@ -285,7 +341,7 @@ func take_hit(head_hit := false) -> void:
 	else:
 		mobility = ""
 		throw_delay = -1.0
-		focus_changed.emit(is_player and arena.charging)
+		focus_changed.emit(human_controlled() and control_charging())
 		action_time = 0.35
 		play_clip("Hit Head" if head_hit else "Hit Chest", 1.5, 0.06)
 
@@ -293,6 +349,7 @@ func finish_round(won: bool) -> void:
 	focus_changed.emit(false)
 	if health <= 0:
 		return
+	result_presented.emit(won)
 	mobility = ""
 	throw_delay = -1.0
 	velocity = Vector3.ZERO
@@ -326,12 +383,12 @@ func process_mobility(delta: float) -> void:
 	var foot_contact := 0.64 if rolling else 1.0
 	if mobility != "Slide" and progress > recovery_start:
 		var recovery_velocity := Vector3.ZERO
-		if is_player and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			var input := Input.get_vector("left", "right", "forward", "back")
-			crouching = Input.is_action_pressed("crouch") or not can_stand()
-			sprinting = Input.is_action_pressed("sprint") and input.y < -0.5 and not crouching and not arena.charging
-			var recovery_speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if arena.charging else 5.0))
-			recovery_velocity = Basis(Vector3.UP, arena.yaw) * Vector3(input.x, 0, input.y) * recovery_speed
+		if human_controlled() and input_captured():
+			var input := movement_input()
+			crouching = held("crouch") or not can_stand()
+			sprinting = held("sprint") and input.y < -0.5 and not crouching and not control_charging()
+			var recovery_speed := 2.2 if crouching else (8.5 if sprinting else (3.0 if control_charging() else 5.0))
+			recovery_velocity = Basis(Vector3.UP, control_yaw()) * Vector3(input.x, 0, input.y) * recovery_speed
 		horizontal = horizontal.lerp(recovery_velocity, smoothstep(recovery_start, foot_contact, progress))
 		if rolling and progress >= foot_contact:
 			update_locomotion(0.08, recovery_velocity)
@@ -351,7 +408,7 @@ func process_mobility(delta: float) -> void:
 	if mobility_time <= 0 or blocked:
 		var was_slide := mobility == "Slide"
 		mobility = ""
-		crouching = not can_stand() or (is_player and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("crouch"))
+		crouching = not can_stand() or (human_controlled() and input_captured() and held("crouch"))
 		set_low_profile(crouching)
 		if was_slide and not crouching and is_on_floor():
 			play_clip("Slide Exit", 2.5, 0.08)
@@ -382,7 +439,7 @@ func get_throw_origin() -> Vector3:
 	var origin := global_position + Vector3.UP * (0.8 if crouching else 1.35)
 	if hand >= 0:
 		origin = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
-	var forward: Vector3 = Vector3(-sin(arena.yaw), 0, -cos(arena.yaw)) if is_player else visual.basis.z.normalized()
+	var forward: Vector3 = Vector3(-sin(control_yaw()), 0, -cos(control_yaw())) if human_controlled() else visual.basis.z.normalized()
 	return origin + forward * 0.28
 
 func receive_projectile(point: Vector3, source: Node3D = null) -> void:

@@ -15,6 +15,7 @@ func screenshot(label: String) -> void:
 	root.get_texture().get_image().save_png("res://tests/" + label + ".png")
 func run() -> void:
 	arena = load("res://scenes/india.tscn").instantiate()
+	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await wait_frames(20)
 	player = arena.player
@@ -124,5 +125,7 @@ func run() -> void:
 	assert(player.health == 2)
 	assert(player.mobility.is_empty())
 	print("PASS: dodge distance, cooldown, roll, slide, capsule clearance, wall collision, hit interruption")
+	arena.queue_free()
+	await create_timer(0.35).timeout
 	print("TEST_RESULT: PASS")
 	quit(0)

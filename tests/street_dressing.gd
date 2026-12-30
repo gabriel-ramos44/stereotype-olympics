@@ -15,14 +15,32 @@ func run() -> void:
 	var dressing: Node3D = arena.find_child("StreetDressing", true, false)
 	assert(dressing != null and dressing.has_node("MarketArrival") and dressing.has_node("StartingShops"))
 	assert(dressing.find_children("*", "MultiMeshInstance3D", true, false).size() > 0, "Repeated architectural details must be batched")
-	assert(dressing.find_children("*", "CollisionShape3D", true, false).is_empty(), "Street decoration must not introduce gameplay obstacles")
+	assert(dressing.physics.bodies.size() > 0, "Small props must have movable bodies")
+	var loose: RigidBody3D = dressing.physics.bodies[0]
+	var cups := loose.get_node("Details_tube") as MultiMeshInstance3D
+	assert(cups.multimesh.instance_count == 8)
+	var table_offset := loose.to_local(cups.global_position)
+	var prop_home: Vector3 = loose.global_position
+	loose.apply_central_impulse(Vector3(4, 2, 0) * loose.mass)
+	for tick in 12:
+		await physics_frame
+	assert(loose.global_position.distance_to(prop_home) > 0.1, "Loose props must move under impulse")
+	assert(loose.to_local(cups.global_position).is_equal_approx(table_offset), "Drinks follow the table")
+	dressing.physics.reset()
+	assert(loose.global_position.is_equal_approx(prop_home), "Round reset restores the prop")
 	var textured_ground := 0
+	var curbs := 0
 	for mesh in arena.find_children("*", "MeshInstance3D", true, false):
 		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == preload("res://scripts/minigames/street/street_ground.gdshader"):
-			textured_ground += 1
+			if mesh.material_override.get_shader_parameter("curb"):
+				curbs += 1
+				assert(mesh.material_override == preload("res://scripts/minigames/street/street_ground.gd").material("curb"))
+			else:
+				textured_ground += 1
 			var texture: Texture2D = mesh.material_override.get_shader_parameter("albedo_map")
 			assert(texture != null and texture.get_width() == 1024 and texture.get_height() == 1024)
 	assert(textured_ground == 6, "Road, both sidewalks, both medians and the connecting sidewalk must all be textured")
+	assert(curbs == 2 * arena.section_count, "Both edges of each avenue use the shared curb material")
 	for z in [10.0, -36.7]:
 		for actor in arena.actors:
 			actor.position.z = z

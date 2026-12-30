@@ -10,6 +10,41 @@ func run():
 		actor.set_physics_process(false)
 	arena.get_node("AmmoDirector").set_physics_process(false)
 	var art = arena.environment_builder.get_node("CourtyardArt")
+	var gi: LightmapGI = arena.environment_builder.get_node("CourtyardGI")
+	var baked := gi.light_data
+	assert(baked.get_user_count() == 17 and baked.lightmap_textures.size() == 1)
+	for i in baked.get_user_count():
+		var receiver: MeshInstance3D = gi.get_node(baked.get_user_path(i))
+		assert(receiver.mesh.add_uv2 and receiver.gi_mode == GeometryInstance3D.GI_MODE_STATIC)
+	await RenderingServer.frame_post_draw
+	var lit := root.get_texture().get_image()
+	gi.light_data = null
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var unlit := root.get_texture().get_image()
+	var changed := 0
+	for y in range(12,20):
+		for x in range(5,19):
+			var px := Vector2i(lit.get_width()*x/24,lit.get_height()*y/24)
+			if absf(lit.get_pixelv(px).get_luminance()-unlit.get_pixelv(px).get_luminance()) > .012:
+				changed += 1
+	assert(changed > 10, "Lightmap must affect the rendered court")
+	gi.light_data = baked
+	print("PASS: rendered courtyard lightmap, changed samples: ",changed)
+	var crates: Array[Node] = art.find_children("TimberCrate","MeshInstance3D",true,false)
+	assert(crates.size() == 6)
+	var crate_meshes := {}
+	for crate in crates:
+		var cover = arena.environment_builder.get_node(str(crate.get_parent().name).trim_suffix("Dressing"))
+		var size: Vector3 = cover.get_node("Collision").shape.size
+		var bounds: AABB = crate.get_aabb()
+		assert(bounds.get_center().length() < .02)
+		assert((bounds.size-size).abs().length() < .16, "Crate trim must stay close to the solid cover")
+		if crate_meshes.has(size):
+			assert(crate_meshes[size] == crate.mesh)
+		crate_meshes[size] = crate.mesh
+	assert(art.find_children("Frontage","MeshInstance3D",true,false).size() == 24)
+	assert(art.find_children("CeramicBorder","MeshInstance3D",true,false).size() == 10)
 	assert(not art.find_children("ArchitectureCollision", "StaticBody3D", true, false).is_empty(), "Architecture needs collision")
 	var backdrop = art.get_node("CityBackdrop")
 	assert(backdrop.find_children("*", "CollisionObject3D", true, false).is_empty(), "Remote city must not add gameplay blockers")
@@ -17,6 +52,7 @@ func run():
 		assert(batch.mesh.get_surface_count() > 0 and batch.mesh.get_aabb().size.length() > 50, "Backdrop geometry must survive scene serialization")
 		assert(batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var caps: Array[Node] = art.find_children("WallCoping", "MeshInstance3D", true, false)
+	assert(caps.size() == 10)
 	for cap in caps:
 		var bounds: AABB = cap.global_transform * cap.get_aabb()
 		var wall = arena.environment_builder.get_node(str(cap.get_parent().name).trim_suffix("Dressing"))

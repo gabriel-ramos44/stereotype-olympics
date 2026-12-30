@@ -7,6 +7,8 @@ var thrower: Node3D
 var age := 0.0
 var visual: Node3D
 const GRAVITY := 18.0
+static var shared_shape: SphereShape3D
+static var shared_material: StandardMaterial3D
 
 func _ready() -> void:
 	collision_layer = 4
@@ -15,14 +17,15 @@ func _ready() -> void:
 		if actor.team_id == thrower.team_id:
 			add_collision_exception_with(actor)
 	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = 0.20
-	shape.shape = sphere
+	if shared_shape == null:
+		shared_shape = SphereShape3D.new()
+		shared_shape.radius = 0.20
+		shared_material = StandardMaterial3D.new()
+		shared_material.albedo_color = Color("754329")
+		shared_material.roughness = 0.92
+	shape.shape = shared_shape
 	add_child(shape)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("754329")
-	material.roughness = 0.92
-	visual = preload("res://scripts/projectile_visual.gd").create(material)
+	visual = preload("res://scripts/projectile_visual.gd").create(shared_material)
 	add_child(visual)
 
 func _physics_process(delta: float) -> void:

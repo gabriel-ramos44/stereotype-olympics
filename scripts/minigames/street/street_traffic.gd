@@ -18,7 +18,7 @@ var previous_positions := {}
 var frame_starts := {}
 var frame_ends := {}
 @export var traffic_seed := 0
-@export var rider_appearance: Resource = preload("res://assets/characters/appearances/indian_male.tres")
+@export var rider_appearance: Resource
 var round_rng := RandomNumberGenerator.new()
 var round_seed := 0
 @export var lane_changes_enabled := true
@@ -26,6 +26,8 @@ var lane_changes: RefCounted
 var scooter_packs: RefCounted
 
 func _ready() -> void:
+	if rider_appearance == null:
+		rider_appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("street_crossing", 0, "scooter_rider")
 	process_physics_priority = 5
 	for index in LANES.size():
 		LANES[index] += z_offset
