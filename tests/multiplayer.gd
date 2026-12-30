@@ -35,6 +35,7 @@ func run() -> void:
 			await physics_frame
 			assert(guest.photos == 1)
 		elif game == 1:
+			authority.arena.countdown_left = 0.0
 			for tick in 10:
 				authority.receive_input(3, Vector2.ZERO, PI / 2.0, 0, 64)
 				await physics_frame
@@ -43,6 +44,8 @@ func run() -> void:
 				await physics_frame
 			assert(guest.ammo == 3)
 		else:
+			if game in [2, 3] and authority.arena.race:
+				authority.arena.race.countdown = 0.0
 			var before := guest.position
 			for tick in 30:
 				authority.receive_input(3, Vector2(0, -1), 0.0, 0.0, 1 if game in [2, 3] else 0)

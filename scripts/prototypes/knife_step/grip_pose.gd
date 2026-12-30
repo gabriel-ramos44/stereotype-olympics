@@ -22,7 +22,7 @@ func _ready() -> void:
 	# Offset in rig units, toward the inside of the curled fingers.
 	palm_offset = knuckle * 0.95 + Vector3(0, 0, -0.055)
 	if sword_fingers.is_empty():
-		var source := preload("res://assets/reanimated-char/character-medium.glb").instantiate()
+		var source := preload("res://assets/characters/animation_rig.scn").instantiate()
 		var animator: AnimationPlayer = source.find_child("AnimationPlayer", true, false)
 		var clip := animator.get_animation("Sword Idle")
 		for track in clip.get_track_count():

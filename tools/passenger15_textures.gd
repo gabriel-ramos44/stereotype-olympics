@@ -14,6 +14,7 @@ func apply(outfit: Appearance, base: Array) -> void:
 	identity.eye_scale = Vector2(1.05,0.88)
 	identity.eye_tilt_degrees = 8
 	identity.brow_thickness = 0.88
+	identity.neutral_brow = PackedInt32Array([17,10,13])
 	bake_skin(outfit,base,identity)
 	outfit.shirt = garment(outfit.shirt,"shirt",1024)
 	outfit.shorts = garment(outfit.shorts,"pants",1024)

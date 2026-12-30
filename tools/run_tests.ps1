@@ -54,6 +54,8 @@ foreach ($name in $Tests) {
     $arguments = @('--path', ('"' + $projectRoot + '"'), '--script', ('"res://tests/' + $name + '.gd"'))
     if ($Headless -or ($name -notin $rendered -and $name -ne 'knife_step')) { $arguments = @('--headless') + $arguments }
     $process = Start-Process -FilePath $GodotPath -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    # Windows PowerShell 5.1 only reports ExitCode when the handle was read while running.
+    $null = $process.Handle
     try {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $reason = ''

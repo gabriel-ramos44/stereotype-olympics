@@ -10,3 +10,5 @@ extends Resource
 @export var mouth_scale := Vector2.ONE
 @export var markings: Texture2D
 @export_range(0.4,2.0) var brow_thickness := 1.0
+## Optional resting brow heights: outer end, middle, inner end. Larger is lower.
+@export var neutral_brow := PackedInt32Array()

@@ -18,8 +18,9 @@ Para configurar paletas, a seleção 3×3 e a prévia das variantes, consulte [V
 Nacionalidade pertence ao conteúdo visual, não ao controle ou à equipe.
 `is_player` continua indicando controle local; `team_id` indica aliança.
 Os slots alternam deterministicamente pelo elenco e mantêm a aparência no replay.
-No metrô, a passageira feminina permanece NPC; sua aparência também fica registrada
-como disponível para futuros elencos jogáveis.
+No metrô, a passageira feminina permanece NPC e usa a versão Base15, registrada em
+`variant_sets` como `japanese_passenger`. A aparência antiga, `japanese_female`, continua
+no catálogo como disponível para futuros elencos jogáveis.
 
 Índia: identidade original e astro de Bollywood; roupa branca/verde e kurta
 laranja com bordado dourado. Japão: funcionário de terno, camisa social e passageira

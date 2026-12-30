@@ -44,7 +44,7 @@ func _ready() -> void:
 	add_child(rider)
 	var animator: AnimationPlayer = rider.find_child("AnimationPlayer", true, false)
 	if not seated:
-		var source := preload("res://assets/reanimated-char/character-medium.glb").instantiate()
+		var source := preload("res://assets/characters/animation_rig.scn").instantiate()
 		var driving: Animation = source.get_node("AnimationPlayer").get_animation("Driving").duplicate()
 		preload("res://scripts/character_animations.gd").limit_finger_curl(driving,source.get_node("Scene/Root/Skeleton3D"))
 		seated = AnimationLibrary.new()

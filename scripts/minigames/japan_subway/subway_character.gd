@@ -58,7 +58,7 @@ func _ready() -> void:
 	add_child(visual)
 	animator = visual.find_child("AnimationPlayer", true, false)
 	skeleton = visual.find_child("Skeleton3D", true, false)
-	var library := AnimationSet.for_base15(MODEL, animator, skeleton) if modular else AnimationSet.get_library(animator, skeleton)
+	var library := AnimationSet.for_base15(preload("res://assets/characters/animation_rig.scn"), animator, skeleton) if modular else AnimationSet.get_library(animator, skeleton)
 	for key in animator.get_animation_library_list():
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)

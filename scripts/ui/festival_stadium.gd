@@ -244,7 +244,7 @@ func bunting() -> void:
 
 func athletes() -> PackedVector4Array:
 	var footprints := PackedVector4Array()
-	var source := Actor.MODEL.instantiate()
+	var source := preload("res://assets/characters/animation_rig.scn").instantiate()
 	var player: AnimationPlayer = source.find_child("AnimationPlayer", true, false)
 	var suited := preload("res://assets/characters/salaryman15.tscn").instantiate()
 	suited.position = STARTS[0]

@@ -22,6 +22,10 @@ static func configure(look: Resource, identity: Identity) -> void:
 		[11,16,22,5,8],[14,4,12,0,0],[10,19,26,4,20],[12,1,9,10,0],
 		[23,16,10,7,-9],[10,22,24,2,12],[18,1,7,11,-8],
 		[21,15,15,3,-6],[14,2,11,0,0],[25,21,12,0,0]]
+	if identity.neutral_brow.size()==3:
+		for frame in [0,1]:
+			for i in 3:
+				poses[frame][i] = identity.neutral_brow[i]
 	var eyes: Array[String] = []
 	var brows: Array[String] = []
 	for i in poses.size():

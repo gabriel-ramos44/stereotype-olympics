@@ -1,6 +1,6 @@
 extends Node3D
 ## Share the same immutable clips as the current match characters.
-const Model = preload("res://assets/reanimated-char/character-medium.glb")
+const Model = preload("res://assets/characters/animation_rig.scn")
 const Clips = preload("res://scripts/character_animations.gd")
 const Appearance = preload("res://scripts/characters/base15_appearance.gd")
 @export var appearance: Appearance

@@ -120,7 +120,7 @@ func _ready() -> void:
 			channel.unit_size = 2.0
 			add_child(channel)
 	if guard_library == null:
-		var model := preload("res://assets/reanimated-char/character-medium.glb").instantiate()
+		var model := preload("res://assets/characters/animation_rig.scn").instantiate()
 		var animator: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 		var guard := animator.get_animation("Sword Idle").duplicate() as Animation
 		guard.loop_mode = Animation.LOOP_LINEAR

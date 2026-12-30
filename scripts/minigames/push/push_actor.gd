@@ -88,7 +88,7 @@ func _ready() -> void:
 	add_child(visual)
 	animator = visual.find_child("AnimationPlayer", true, false)
 	if library == null:
-		var donor := MODEL.instantiate() if modular else visual
+		var donor: Node = preload("res://assets/characters/animation_rig.scn").instantiate() if modular else visual
 		var source: AnimationPlayer = donor.find_child("AnimationPlayer",true,false)
 		library = AnimationLibrary.new()
 		var clips := ["Idle", "Sprint", "Crouch Idle", "Jump Start", "Jump", "Jump Land", "Ninja Jump Start", "Ninja Jump Idle"]

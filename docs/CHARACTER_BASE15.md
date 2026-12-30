@@ -95,6 +95,8 @@ Cada combinação de roupa, corpo recortado e oclusão é preparada em conjunto.
 - Mantenha a influência dos braços fora da gola com `Shell.steady`. Barras longas acompanham a pelve com `weights.hip_blend`.
 - A pele do GLB fica em `limbs`. O pintor chama `bake_limbs` depois de `bake_skin` para gerar `limb_texture`. As mãos usam o mesmo material do rosto e recebem a mesma luz.
 - Remova a pele da Base15 escondida sob a roupa, sem cortar acima de Y 2,50 nas laterais, para não abrir a mandíbula. Os vértices, UVs e pesos restantes do corpo não mudam.
+- As 360 animações Cinevva e o esqueleto original ficam em `assets/characters/animation_rig.scn`, gerado por [build_animation_rig.gd](../tools/build_animation_rig.gd). Personagens Base15 devem ler as animações desse arquivo. O modelo antigo `character-medium.glb` continua necessário para as aparências que ainda não migraram e para algumas ferramentas.
+- Para mudar só a sobrancelha do rosto neutro de um personagem, definir `neutral_brow` na identidade facial (ponta externa, meio e ponta interna; valores maiores ficam mais baixos). A passageira usa esse ajuste para parecer calma ao ler.
 - Limite aceito: com a perna erguida, a coxa pode passar pela frente de casacos e túnicas. Não corrigir com simulação de tecido. O efeito quase não aparece na câmera do jogo e realismo extremo não é o objetivo.
 - Para testar sem substituir o personagem atual, crie uma receita com outro ID e aponte `source` para o GLB existente.
 
