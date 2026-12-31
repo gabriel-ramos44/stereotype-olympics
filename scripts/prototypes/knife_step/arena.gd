@@ -1,9 +1,11 @@
 extends Node3D
 const Actor = preload("res://scripts/prototypes/knife_step/fighter.gd")
 const Weapon = preload("res://scripts/prototypes/knife_step/knife.gd")
+const Catalog = preload("res://scripts/characters/character_catalog.gd")
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 var actors: Array[CharacterBody3D] = []
 var player: CharacterBody3D
+var appearance_rng := RandomNumberGenerator.new()
 const Bot = preload("res://scripts/prototypes/knife_step/bot.gd")
 @export_range(2, 6) var participants := 6
 const Layout = preload("res://scripts/prototypes/knife_step/blockout.gd")
@@ -42,9 +44,10 @@ func _ready() -> void:
 	add_child(overview)
 	overview.position.y = 25
 	overview.rotation.x = -PI / 2
+	var roster := draw_roster()
 	for team in participants:
 		var actor := Actor.new()
-		actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("knife_step", team)
+		actor.appearance = roster[team]
 		actor.team_id = team
 		actor.is_player = team == 0
 		add_child(actor)
@@ -136,8 +139,22 @@ func show_menu() -> void:
 	else:
 		button.grab_focus()
 
+func draw_roster() -> Array[Catalog.Appearance]:
+	return Catalog.varied_roster("knife_step", participants, appearance_rng.randi())
+
+# A rematch always gives the local player another look.
+func change_looks() -> void:
+	var roster := draw_roster()
+	while roster[0] == player.appearance:
+		roster = draw_roster()
+	for index in actors.size():
+		if actors[index].appearance != roster[index]:
+			actors[index].wear(roster[index])
+
 func play() -> void:
 	result_delay.stop()
+	if finished:
+		change_looks()
 	if finished or not started:
 		for index in actors.size():
 			spawn_fighter(index)

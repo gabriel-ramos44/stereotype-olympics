@@ -30,8 +30,15 @@ func _ready() -> void:
 	weapon.position.y = 1.55
 	add_child(weapon)
 	weapon.excluded.append(get_rid())
+	wear(appearance if appearance != null else preload("res://scripts/characters/character_catalog.gd").for_slot("knife_step", team_id))
+
+# Replace the visible character. The fighter, its weapon and its state remain.
+func wear(look: Resource) -> void:
+	appearance = look
+	if character != null:
+		character.free()
 	character = preload("res://scripts/characters/contact/push_actor.gd").new()
-	character.appearance = appearance if appearance != null else preload("res://scripts/characters/character_catalog.gd").for_slot("knife_step", team_id)
+	character.appearance = look
 	add_child(character)
 	character.collision_layer = 0
 	character.collision_mask = 0

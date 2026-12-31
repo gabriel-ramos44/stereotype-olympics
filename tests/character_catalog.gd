@@ -56,6 +56,30 @@ func _initialize() -> void:
 		assert(rider != null and icons.has(rider.hud_portrait))
 		looks[[rider.shirt,rider.variant_id,rider.hair]] = true
 	assert(looks.size()==6)
+	var turbans := {}
+	for id in ["british_turban","british_black_turban","british_grey_turban"]:
+		var source := Catalog.variant(id,"original",true) as Catalog.Base15
+		for palette in data.variant_sets[id].palettes:
+			var look := Catalog.variant(id,palette.id,true) as Catalog.Base15
+			assert(look.shirt == source.shirt and look.hair == source.hair and look.skin_texture == source.skin_texture)
+			turbans[look] = true
+			for label in palette.get("bare_parts",[]):
+				assert(look.part_materials[label].get_shader_parameter("bare_gain") == look.skin_gain and look.skin_gain != Vector3.ONE)
+	assert(turbans.size()==9)
+	var openers := {}
+	for draw_seed in 128:
+		for count in range(2,7):
+			var fighters := Catalog.varied_roster("knife_step",count,draw_seed)
+			assert(fighters == Catalog.varied_roster("knife_step",count,draw_seed))
+			openers[fighters[0]] = true
+			var worn := {}
+			var models := {}
+			for i in count:
+				assert(turbans.has(fighters[i]))
+				worn[fighters[i]] = true
+				models[fighters[i].shirt] = true
+				assert(worn.size()==i+1 and models.size()==mini(i+1,3))
+	assert(openers.size()==9)
 	var starters := {}
 	for draw_seed in 128:
 		var five_colours := {}

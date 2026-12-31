@@ -17,7 +17,7 @@ func run() -> void:
 	lab.set_physics_process(false)
 	var p = lab.player
 	var rival = lab.actors[1]
-	assert(rival.appearance == preload("res://assets/characters/appearances/turban15.res"))
+	assert(p.appearance.shirt != rival.appearance.shirt, "A duel must use two characters")
 	var rig: Skeleton3D = rival.character.visual.get_node("Scene/Root/Skeleton3D")
 	assert(rig.get_node("Accessory0").mesh == rival.appearance.accessories[0])
 	assert(rig.get_node("Hair").mesh == rival.appearance.hair)
@@ -458,7 +458,11 @@ func run() -> void:
 	assert(arena.finished and not arena.running)
 	assert(not arena.match_hud.visible)
 	assert(arena.actors.filter(func(actor): return actor.life > 0).size() == 1)
+	var looks: Array = arena.actors.map(func(actor): return actor.appearance)
+	check_looks(arena)
 	arena.play()
+	check_looks(arena)
+	assert(arena.player.appearance != looks[0], "A rematch must change the local look")
 	assert(arena.player.camera.current and arena.actors.all(func(actor): return actor.life == 5 and actor.visible and actor.collision_layer == 4))
 	assert(arena.player.viewmodel.visible and arena.player.arm_pose.active)
 	assert(arena.match_hud.visible and arena.match_hud.count == "6/6")
@@ -467,6 +471,17 @@ func run() -> void:
 	await process_frame
 	print("TEST_RESULT: PASS")
 	quit()
+
+func check_looks(arena: Node3D) -> void:
+	var looks := {}
+	var models := {}
+	for actor in arena.actors:
+		looks[actor.appearance] = true
+		models[actor.appearance.shirt] = models.get(actor.appearance.shirt, 0) + 1
+		var rig: Skeleton3D = actor.character.visual.get_node("Scene/Root/Skeleton3D")
+		assert(rig.get_node("Shirt").mesh == actor.appearance.shirt and actor.arm_pose.get_skeleton() == rig)
+	assert(looks.size() == 6 and models.values() == [2, 2, 2])
+	assert(arena.player.viewmodel.appearance == arena.player.appearance)
 
 func right_click() -> void:
 	for pressed in [true, false]:

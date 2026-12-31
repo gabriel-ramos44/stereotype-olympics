@@ -95,4 +95,7 @@ func finish_mask(label: String,p: Vector3,paint: Color) -> Color:
 		return super.finish_mask(label,p,paint)
 	if paint==SOLE:
 		return Color.BLUE
-	return Color(0,0,0.5) if paint==skin_color or p.y>=0.34 else Color.RED
+	# The end of the trousers takes their dye.
+	if p.y>=0.34:
+		return Color.BLACK
+	return Color(0,0,0.5) if paint==skin_color else Color.RED

@@ -42,15 +42,18 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var path := "res://tests/"+id+"-neck%s.png" % ("" if view==0 else "-angles")
 		var frame := root.get_texture().get_image()
-		var background := frame.get_pixel(0,0)
 		# The central neck and shoulder junction must occlude the backdrop.
 		for i in 4:
 			var center := frame.get_width()*0.5+(i-1.5)*0.88*frame.get_height()/camera.size
 			for y in range(int(frame.get_height()*0.24),int(frame.get_height()*0.55)):
 				var width := 0.37 if y>=frame.get_height()*0.30 else 0.30
 				for dx in range(-int(frame.get_height()*width),int(frame.get_height()*width)):
-					assert(frame.get_pixel(int(center)+dx,y)!=background,"Open neckline at view %d, model %d" % [view,i])
+					assert(not is_backdrop(frame.get_pixel(int(center)+dx,y),env.background_color),"Open neckline at view %d, model %d" % [view,i])
 		assert(frame.save_png(path)==OK)
 	print("PASS: neckline coverage at 8 angles")
 	quit()
+
+# A wide beard or turban can cover every corner of the frame.
+static func is_backdrop(pixel: Color, backdrop: Color) -> bool:
+	return maxf(absf(pixel.r-backdrop.r),maxf(absf(pixel.g-backdrop.g),absf(pixel.b-backdrop.b)))<0.012
 

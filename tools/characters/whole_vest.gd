@@ -2,14 +2,16 @@ extends "res://tools/characters/whole_long.gd"
 ## Open vest over a long tunic, loose trousers and sandals.
 const Turban = preload("res://tools/characters/long_vest.gd")
 ## The scan stands forward of the rig. Every line below is measured after this.
-const FORWARD := 0.10
+var forward := 0.10
+## Below this height, thighs hidden by the tunic take the trousers. Zero skips it.
+var thigh_top := 1.34
 ## Extra pieces after those of the base profile. Hidden faces are not built.
 const SLEEVES := 4
 const HIDDEN := 5
 
 func _init() -> void:
 	arm_top = 1.90
-	waist_cut = 0.94
+	waist_cut = 0.954
 	shoe_cut = 0.36
 	# Narrowest ring between the clothes and the beard.
 	crease = [Vector3(0,2.390,0.249),Vector3(15,2.416,0.249),Vector3(30,2.446,0.247),
@@ -25,12 +27,13 @@ func dress(outfit: Outfit) -> void:
 	wind_turban(outfit)
 	weights.hip_blend = Vector2(0.91,1.30)
 	for i in source_points.size():
-		source_points[i].z -= FORWARD
+		source_points[i].z -= forward
 	shell = Shell.new(source_points,triangles,ceiling,arm_top)
 	shell.keep_marked(shell.flood(shell.seam(collar_line,collar_front,collar_back),func(p): return p.y<1.6))
 	shell.keep_largest()
 	shell.split(cuff_line,shell.on_arm)
 	shell.split(armhole_line,func(a,b,c): return beside_arm((shell.points[a]+shell.points[b]+shell.points[c])/3.0,shell.on_arm(a,b,c)))
+	cut_layers()
 	shell.connect_faces()
 	shell.measure_thumbs()
 	shell.relax(shell.border([],func(_a,b,p): return b<0 and p.y>2.2),30)
@@ -64,6 +67,16 @@ func dress(outfit: Outfit) -> void:
 	outfit.limbs = pieces[Piece.HANDS]
 	tuck_neck()
 	outfit.exposed_body = uncovered()
+
+# Extra cuts between garments of different colours.
+func cut_layers() -> void:
+	shell.split(hem_line,shell.off_arm)
+
+# Positive on the tunic. The trousers also show inside the side slits.
+func hem_line(p: Vector3) -> float:
+	var angle := rad_to_deg(atan2(absf(p.x),p.z))
+	var slit := minf(1.056-p.y,minf(0.515-Vector2(p.x,p.z).length(),0.009*(10.0-absf(angle-67.0))))
+	return minf(p.y-waist_cut,-slit)
 
 # Only four bones are kept per vertex. Fade the others out first, or the one
 # that is dropped changes from vertex to vertex and leaves steps on the edge.
@@ -106,10 +119,12 @@ func armhole_line(p: Vector3) -> float:
 
 # Below the armpit the vest is as wide as that line.
 func beside_arm(p: Vector3, on_arm: bool) -> bool:
-	return on_arm or p.y>1.84
+	return on_arm or p.y>arm_top-0.06
 
 func part_of(center: Vector3, on_arm: bool) -> int:
 	var part := super.part_of(center,on_arm)
+	if part==Piece.SHIRT and not on_arm and hem_line(center)<0.0:
+		part = Piece.PANTS
 	return SLEEVES if part==Piece.SHIRT and beside_arm(center,on_arm) and armhole_line(center)>0.0 else part
 
 # The approved turban and its tail, unchanged.
@@ -127,7 +142,7 @@ func wind_turban(outfit: Outfit) -> void:
 
 # The beard overhangs the collar at the same height, so stay near the neck.
 func collar_line(p: Vector3) -> float:
-	var flat := Vector2(absf(p.x),p.z+FORWARD-0.03)
+	var flat := Vector2(absf(p.x),p.z+forward-0.03)
 	var ring := Shell.sample(crease,rad_to_deg(atan2(flat.x,flat.y)))
 	return absf(p.y-ring.y)+maxf(0.0,flat.length()-ring.z-0.01)
 
@@ -159,10 +174,48 @@ func adjust(field: Array[Dictionary], parts: PackedInt32Array) -> void:
 		var out := Vector3(p.x,0,p.z).normalized()
 		if (absf(p.x)<0.38 and shell.facing(i).dot(out)< -0.5) or (p.z< -0.05 and p.y>1.13 and covered(p,out)):
 			parts[i/3] = HIDDEN
+	if thigh_top>0.0:
+		dye_thighs(parts)
+
+# The thighs under the tunic show when a leg lifts the hem.
+func dye_thighs(parts: PackedInt32Array) -> void:
+	var owners := {}
+	var open: Array[int] = []
+	var dyed := {}
+	for i in range(0,shell.faces.size(),3):
+		var p := shell.center(i)
+		if parts[i/3]!=Piece.SHIRT or p.y>thigh_top or shell.on_arm(shell.faces[i],shell.faces[i+1],shell.faces[i+2]):
+			continue
+		for k in 3:
+			var key := Shell.edge_key(shell.faces[i+k],shell.faces[i+(k+1)%3])
+			if not owners.has(key):
+				owners[key] = []
+			owners[key].append(i)
+		var out := Vector3(p.x,0,p.z).normalized()
+		if shell.facing(i).dot(out)>-0.2 and covered(p,out):
+			dyed[i] = true
+		else:
+			open.append(i)
+	# Fill single triangles left between the legs.
+	for step in 6:
+		var added: Array[int] = []
+		for i in open:
+			var count := 0
+			for k in 3:
+				count += int(owners[Shell.edge_key(shell.faces[i+k],shell.faces[i+(k+1)%3])].any(func(j): return j!=i and dyed.has(j)))
+			if count>1 and not dyed.has(i):
+				added.append(i)
+		for i in added:
+			dyed[i] = true
+	for i in dyed:
+		parts[i/3] = Piece.PANTS
 
 func covered(p: Vector3, out: Vector3) -> bool:
 	for i in range(0,shell.faces.size(),3):
 		var a := shell.points[shell.faces[i]]
+		# The hands rest beside the hips.
+		if shell.arm[shell.faces[i]]:
+			continue
 		if absf(a.y-p.y)<0.15 and a.distance_squared_to(p)<0.09 and Geometry3D.segment_intersects_triangle(p+out*0.012,p+out*0.2,a,shell.points[shell.faces[i+1]],shell.points[shell.faces[i+2]])!=null:
 			return true
 	return false

@@ -1,0 +1,6 @@
+{
+  "profile":"whole_elder", "paint":"grey_turban15", "hair":"moustache", "hair_tint":"5c5c62",
+  "source":"res://assets/characters/black_turban15_source.glb",
+  "catalog":"british_grey_turban", "textiles":{"shirt":0,"pants":1,"shawl":1},
+  "concept":"docs/visual/grey_turban15-concept-faceless-shoes.png"
+}

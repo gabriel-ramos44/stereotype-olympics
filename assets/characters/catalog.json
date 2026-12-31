@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "variant_sets": {
+    "japanese_passenger": {
+      "base15": "res://assets/characters/appearances/passenger15.res",
+      "palettes": [{"id":"original"}]
+    },
+    "british_turban": {
+      "base15": "res://assets/characters/appearances/turban15.res",
+      "palettes": [
+        {"id":"original"},
+        {"id":"teal","vest_tint":[0.53,1.031,1.698],"brow":"2a1c18",
+         "part_tints":{"Shirt":[0.956,1.172,1.605],"Shorts":[0.608,0.728,0.968],"Footwear":[0.608,0.728,0.968],"Accessory0":[0.737,2,1.625],"Hair":[0.614,0.9,1.292]}},
+        {"id":"terracotta","vest_tint":[0.643,0.797,1.86],"skin_gain":[0.804,0.794,0.708],"bare_parts":["Footwear"],"brow":"211513",
+         "part_tints":{"Shirt":[0.952,1.083,1.29],"Shorts":[0.401,0.411,0.556],"Footwear":[0.401,0.411,0.556],"Accessory0":[2.86,1.48,0.688],"Hair":[0.53,0.75,1.125]}}
+      ]
+    },
+    "british_black_turban": {
+      "base15": "res://assets/characters/appearances/black_turban15.res",
+      "palettes": [
+        {"id":"original"},
+        {"id":"olive","vest_tint":[1.617,1.761,0.889],
+         "part_tints":{"Shirt":[1.015,1,0.847],"Shorts":[1.056,0.943,0.787],"Accessory0":[1.4,1.581,0.76]}},
+        {"id":"burgundy","vest_tint":[0.787,1.043,1.463],"skin_gain":[0.774,0.731,0.725],"bare_parts":["Shirt","Footwear"],
+         "part_tints":{"Shirt":[0.878,0.974,1.031],"Shorts":[0.7,0.739,0.798],"Accessory0":[2,0.721,0.86]}}
+      ]
+    },
+    "british_grey_turban": {
+      "base15": "res://assets/characters/appearances/grey_turban15.res",
+      "palettes": [
+        {"id":"original"},
+        {"id":"indigo","vest_tint":[0.62,1.262,2.757],"skin_gain":[0.562,0.552,0.625],"bare_parts":["Shirt","Footwear"],"brow":"a4a4aa",
+         "part_tints":{"Shirt":[0.773,1.005,1.441],"Shorts":[0.649,0.793,1.098],"Accessory0":[1.029,1.127,1.304],"Accessory1":[0.846,1.736,3.628]}},
+        {"id":"ochre","vest_tint":[0.662,1.762,1.432],
+         "part_tints":{"Shirt":[1.014,1.087,1.161],"Shorts":[0.637,0.524,0.473],"Accessory0":[0.914,0.704,0.342],"Accessory1":[2.033,2.698,1.395]}}
+      ]
+    },
+    "indian_male": {
+      "base15": "res://assets/characters/appearances/indiawhite15.res",
+      "palettes": [{"id":"original"}]
+    },
+    "indian_hero": {
+      "base15": "res://assets/characters/appearances/india15.res",
+      "palettes": [{"id":"original"}]
+    },
+    "japanese_suit": {
+      "base15": "res://assets/characters/appearances/salaryman15.res",
+      "hairstyles": {"side":"japanese_suit","center":"japanese_shirt"},
+      "palettes": [
+        {"id":"original"},
+        {"id":"navy","tint":"7299ef"},
+        {"id":"coffee","tint":"ecac82"}
+      ]
+    },
+    "japanese_shirt": {
+      "base15":"res://assets/characters/appearances/shirt15.res",
+      "hairstyles":{"center":"japanese_shirt","side":"japanese_suit"},
+      "palettes":[
+        {"id":"original"},
+        {"id":"white","part_tints":{"Shirt":[1.46,1.24,1.04]}}
+      ]
+    },
+    "australian_surfer": {
+      "base15": "res://assets/characters/appearances/surfer15.res",
+      "palettes": [
+        {"id":"original"},
+        {"id":"coral","fabric":"eb5043","flower":"ffe6ac","shorts":"304e72","hair":"a67546","hair_tip":"cd9f63","hair_gloss":0.48,"skin_gain":[1.09,1.16,1.22]},
+        {"id":"tropical","fabric":"158754","flower":"ffd348","shorts":"fffdf6","hair":"493122","hair_tip":"b68043","hair_gloss":0.32}
+      ]
+    },
+    "australian_outback": {
+      "base15": "res://assets/characters/appearances/explorer15.res",
+      "palettes": [
+        {"id":"original"},
+        {"id":"forest","tint":"60935b"},
+        {"id":"desert","tint":"c37249"}
+      ]
+    }
+  },
+  "nationalities": {
+    "IN": "India",
+    "JP": "Japan",
+    "AU": "Australia",
+    "VN": "Vietnam",
+    "GB": "United Kingdom"
+  },
+  "generation": {
+    "model": "res://assets/reanimated-char/character-medium.glb",
+    "uv_guide": "res://assets/characters/templates/uv-regions.png",
+    "wireframe": "res://assets/characters/templates/uv-wireframe.png",
+    "minimum_identities_per_nationality": 2,
+    "minimum_outfits_per_nationality": 2,
+    "expressions": [
+      "neutral",
+      "blink",
+      "impact",
+      "focused",
+      "happy",
+      "angry",
+      "surprised",
+      "worried"
+    ],
+    "mouths": [
+      "closed",
+      "soft",
+      "open",
+      "wide",
+      "round",
+      "teeth"
+    ],
+    "requirements": [
+      "Preserve shared mesh, skeleton and normalized UV layout.",
+      "Keep animated face clean; no fixed eyes, brows or mouth.",
+      "Opaque body base; separate RGBA outfit without painted skin.",
+      "Use distinctive cultural costume and hairstyle archetypes.",
+      "Save source image, exact prompt and coordinated expression atlas.",
+      "Validate front, sides, back, all expressions and independent materials in Godot.",
+      "Keep clothing transparent across the entire head and hands; no shoe padding in the head UV region. Match hair colors and hairline at both rear head UV seam edges."
+    ],
+    "future_entry_template": {
+      "id": "nationality_archetype_variant",
+      "nationality": "ISO 3166-1 alpha-2",
+      "description": "Describe identity and silhouette",
+      "status": "planned",
+      "references": [],
+      "prompt": "",
+      "validation_notes": []
+    }
+  },
+  "identities": {
+    "indian_male": {
+      "nationality": "IN",
+      "description": "Original moustached competitor",
+      "body": "res://assets/characters/layers/indian_male/body.png",
+      "features": "res://assets/characters/faces/indian_male/features.svg",
+      "status": "ready"
+    },
+    "indian_hero": {
+      "nationality": "IN",
+      "description": "Bollywood action hero, swept black hair and bold brows",
+      "body": "res://assets/characters/generated/indian_hero/body.png",
+      "features": "res://assets/characters/faces/indian_hero/features.svg",
+      "status": "ready"
+    },
+    "japanese_male": {
+      "nationality": "JP",
+      "description": "Salaryman, black fringe",
+      "body": "res://assets/characters/layers/japanese_male/body.png",
+      "features": "res://assets/characters/faces/japanese_male/features.svg",
+      "status": "ready"
+    },
+    "japanese_female": {
+      "nationality": "JP",
+      "description": "Office commuter, short black bob",
+      "body": "res://assets/characters/layers/japanese_female/body.png",
+      "features": "res://assets/characters/faces/japanese_female/features.svg",
+      "status": "ready"
+    },
+    "australian_surfer": {
+      "nationality": "AU",
+      "description": "Golden-haired beach surfer",
+      "body": "res://assets/characters/generated/australian_surfer/body.png",
+      "features": "res://assets/characters/faces/australian_surfer/features.svg",
+      "status": "ready"
+    },
+    "australian_outback": {
+      "base15": "res://assets/characters/appearances/explorer15.res",
+      "nationality": "AU",
+      "description": "Copper-haired freckled outback adventurer",
+      "body": "res://assets/characters/generated/australian_outback/body.png",
+      "features": "res://assets/characters/faces/australian_outback/features.svg",
+      "status": "ready"
+    },
+    "japanese_center_part": {
+      "nationality": "JP",
+      "description": "Japanese office commuter with black center-parted curtain hair",
+      "body": "res://assets/characters/generated/japanese_center_part/body.png",
+      "features": "res://assets/characters/faces/japanese_center_part/features.svg",
+      "status": "ready"
+    },
+    "vietnamese_worker": {
+      "nationality": "VN",
+      "description": "Vietnamese street vendor with short straight black fringe",
+      "body": "res://assets/characters/generated/vietnamese_worker/body.png",
+      "features": "res://assets/characters/faces/vietnamese_worker/features.svg",
+      "status": "ready"
+    },
+    "vietnamese_commuter": {
+      "nationality": "VN",
+      "description": "Vietnamese city commuter with tidy side-swept black hair",
+      "body": "res://assets/characters/generated/vietnamese_commuter/body.png",
+      "features": "res://assets/characters/faces/vietnamese_commuter/features.svg",
+      "status": "ready"
+    },
+    "british_arab_curly": {
+      "nationality": "GB",
+      "heritage": "Arab",
+      "religion": null,
+      "description": "British adult of Arab heritage, dark curly quiff and sporty fashion",
+      "body": "res://assets/characters/generated/british_arab_curly/body.png",
+      "features": "res://assets/characters/faces/british_arab_curly/features.svg",
+      "status": "ready"
+    },
+    "british_muslim_cap": {
+      "nationality": "GB",
+      "heritage": null,
+      "religion": "Muslim",
+      "description": "British Muslim adult, knitted kufi and embroidered cream outfit",
+      "body": "res://assets/characters/generated/british_muslim_cap/body.png",
+      "features": "res://assets/characters/faces/british_muslim_cap/features.svg",
+      "status": "ready"
+    }
+  },
+  "outfits": {
+    "indian_original": {
+      "nationality": "IN",
+      "texture": "res://assets/characters/layers/indian_male/clothing.png",
+      "description": "White and green original outfit",
+      "status": "ready"
+    },
+    "saffron_kurta": {
+      "nationality": "IN",
+      "texture": "res://assets/characters/outfits/saffron_kurta/clothing.png",
+      "description": "Saffron festive kurta, gold embroidery, teal trousers",
+      "status": "ready"
+    },
+    "salaryman_suit": {
+      "nationality": "JP",
+      "texture": "res://assets/characters/layers/japanese_male/clothing.png",
+      "description": "Dark salaryman suit and tie",
+      "status": "ready"
+    },
+    "formal_shirt": {
+      "nationality": "JP",
+      "texture": "res://assets/characters/outfits/formal_shirt/clothing.png",
+      "description": "Blue office shirt and dark trousers",
+      "status": "ready"
+    },
+    "lavender_blouse": {
+      "nationality": "JP",
+      "texture": "res://assets/characters/outfits/lavender_blouse/clothing.png",
+      "description": "Lavender blouse and dark trousers",
+      "status": "ready"
+    },
+    "tropical_surf": {
+      "nationality": "AU",
+      "texture": "res://assets/characters/outfits/tropical_surf/barefoot.png",
+      "description": "Turquoise hibiscus shirt, navy trousers, barefoot",
+      "status": "ready",
+      "footwear": "barefoot"
+    },
+    "outback_bush": {
+      "nationality": "AU",
+      "texture": "res://assets/characters/outfits/outback_bush/barefoot.png",
+      "description": "Khaki bush shirt, olive trousers, barefoot",
+      "status": "ready",
+      "footwear": "barefoot"
+    },
+    "vietnam_green": {
+      "nationality": "VN",
+      "texture": "res://assets/characters/outfits/vietnam_green/clothing.png",
+      "description": "Green street-vendor shirt, red neckerchief, charcoal trousers",
+      "status": "ready"
+    },
+    "vietnam_indigo": {
+      "nationality": "VN",
+      "texture": "res://assets/characters/outfits/vietnam_indigo/clothing.png",
+      "description": "Indigo ao ba ba inspired casual blouse and black trousers",
+      "status": "ready"
+    },
+    "outback_bush_shoes": {
+      "nationality": "AU",
+      "texture": "res://assets/characters/outfits/outback_bush/clothing.png",
+      "description": "Khaki bush shirt, olive trousers and brown shoes",
+      "status": "ready",
+      "footwear": "shoes"
+    },
+    "tropical_shoes": {
+      "nationality": "AU",
+      "texture": "res://assets/characters/outfits/tropical_surf/clothing.png",
+      "description": "Turquoise tropical shirt, navy trousers and beige shoes",
+      "status": "ready",
+      "footwear": "shoes"
+    },
+    "teal_gold_tracksuit": {
+      "nationality": "GB",
+      "description": "Teal track jacket with exaggerated gold piping, black trousers, white trainers",
+      "texture": "res://assets/characters/outfits/teal_gold_tracksuit/clothing.png",
+      "status": "ready"
+    },
+    "cream_embroidered": {
+      "nationality": "GB",
+      "description": "Cream embroidered tunic top, navy trousers, dark shoes",
+      "texture": "res://assets/characters/outfits/cream_embroidered/clothing.png",
+      "status": "ready"
+    }
+  },
+  "appearances": {
+    "indian_male": {
+      "identity": "indian_male",
+      "outfit": "indian_original",
+      "resource": "res://assets/characters/appearances/indian_male.tres"
+    },
+    "indian_hero": {
+      "identity": "indian_hero",
+      "outfit": "saffron_kurta",
+      "resource": "res://assets/characters/appearances/indian_hero.tres"
+    },
+    "japanese_male": {
+      "identity": "japanese_male",
+      "outfit": "salaryman_suit",
+      "resource": "res://assets/characters/appearances/japanese_male.tres"
+    },
+    "japanese_male_shirt": {
+      "identity": "japanese_male",
+      "outfit": "formal_shirt",
+      "resource": "res://assets/characters/appearances/japanese_male_shirt.tres"
+    },
+    "japanese_female": {
+      "identity": "japanese_female",
+      "outfit": "lavender_blouse",
+      "resource": "res://assets/characters/appearances/japanese_female.tres"
+    },
+    "australian_surfer": {
+      "identity": "australian_surfer",
+      "outfit": "tropical_surf",
+      "resource": "res://assets/characters/appearances/australian_surfer.tres"
+    },
+    "australian_outback": {
+      "base15": "res://assets/characters/appearances/explorer15.res",
+      "identity": "australian_outback",
+      "outfit": "outback_bush",
+      "resource": "res://assets/characters/appearances/australian_outback.tres"
+    },
+    "japanese_center_part": {
+      "identity": "japanese_center_part",
+      "outfit": "formal_shirt",
+      "resource": "res://assets/characters/appearances/japanese_center_part.tres"
+    },
+    "vietnamese_worker": {
+      "identity": "vietnamese_worker",
+      "outfit": "vietnam_green",
+      "resource": "res://assets/characters/appearances/vietnamese_worker.tres"
+    },
+    "vietnamese_commuter": {
+      "identity": "vietnamese_commuter",
+      "outfit": "vietnam_indigo",
+      "resource": "res://assets/characters/appearances/vietnamese_commuter.tres"
+    },
+    "vietnamese_worker_shirt": {
+      "identity": "vietnamese_worker",
+      "outfit": "formal_shirt",
+      "resource": "res://assets/characters/appearances/vietnamese_worker_shirt.tres"
+    },
+    "vietnamese_worker_suit": {
+      "identity": "vietnamese_worker",
+      "outfit": "salaryman_suit",
+      "resource": "res://assets/characters/appearances/vietnamese_worker_suit.tres"
+    },
+    "vietnamese_worker_khaki": {
+      "identity": "vietnamese_worker",
+      "outfit": "outback_bush_shoes",
+      "resource": "res://assets/characters/appearances/vietnamese_worker_khaki.tres"
+    },
+    "vietnamese_worker_tropical": {
+      "identity": "vietnamese_worker",
+      "outfit": "tropical_shoes",
+      "resource": "res://assets/characters/appearances/vietnamese_worker_tropical.tres"
+    },
+    "vietnamese_commuter_shirt": {
+      "identity": "vietnamese_commuter",
+      "outfit": "formal_shirt",
+      "resource": "res://assets/characters/appearances/vietnamese_commuter_shirt.tres"
+    },
+    "vietnamese_commuter_suit": {
+      "identity": "vietnamese_commuter",
+      "outfit": "salaryman_suit",
+      "resource": "res://assets/characters/appearances/vietnamese_commuter_suit.tres"
+    },
+    "vietnamese_commuter_khaki": {
+      "identity": "vietnamese_commuter",
+      "outfit": "outback_bush_shoes",
+      "resource": "res://assets/characters/appearances/vietnamese_commuter_khaki.tres"
+    },
+    "vietnamese_commuter_tropical": {
+      "identity": "vietnamese_commuter",
+      "outfit": "tropical_shoes",
+      "resource": "res://assets/characters/appearances/vietnamese_commuter_tropical.tres"
+    },
+    "british_arab_curly": {
+      "identity": "british_arab_curly",
+      "outfit": "teal_gold_tracksuit",
+      "resource": "res://assets/characters/appearances/british_arab_curly.tres"
+    },
+    "british_muslim_cap": {
+      "identity": "british_muslim_cap",
+      "outfit": "cream_embroidered",
+      "resource": "res://assets/characters/appearances/british_muslim_cap.tres"
+    }
+  },
+  "games": {
+    "india": {
+      "use_variants": true,
+      "use_base15": true,
+      "nationality": "IN",
+      "scenes": [
+        "res://scenes/india.tscn"
+      ],
+      "playable": [
+        "indian_male",
+        "indian_hero"
+      ],
+      "npcs": {}
+    },
+    "japan_subway": {
+      "use_variants": true,
+      "use_base15": true,
+      "nationality": "JP",
+      "scenes": [
+        "res://scenes/japan_subway.tscn"
+      ],
+      "playable": [
+        "japanese_suit",
+        "japanese_shirt"
+      ],
+      "paired_hairstyles": ["side","center"],
+      "npcs": {
+        "passenger": [
+          "japanese_passenger"
+        ]
+      },
+      "available_playable": [
+        "japanese_female"
+      ]
+    },
+    "street_crossing": {
+      "nationality": "VN",
+      "scenes": [
+        "res://scenes/street_crossing.tscn"
+      ],
+      "playable": [
+        "vietnamese_worker",
+        "vietnamese_commuter",
+        "vietnamese_worker_shirt",
+        "vietnamese_commuter_khaki",
+        "vietnamese_worker_tropical",
+        "vietnamese_commuter_suit",
+        "vietnamese_commuter_shirt",
+        "vietnamese_worker_khaki",
+        "vietnamese_commuter_tropical",
+        "vietnamese_worker_suit"
+      ],
+      "npcs": {
+        "scooter_rider": [
+          "vietnamese_commuter"
+        ]
+      },
+      "notes": "Vietnamese street setting documented in STREET_CROSSING.md. Runners and scooter riders use the Vietnamese roster. Additional approved outfits reuse office, khaki and tropical clothing with shoes on both Vietnamese identities. Original default slots are preserved."
+    },
+    "kangaroo": {
+      "nationality": "AU",
+      "scenes": [
+        "res://scenes/kangaroo_course.tscn",
+        "res://scenes/kangaroo_circuit.tscn",
+        "res://scenes/minigames/kangaroo/kangaroo_match.tscn"
+      ],
+      "playable": [
+        "australian_surfer",
+        "australian_outback"
+      ],
+      "use_variants": true,
+      "use_base15": true,
+      "slot_order_3v3": [0, 3, 4, 1, 2, 5],
+      "npcs": {}
+    },
+    "knife_step": {
+      "nationality": "GB",
+      "scenes": [
+        "res://scenes/knife_step.tscn"
+      ],
+      "use_variants": true,
+      "use_base15": true,
+      "playable": [
+        "british_turban",
+        "british_black_turban",
+        "british_grey_turban"
+      ],
+      "available_playable": [
+        "british_arab_curly",
+        "british_muslim_cap"
+      ],
+      "npcs": {},
+      "notes": "England minigame. Free for all with up to six fighters. Matches draw the roster without repeating a look. Heritage and religion are independent optional metadata."
+    }
+  }
+}

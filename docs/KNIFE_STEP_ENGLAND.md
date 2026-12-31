@@ -1,5 +1,9 @@
 # Knife Step — canal inglês
 
+## Formato
+
+Todos contra todos, de 2 a 6 participantes (`participants`, padrão 6). Vence o último de pé. As aparências são sorteadas ao abrir a partida e em cada revanche, sem repetição, entre os três personagens de turbante e suas três paletas. Por enquanto só há partida local, contra bots.
+
 ## Proposta de ambientação
 
 Um trecho de canal em manutenção entre antigos armazéns de uma cidade industrial inglesa. A água foi represada além das eclusas. O leito exposto explica por que os jogadores podem atravessar o canal e correr sob a passarela. A faixa azul do protótipo indica esse leito e está no mesmo nível do piso.

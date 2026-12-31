@@ -9,6 +9,11 @@ uniform bool print_enabled;
 uniform bool solid;
 uniform int textile : hint_enum("Cotton","Linen","Suit","Denim") = 0;
 uniform float weave_strength = 0.026;
+// Separate dye for a dark vest painted on the same map as a light tunic.
+uniform bool vest_enabled;
+uniform vec4 vest_tint : source_color = vec4(1.0);
+// Follows skin_gain on the skin painted inside shoes and collars.
+uniform vec3 bare_gain = vec3(1.0);
 
 void fragment() {
 	vec3 paint = texture(cloth_map,UV).rgb;
@@ -16,7 +21,14 @@ void fragment() {
 	vec3 mask = texture(finish_map,UV).rgb;
 	float rubber = smoothstep(0.6,0.95,mask.b);
 	float fabric = 1.0-clamp(mask.r+mask.g+mask.b*2.0,0.0,1.0);
-	vec3 dyed = paint*cloth_tint.rgb;
+	// Half blue is skin. The blend from leather to a rubber sole also crosses it.
+	float bare = smoothstep(0.0,0.6,mask.b*2.0)*(1.0-smoothstep(0.85,0.97,mask.r+mask.b));
+	vec3 dye = cloth_tint.rgb;
+	if (vest_enabled) {
+		dye = mix(vest_tint.rgb,dye,smoothstep(0.30,0.45,dot(paint,vec3(0.2126,0.7152,0.0722))));
+	}
+	vec3 dyed = paint*dye;
+	paint *= mix(vec3(1.0),bare_gain,bare);
 	if (print_enabled) {
 		dyed = solid ? variant_shorts.rgb*paint.r/0.937 : printed_fabric(paint);
 	}

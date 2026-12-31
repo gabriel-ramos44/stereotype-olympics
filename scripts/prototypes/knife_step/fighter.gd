@@ -122,6 +122,11 @@ func _ready() -> void:
 			channel.volume_db = -7
 			channel.unit_size = 2.0
 			add_child(channel)
+	if is_player:
+		camera.near = 0.012
+
+func wear(look: Resource) -> void:
+	super.wear(look)
 	if guard_library == null:
 		var model := preload("res://assets/characters/animation_rig.scn").instantiate()
 		var animator: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
@@ -132,11 +137,12 @@ func _ready() -> void:
 		model.free()
 	character.animator.add_animation_library("Knife", guard_library)
 	if is_player:
-		camera.near = 0.012
 		arm_pose.hide_head = false
 		for model in [character.visual, weapon]:
 			for mesh in model.find_children("*", "GeometryInstance3D", true, false):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if viewmodel != null:
+			viewmodel.free()
 		viewmodel = preload("res://scripts/prototypes/knife_step/knife_viewmodel.gd").new()
 		viewmodel.appearance = appearance
 		camera.add_child(viewmodel)

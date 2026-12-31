@@ -78,6 +78,8 @@ static func variant(id: String, palette_id: String, base15 := false) -> Appearan
 				look.variant_hair.set_shader_parameter("gloss_strength",palette.hair_gloss)
 			look.variant_hair.set_shader_parameter("shine_color",hair_color.lightened(0.68))
 		look.variant_hair.set_shader_parameter("tint",hair_color)
+	if palette.has("brow"):
+		look.brow_tint = Color(palette.brow)/(look as Base15).face_identity.brow_color
 	if base15:
 		var dressed := look as Base15
 		if palette.has("skin_gain"):
@@ -88,7 +90,13 @@ static func variant(id: String, palette_id: String, base15 := false) -> Appearan
 			dressed.part_materials["Hair"] = look.variant_hair
 		var pieces := dressed.parts()
 		var tints: Dictionary = palette.get("part_tints",{})
-		for label in (["Shirt","Shorts"] if tints.is_empty() else tints.keys()):
+		# Garments that also show painted skin.
+		var bare: Array = palette.get("bare_parts",[])
+		var labels: Array = ["Shirt","Shorts"] if tints.is_empty() else tints.keys()
+		for label in bare:
+			if label not in labels:
+				labels.append(label)
+		for label in labels:
 			if not pieces.has(label):
 				continue
 			var mat := pieces[label].surface_get_material(0).duplicate() as ShaderMaterial
@@ -97,6 +105,12 @@ static func variant(id: String, palette_id: String, base15 := false) -> Appearan
 				var rgb: Array = tints[label]
 				tint = Color(rgb[0],rgb[1],rgb[2])
 			mat.set_shader_parameter("cloth_tint",tint)
+			if label=="Shirt" and palette.has("vest_tint"):
+				var vest: Array = palette.vest_tint
+				mat.set_shader_parameter("vest_enabled",true)
+				mat.set_shader_parameter("vest_tint",Color(vest[0],vest[1],vest[2]))
+			if label in bare:
+				mat.set_shader_parameter("bare_gain",dressed.skin_gain)
 			mat.set_shader_parameter("print_enabled",palette.has("fabric"))
 			mat.set_shader_parameter("solid",label=="Shorts")
 			mat.set_shader_parameter("variant_fabric",look.variant_fabric)
@@ -135,6 +149,31 @@ static func styled(id: String, palette: String, hairstyle: String, with_icon := 
 		look.hud_portrait = load(icon_path(id,palette,hairstyle))
 		_variants[key] = look
 	return look
+
+# Draw without repeating a look. Every character appears before any returns in
+# another palette.
+static func varied_roster(game: String, count: int, draw_seed: int) -> Array[Appearance]:
+	var catalog := data()
+	var ids: Array = catalog.games[game].playable
+	var rng := RandomNumberGenerator.new()
+	rng.seed = draw_seed
+	var result: Array[Appearance] = []
+	while result.size() < count:
+		var before := result.size()
+		shuffle(ids,rng)
+		for id: String in ids:
+			var palettes: Array = catalog.variant_sets[id].palettes
+			if result.size() < count and not palettes.is_empty():
+				result.append(variant(id,palettes.pop_at(rng.randi_range(0,palettes.size()-1)).id,true))
+		assert(result.size() > before, "Not enough looks for " + game)
+	return result
+
+static func shuffle(items: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(items.size()-1,0,-1):
+		var j := rng.randi_range(0,i)
+		var item: Variant = items[i]
+		items[i] = items[j]
+		items[j] = item
 
 # Draw opposite outfit/hair pairs. Use all four silhouettes before repeating
 # either pair, then use a different colour for each repeated silhouette.
