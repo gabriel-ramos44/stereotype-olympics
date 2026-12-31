@@ -21,6 +21,7 @@ func _ready() -> void:
 	sun.shadow_blur = 0.85
 	sun.shadow_bias = 0.14
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	var bounce := DirectionalLight3D.new()
 	bounce.rotation_degrees = Vector3(-12, 56, 0)

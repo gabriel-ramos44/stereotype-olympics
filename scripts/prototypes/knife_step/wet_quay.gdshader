@@ -133,7 +133,8 @@ void fragment() {
 		float spread = 1.0+0.22*height;
 		float glow = lanterns(ray,vec2(4.5,bounds.y-1.0),spread)
 			+ lanterns(ray.yx,vec2(4.5,bounds.x-1.0),spread);
-		float grazing = pow(1.0-max(0.0,eye.y),3.0);
+		// Measured from the actual face: ramps seen from below are not grazing.
+		float grazing = pow(1.0-clamp(dot(n,eye),0.0,1.0),3.0);
 		vec3 indirect = vec3(0.31,0.165,0.055)*(spill.r+spill.g*below);
 		indirect += vec3(0.013,0.024,0.057)*ceiling*below;
 		vec3 sheen = vec3(1.0,0.59,0.21)*glow*1.18 + vec3(0.16,0.22,0.37)*grazing;

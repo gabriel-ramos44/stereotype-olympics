@@ -23,6 +23,16 @@ func run() -> void:
 	arena.set_bots_enabled(false)
 	assert(not arena.running and arena.traffic.vehicles.size() == 48)
 	assert(arena.camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
+	var home: Vector3 = arena.player.position
+	for x in [-18.0, 18.0]:
+		for z in [8.5, 12.5]:
+			arena.player.position = Vector3(x, 0.02, z)
+			arena.camera.initialized = false
+			arena.camera._process(0.01)
+			for height in [0.0, 1.7]:
+				assert(root.get_visible_rect().has_point(arena.camera.unproject_position(arena.player.position + Vector3.UP * height)), "Runners stay framed at the starting pavement corners")
+	arena.player.position = home
+	arena.camera.initialized = false
 	var car = arena.traffic.vehicles[0]
 	var original: Vector3 = car.position
 	await frames(5)

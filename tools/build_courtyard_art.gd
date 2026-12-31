@@ -133,6 +133,9 @@ func opening_details(node: Node3D) -> void:
 		var bounds: AABB = opening.bounds
 		var normal: Vector3 = opening.normal
 		var width := maxf(bounds.size.x, bounds.size.z)
+		if normal.x != 0.0 and normal.z != 0.0:
+			# Corner towers have diagonal faces; their bounds only hold the projected width.
+			width = Vector2(bounds.size.x, bounds.size.z).length()
 		if width < 0.1 or bounds.size.y < 0.2: continue
 		var door := node.position.y < 0.01 and bounds.position.y < 0.04
 		if normal.z > .9 and bounds.size.z < .01:
