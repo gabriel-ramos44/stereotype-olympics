@@ -9,8 +9,8 @@ const COOLDOWN := 2.0
 const IMPULSE := 2.6
 const STAGGER := 0.18
 const PROTECTION := 1.4
-const KNOCKDOWN_DURATION := preload("res://scripts/minigames/push/push_fall_animations.gd").DURATION
-const FallAnimations = preload("res://scripts/minigames/push/push_fall_animations.gd")
+const KNOCKDOWN_DURATION := preload("res://scripts/characters/contact/push_fall_animations.gd").DURATION
+const FallAnimations = preload("res://scripts/characters/contact/push_fall_animations.gd")
 static var library: AnimationLibrary
 
 signal push_requested(source: CharacterBody3D, direction: Vector3)
@@ -106,12 +106,12 @@ func _ready() -> void:
 		animator.remove_animation_library(key)
 	animator.add_animation_library("", library)
 	var skeleton: Skeleton3D = visual.find_child("Skeleton3D", true, false)
-	push_pose = preload("res://scripts/minigames/push/push_pose.gd").new()
+	push_pose = preload("res://scripts/characters/contact/push_pose.gd").new()
 	push_pose.actor = self
 	skeleton.add_child(push_pose)
 	if not modular:
 		add_child(face)
-	grab = preload("res://scripts/minigames/push/grab_action.gd").new()
+	grab = preload("res://scripts/characters/contact/grab_action.gd").new()
 	grab.actor = self
 	add_child(grab)
 	play_clip("Idle")

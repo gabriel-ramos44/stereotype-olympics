@@ -51,4 +51,4 @@ O protótipo atual não tem menus, resultados ou HUD de recursos. Harmonizar som
 
 ## Verificação
 
-Conferir visualmente introdução, partida, pausa, vitória/derrota ou resultado disponível, estados contextuais, replay e redimensionamento. Usar `ui`, `subway_visual`, `street_visual`, `push_visual` e `kangaroo_visual` conforme a interface alterada. Capturas e `.png.import` de teste ficam locais e não são versionados; versionar `.uid` de scripts.
+Conferir visualmente introdução, partida, pausa, vitória/derrota ou resultado disponível, estados contextuais, replay e redimensionamento. Usar `ui`, `subway_visual`, `street_visual` e `kangaroo_visual` conforme a interface alterada. Capturas e `.png.import` de teste ficam locais e não são versionados; versionar `.uid` de scripts.

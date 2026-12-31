@@ -1,6 +1,7 @@
-extends "res://scripts/minigames/push/push_scenery.gd"
+extends Node3D
 const Route = preload("res://scripts/minigames/street/street_route.gd")
 var section_count := 2
+var materials := {}
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -83,9 +84,29 @@ func paint_row(start: Vector3, count: int, spacing: float, size: Vector3, color:
 	add_child(marks)
 
 func block(label: String, at: Vector3, size: Vector3, color: Color, solid := true) -> void:
-	super.block(label, at, size, color, solid)
+	var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
+	body.name = label
+	body.position = at
+	add_child(body)
+	var box := BoxMesh.new()
+	box.size = size
+	if not materials.has(color):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.roughness = 0.8
+		materials[color] = material
+	box.material = materials[color]
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = box
+	body.add_child(mesh)
+	if solid:
+		var shape := CollisionShape3D.new()
+		var collision := BoxShape3D.new()
+		collision.size = size
+		shape.shape = collision
+		body.add_child(shape)
 	# Use the requested role, not Godot's auto-renamed duplicate median node name.
-	preload("res://scripts/minigames/street/street_ground.gd").apply_to(get_child(get_child_count() - 1), label)
+	preload("res://scripts/minigames/street/street_ground.gd").apply_to(body, label)
 
 func low_curb_visual() -> void:
 	# Keep existing boundary physics, presenting a small curb instead of a blue wall.

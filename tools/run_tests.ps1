@@ -14,7 +14,7 @@ if (-not $GodotPath) {
     else { $GodotPath = (Get-Command godot -ErrorAction Stop).Source }
 }
 $GodotPath = (Resolve-Path -LiteralPath $GodotPath).Path
-$rendered = @('ui','faces','movement','mobility','pickup_visual','combat_polish','blockout','courtyard_art','india_haze','subway_visual','push_visual','grab_visual','street_visual','street_crash_visual','street_vehicle_render','street_route_visual','street_dressing')
+$rendered = @('ui','faces','movement','mobility','pickup_visual','combat_polish','blockout','courtyard_art','india_haze','subway_visual','street_visual','street_crash_visual','street_vehicle_render','street_route_visual','street_dressing')
 $rendered += @('kangaroo_visual', 'kangaroo_course_visual', 'kangaroo_performance', 'kangaroo_circuit_visual', 'kangaroo_water_performance')
 $rendered += @('kangaroo_circuit_performance')
 $rendered += @('catalog_visual')

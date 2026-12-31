@@ -90,7 +90,7 @@ Conferir na Godot em 1280 × 720, 960 × 540, 900 × 600 e 1920 × 1080. Verific
 Usar [o executor do projeto](TESTING.md) e executar `--script tests/fixtures/multiplayer_ui.gd` para verificar abertura, formulários, erro de código, prática, sala cheia nos dois papéis, redimensionamento e transição para a Índia. As verificações visuais exigem renderização.
 
 ```powershell
-./tools/run_tests.ps1 -Tests ui,subway_visual,street_visual,push_visual,kangaroo_visual,knife_step
+./tools/run_tests.ps1 -Tests ui,subway_visual,street_visual,kangaroo_visual,knife_step
 ./tools/run_tests.ps1 -Headless -Tests multiplayer,smoke,teams,subway,street_push,kangaroo_movement
 ./tests/network_rooms.ps1
 ```

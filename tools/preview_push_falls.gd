@@ -9,11 +9,19 @@ func run() -> void:
 	root.size = Vector2i(1600, 1400)
 	var world := Node3D.new()
 	root.add_child(world)
-	var scenery := preload("res://scripts/minigames/push/push_scenery.gd").new()
-	world.add_child(scenery)
-	for child in scenery.get_children():
-		if child is StaticBody3D:
-			child.queue_free()
+	var backdrop := WorldEnvironment.new()
+	backdrop.environment = Environment.new()
+	backdrop.environment.background_mode = Environment.BG_COLOR
+	backdrop.environment.background_color = Color("bcdce8")
+	backdrop.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	backdrop.environment.ambient_light_color = Color("dfedf2")
+	backdrop.environment.ambient_light_energy = 0.25
+	world.add_child(backdrop)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.light_energy = 0.65
+	sun.shadow_enabled = true
+	world.add_child(sun)
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(35, 35)

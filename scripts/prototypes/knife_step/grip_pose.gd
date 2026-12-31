@@ -1,4 +1,4 @@
-extends "res://scripts/minigames/push/push_pose.gd"
+extends "res://scripts/characters/contact/push_pose.gd"
 ## Wrist alignment and arm solve for Knife Step fighters.
 var grip: Node3D
 var hide_head := false

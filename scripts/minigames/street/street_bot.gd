@@ -1,5 +1,9 @@
-extends "res://scripts/minigames/push/push_bot.gd"
+extends Node
 ## Cross a road half without stopping in motorcycle corridors.
+var actor: CharacterBody3D
+var arena: Node3D
+var enabled := true
+var prefer_grab := false
 var committed_exit := INF
 const ROUTE_INTERVAL := 0.15
 const INTERACTION_INTERVAL := 0.12

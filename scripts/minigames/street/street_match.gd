@@ -1,47 +1,98 @@
-extends "res://scripts/minigames/push/push_arena.gd"
+extends Node3D
+## Street crossing rules: roster, input, contact resolution, crashes and the finish.
 
+const Actor = preload("res://scripts/characters/contact/push_actor.gd")
 const Route = preload("res://scripts/minigames/street/street_route.gd")
+# Visual reach is wider than real contact so the arms start toward a nearby rival.
+const GESTURE_REACH := 1.60
 
-func catalog_game() -> String:
-	return "street_crossing"
-
-@export_range(1, 2) var section_count := 2
-var FINISH_Z := -37.0
+signal push_landed(source: CharacterBody3D, target: CharacterBody3D)
 signal runner_hit(actor: CharacterBody3D)
+signal runner_respawned(actor: CharacterBody3D)
 signal race_finished(winning_team: int)
+
+@export_range(1, 3) var team_size := 1
+@export_range(1, 2) var section_count := 2
+@export_range(0.0, 1.0, 0.05) var knockdown_chance := 0.20
+@export var vary_knockdown_time := true
+@export_range(0.7, 2.0, 0.1) var crash_duration := 1.2
+var FINISH_Z := -37.0
+var knockdown_rng := RandomNumberGenerator.new()
+var recovery_rng := RandomNumberGenerator.new()
+var actors: Array[CharacterBody3D] = []
+var bots: Array[Node] = []
+var player: CharacterBody3D
+var camera: Camera3D
+var hud: CanvasLayer
 var traffic: Node3D
+var running := false
+var bots_enabled := true
 var finished := false
 var winning_team := -1
 var hit_protection := {}
+var crashes := {}
 var grab_button_held := false
 var push_buffer_time := 0.0
-@export_range(0.7, 2.0, 0.1) var crash_duration := 1.2
-var crashes := {}
-signal runner_respawned(actor: CharacterBody3D)
-
-func create_scenery() -> Node3D:
-	var scenery := preload("res://scripts/minigames/street/street_scenery.gd").new()
-	scenery.section_count = section_count
-	return scenery
-
-func create_bot() -> Node:
-	return preload("res://scripts/minigames/street/street_bot.gd").new()
-
-func create_camera() -> Camera3D:
-	var result := preload("res://scripts/minigames/street/street_camera.gd").new()
-	result.finish_z = FINISH_Z
-	return result
 
 func crossing_leg(z: float) -> Vector2:
 	return Route.crossing_leg(z, section_count)
 
-func create_hud() -> CanvasLayer:
-	return preload("res://scripts/minigames/street/street_hud.gd").new()
+func setup_inputs() -> void:
+	var bindings := {"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_CTRL}
+	for action in bindings:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var event := InputEventKey.new()
+		event.physical_keycode = bindings[action]
+		InputMap.action_add_event(action, event)
+
+func add_runner(team: int, slot: int) -> void:
+	var index := team * team_size + slot
+	var actor := Actor.new()
+	actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("street_crossing", index)
+	actor.name = "Team%dPlayer%d" % [team, slot]
+	actor.team_id = team
+	actor.is_player = index == int(get_meta("local_slot", 0))
+	actor.position = spawn_at(team, slot)
+	add_child(actor)
+	actors.append(actor)
+	actor.grab.arena = self
+	actor.grab.contact_requested.connect(resolve_grab)
+	actor.push_requested.connect(resolve_push)
+	actor.push_started.connect(func(source: CharacterBody3D, direction: Vector3):
+		source.push_pose.set_target(find_push_target(source, direction, GESTURE_REACH)))
+	if actor.is_player:
+		player = actor
+	else:
+		var bot := preload("res://scripts/minigames/street/street_bot.gd").new()
+		bot.actor = actor
+		bot.arena = self
+		add_child(bot)
+		bots.append(bot)
 
 func _ready() -> void:
 	process_physics_priority = -5
 	FINISH_Z = Route.finish_z(section_count)
-	super._ready()
+	knockdown_rng.randomize()
+	recovery_rng.randomize()
+	setup_inputs()
+	var scenery := preload("res://scripts/minigames/street/street_scenery.gd").new()
+	scenery.section_count = section_count
+	add_child(scenery)
+	for team in range(2):
+		for slot in range(clampi(team_size, 1, 3)):
+			add_runner(team, slot)
+	camera = preload("res://scripts/minigames/street/street_camera.gd").new()
+	camera.finish_z = FINISH_Z
+	camera.actor = player
+	camera.current = true
+	add_child(camera)
+	hud = preload("res://scripts/minigames/street/street_hud.gd").new()
+	add_child(hud)
+	hud.ready_requested.connect(start)
+	hud.bots_toggled.connect(set_bots_enabled)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for actor in actors:
 		actor.view_yaw = 0
 		actor.visual.rotation.y = PI
@@ -76,17 +127,44 @@ func spawn_at(team: int, slot: int) -> Vector3:
 func start() -> void:
 	if finished:
 		reset_positions()
-	super.start()
+	running = true
 	for actor in actors:
-		if is_crashed(actor):
-			actor.active = false
+		actor.active = not is_crashed(actor)
+		actor.process_mode = Node.PROCESS_MODE_INHERIT
+	hud.show_help(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func pause() -> void:
 	grab_button_held = false
 	push_buffer_time = 0.0
-	if not finished:
-		super.pause()
+	if finished:
+		return
+	running = false
+	for actor in actors:
+		actor.grab.interrupt()
+		actor.active = false
+		actor.process_mode = Node.PROCESS_MODE_DISABLED
+	hud.show_help(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func set_bots_enabled(value: bool) -> void:
+	bots_enabled = value
+	for bot in bots:
+		bot.enabled = value
+		bot.actor.move_input = Vector2.ZERO
+		if not value:
+			bot.actor.grab.interrupt()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(hud) and not has_meta("online"):
+		pause()
+
+func living_actors(team := -1) -> Array[CharacterBody3D]:
+	var result: Array[CharacterBody3D] = []
+	for actor in actors:
+		if is_instance_valid(actor) and not actor.has_meta("vacant") and (team < 0 or actor.team_id == team):
+			result.append(actor)
+	return result
 
 func _unhandled_input(event: InputEvent) -> void:
 	if has_meta("online"):
@@ -270,7 +348,10 @@ func reset_positions() -> void:
 		dressing.physics.reset()
 	for crash in crashes.values():
 		crash.cancel()
-	super.reset_positions()
+	for team in range(2):
+		var members := living_actors(team)
+		for slot in members.size():
+			members[slot].reset_at(spawn_at(team, slot))
 	finished = false
 	grab_button_held = false
 	push_buffer_time = 0.0
@@ -281,6 +362,7 @@ func reset_positions() -> void:
 		actor.view_yaw = 0
 		actor.visual.rotation.y = PI
 	for bot in bots:
+		bot.prefer_grab = false
 		bot.reset_decisions()
 	if is_instance_valid(camera):
 		camera.initialized = false
