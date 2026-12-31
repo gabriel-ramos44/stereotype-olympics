@@ -6,6 +6,7 @@ const SIDE_LIMIT := 15.0
 var actor: CharacterBody3D
 var focus := Vector3.ZERO
 var initialized := false
+var follow_speed := 8.0
 var finish_z := -13.5
 
 func _ready() -> void:
@@ -28,5 +29,5 @@ func _process(delta: float) -> void:
 		focus = desired
 		initialized = true
 	else:
-		focus = focus.lerp(desired, 1.0 - exp(-8.0 * delta))
+		focus = focus.lerp(desired, 1.0 - exp(-follow_speed * delta))
 	global_position = focus + OFFSET

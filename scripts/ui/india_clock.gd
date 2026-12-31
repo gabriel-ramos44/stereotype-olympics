@@ -1,6 +1,7 @@
 extends "res://scripts/ui/sports_countdown.gd"
 var remaining := 0.0
 var fraction := 1.0
+var announce_start := true
 
 func refresh(countdown: float, seconds: float, duration: int) -> void:
 	update_countdown(countdown,duration-seconds)
@@ -23,4 +24,5 @@ func _draw() -> void:
 	if remaining <= 0:
 		stamp = tr("+%s") % stamp
 	lettering(center,stamp,19 if stamp.length() <= 4 else 15,INK)
-	draw_countdown()
+	if announce_start:
+		draw_countdown()

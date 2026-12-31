@@ -35,7 +35,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 ## Travessia e playground de empurrões
 
 - Ajuda somente antes da partida e na pausa, com título, instruções, alternância de bots secundária e ação coral. Diferenciar `Ready` de `Resume` conforme o estado existente. Preservar os comportamentos de pausa de cada arena.
-- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os times; área segura e chegada ficam no cenário. Resultado mantém o vencedor e a ação de replay.
+- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os times, ou cada corredor nas salas online; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
 - Playground mantém somente a mira discreta durante a ação. Não inventar resultado ou pontuação nesse sandbox.
 
 ## Canguru

@@ -4,6 +4,8 @@ const Sports = preload("res://scripts/ui/sports_theme.gd")
 signal ready_requested
 signal bots_toggled(enabled: bool)
 signal restart_requested
+const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th"]
+var clock := preload("res://scripts/ui/india_clock.gd").new()
 var result := preload("res://scripts/ui/match_result.gd").new()
 var sidebar := preload("res://scripts/ui/match_sidebar.gd").new()
 var overlay: CenterContainer
@@ -20,6 +22,9 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Sports.festival_theme()
 	add_child(root)
+	clock.announce_start = false
+	root.add_child(clock)
+	clock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scrim := Sports.backdrop(root)
 	overlay = CenterContainer.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,6 +73,7 @@ func toggle_bots() -> void:
 
 func show_help(value: bool) -> void:
 	result.dismiss()
+	clock.visible = not value
 	if not value:
 		has_started = true
 	overlay.visible = value and not has_started
@@ -78,6 +84,9 @@ func show_help(value: bool) -> void:
 	else:
 		sidebar.close()
 
-func show_result(winner: int, local_team: int) -> void:
-	var won := winner == local_team
-	result.present(tr("PHOTO FINISH!") if winner < 0 else (tr("CROSSED!") if won else tr("NICE TRY!")),won)
+func announce_place(place: int) -> void:
+	result.announce(tr("%s!") % tr(PLACES[place - 1]).to_upper(), place == 1)
+
+func show_result(place: int, crossed: bool, everyone: bool) -> void:
+	clock.hide()
+	result.present(tr("FINISH!") if everyone else tr("TIME'S UP!"), crossed and place == 1, tr("You finished %s") % tr(PLACES[place - 1]) if crossed else tr("You did not finish"))

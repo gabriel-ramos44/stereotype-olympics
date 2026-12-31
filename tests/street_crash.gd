@@ -62,7 +62,10 @@ func run() -> void:
 	assert(not arena.finished, "Impact slide cannot count as crossing")
 	arena.actors[1].position.z = -14
 	arena.check_finish()
-	assert(arena.finished and arena.winning_team == 0 and arena.is_crashed(player))
+	assert(arena.arrivals == [1] and not arena.finished)
+	arena.time_left = 0.0
+	arena.check_finish()
+	assert(arena.finished and arena.standings[0] == 1 and arena.is_crashed(player))
 	await frames(90)
 	assert(respawns == 1, "A result cancels any delayed respawn until replay")
 	arena.start()

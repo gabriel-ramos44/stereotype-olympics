@@ -15,12 +15,17 @@ const LETTER_TIME := 0.30
 const PARTY_TIME := 0.9
 ## The choices wait, so the last presses of the match do not trigger them.
 const ACTIONS_AT := 0.65
+## A smaller, brief title while the match goes on, below the clock.
+const CALLOUT_SIZE := 92
+const CALLOUT_Y := 178.0
+const CALLOUT_TIME := 1.8
 
 var title := ""
 var note := ""
 ## Extra line that belongs to the room, such as waiting for the host.
 var status := ""
 var won := false
+var callout := false
 var list: List
 var sounds := false
 var focus_choice := true
@@ -60,7 +65,21 @@ func present(text: String, victory: bool, detail := "") -> void:
 	motion.tween_method(advance,0.0,length,length)
 	motion.parallel().tween_callback(offer).set_delay(ACTIONS_AT)
 
+func announce(text: String, victory: bool) -> void:
+	dismiss()
+	title = text
+	won = victory
+	callout = true
+	show()
+	advance(0.0)
+	motion = create_tween()
+	motion.tween_method(advance,0.0,CALLOUT_TIME,CALLOUT_TIME)
+	motion.tween_property(self,"modulate:a",0.0,0.2)
+	motion.tween_callback(dismiss)
+
 func dismiss() -> void:
+	callout = false
+	modulate.a = 1.0
 	if motion:
 		motion.kill()
 	list.hide()
@@ -88,12 +107,15 @@ func shade(from: float, to: float, color: Color) -> void:
 	draw_polygon(PackedVector2Array([Vector2(0,from),Vector2(size.x,from),Vector2(size.x,to),Vector2(0,to)]),PackedColorArray([color,color,clear,clear]))
 
 func _draw() -> void:
+	if callout:
+		draw_title(CALLOUT_SIZE,CALLOUT_Y)
+		return
 	var fade := smoothstep(0.0,0.3,clock)
 	shade(0,270,Color(INK,0.42*fade))
 	shade(size.y,size.y-270,Color(INK,0.68*fade))
 	if won:
 		draw_confetti()
-	draw_title()
+	draw_title(TITLE_SIZE,TITLE_Y)
 	var lines := note.split("\n",false)
 	if not status.is_empty():
 		lines.append(status)
@@ -103,8 +125,7 @@ func _draw() -> void:
 		draw_string(Sports.DISPLAY,at,lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,28,Color(CREAM,fade))
 
 # Every letter pops in turn and leans along a shallow arc.
-func draw_title() -> void:
-	var font_size := TITLE_SIZE
+func draw_title(font_size: int, at_y: float) -> void:
 	while width(title,font_size) > TITLE_WIDTH:
 		font_size -= 4
 	var half := width(title,font_size)*0.5
@@ -117,7 +138,7 @@ func draw_title() -> void:
 			if t > 0.0:
 				# Overshoot, then settle.
 				var pop := 1.0+2.4*pow(t-1.0,3)+1.4*pow(t-1.0,2)
-				draw_set_transform(Vector2(x+step*0.5,TITLE_Y+16*bend*bend),bend*0.07,Vector2.ONE*maxf(0.01,pop))
+				draw_set_transform(Vector2(x+step*0.5,at_y+16*bend*bend),bend*0.07,Vector2.ONE*maxf(0.01,pop))
 				var base := Vector2(-step*0.5,font_size*0.35)
 				if fill:
 					draw_string(Sports.DISPLAY,base,title[i],HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,YELLOW if won else CREAM)

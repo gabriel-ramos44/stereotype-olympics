@@ -3,7 +3,7 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 2
+const VERSION := 3
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")

@@ -80,7 +80,10 @@ func run() -> void:
 	assert(arena.camera.focus.z < -30, "The camera follows the longer route")
 	arena.actors[1].position.z = -37.1
 	arena.check_finish()
-	assert(arena.finished and arena.winning_team == 0, "An ally can win at the new far sidewalk")
+	assert(arena.arrivals == [1] and not arena.finished, "The new far sidewalk counts as the arrival")
+	arena.time_left = 0.0
+	arena.check_finish()
+	assert(arena.finished and arena.standings[0] == 1)
 	arena.start()
 	assert(not arena.finished and arena.player.position.z == 10 and traffic.active_vehicle_count == 48)
 	arena.pause()
@@ -99,10 +102,10 @@ func run() -> void:
 	var crossed := false
 	for tick in 2400:
 		await physics_frame
-		if arena.finished:
+		if arena.arrivals == [1]:
 			crossed = true
 			break
-	assert(crossed and arena.winning_team == 1, "A bot must complete the full 47m route through real traffic")
+	assert(crossed and not arena.finished, "A bot must complete the full 47m route through real traffic")
 	arena.queue_free()
 	Engine.time_scale = 1.0
 	await frames(2)

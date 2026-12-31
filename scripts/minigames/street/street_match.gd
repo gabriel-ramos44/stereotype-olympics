@@ -9,7 +9,8 @@ const GESTURE_REACH := 1.60
 signal push_landed(source: CharacterBody3D, target: CharacterBody3D)
 signal runner_hit(actor: CharacterBody3D)
 signal runner_respawned(actor: CharacterBody3D)
-signal race_finished(winning_team: int)
+signal runner_arrived(actor: CharacterBody3D, place: int)
+signal race_finished(standings: Array[int])
 
 @export_range(1, 3) var team_size := 1
 ## Online rooms have no teams here. Each runner is its own side, in the player's colour.
@@ -30,7 +31,17 @@ var traffic: Node3D
 var running := false
 var bots_enabled := true
 var finished := false
-var winning_team := -1
+## The race goes on until everyone crosses or the time runs out.
+@export_range(10.0, 600.0, 1.0) var race_duration := 180.0
+var time_left := 0.0
+## Runner indexes in crossing order. The final standings add whoever is still on the road.
+var arrivals: Array[int] = []
+var standings: Array[int] = []
+var rest_spots := {}
+var watch_delay := 0.0
+const WATCH_AFTER := 1.6
+## Just past the finish line, in front of the parasols that would hide the runners.
+const REST_DEPTH := 0.45
 var hit_protection := {}
 var crashes := {}
 var grab_button_held := false
@@ -76,6 +87,7 @@ func add_runner(team: int, slot: int) -> void:
 func _ready() -> void:
 	process_physics_priority = -5
 	FINISH_Z = Route.finish_z(section_count)
+	time_left = race_duration
 	knockdown_rng.randomize()
 	recovery_rng.randomize()
 	setup_inputs()
@@ -135,7 +147,7 @@ func start() -> void:
 		reset_positions()
 	running = true
 	for actor in actors:
-		actor.active = not is_crashed(actor)
+		actor.active = not is_crashed(actor) and actor not in rest_spots
 		actor.process_mode = Node.PROCESS_MODE_INHERIT
 	hud.show_help(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -184,7 +196,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			pause()
 		elif event.physical_keycode == KEY_R:
 			restart()
-	if not running or finished or is_crashed(player):
+	if not can_control(player):
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -205,7 +217,10 @@ func _physics_process(delta: float) -> void:
 		return
 	for actor in actors:
 		hit_protection[actor] = maxf(0, hit_protection.get(actor, 0.0) - delta)
-	if has_meta("online") or is_crashed(player):
+	time_left = maxf(0.0, time_left - delta)
+	for index in arrivals:
+		rest_at_finish(actors[index], delta)
+	if has_meta("online") or not can_control(player):
 		return
 	var input := Input.get_vector("left", "right", "forward", "back")
 	var direction: Vector3 = camera.ground_direction(input)
@@ -225,7 +240,7 @@ func find_push_target(source: CharacterBody3D, direction: Vector3, reach := 1.50
 	var best: CharacterBody3D
 	var score := INF
 	for candidate in actors:
-		if not candidate.active or candidate.team_id == source.team_id or candidate.protection_time > 0:
+		if not candidate.active or candidate.team_id == source.team_id or candidate.protection_time > 0 or has_arrived(candidate):
 			continue
 		var offset := candidate.position - source.position
 		if absf(offset.y) > 0.9:
@@ -264,7 +279,7 @@ func find_grab_target(source: CharacterBody3D, direction: Vector3) -> CharacterB
 	var best: CharacterBody3D
 	var score := INF
 	for candidate in actors:
-		if candidate.team_id == source.team_id or not candidate.grab.can_be_held():
+		if candidate.team_id == source.team_id or has_arrived(candidate) or not candidate.grab.can_be_held():
 			continue
 		var offset := candidate.position - source.position
 		if absf(offset.y) > 0.45:
@@ -295,10 +310,20 @@ func has_sight(source: CharacterBody3D, target: CharacterBody3D) -> bool:
 	return hit.is_empty() or hit.collider == target
 
 func can_vehicle_hit(actor: CharacterBody3D) -> bool:
-	return running and actor.active and hit_protection.get(actor, 0.0) <= 0
+	return running and actor.active and hit_protection.get(actor, 0.0) <= 0 and not has_arrived(actor)
 
 func is_crashed(actor: CharacterBody3D) -> bool:
 	return crashes.has(actor) and crashes[actor].active
+
+func has_arrived(actor: CharacterBody3D) -> bool:
+	return actors.find(actor) in arrivals
+
+func can_control(actor: CharacterBody3D) -> bool:
+	return running and not is_crashed(actor) and not has_arrived(actor)
+
+## Runners the race waits for. Switched off bots do not hold it open.
+func competes(actor: CharacterBody3D) -> bool:
+	return not actor.has_meta("vacant") and (bots_enabled or not bots.any(func(bot: Node): return bot.actor == actor))
 
 func on_vehicle_hit(actor: CharacterBody3D, direction := Vector3.RIGHT, speed := 8.0) -> void:
 	if not can_vehicle_hit(actor):
@@ -329,13 +354,70 @@ func respawn_runner(actor: CharacterBody3D) -> void:
 func check_finish() -> void:
 	if not running or finished:
 		return
-	var teams := {}
-	for actor in actors:
-		if not actor.has_meta("vacant") and not is_crashed(actor) and actor.position.z <= FINISH_Z:
-			teams[actor.team_id] = true
-	if teams.is_empty():
-		return
-	winning_team = int(teams.keys()[0]) if teams.size() == 1 else -1
+	var crossing: Array[int] = []
+	for i in actors.size():
+		var actor := actors[i]
+		if i not in arrivals and not actor.has_meta("vacant") and not is_crashed(actor) and actor.position.z <= FINISH_Z:
+			crossing.append(i)
+	# Within the same tick, whoever went further crossed first.
+	crossing.sort_custom(further_ahead)
+	for i in crossing:
+		actors[i].grab.interrupt()
+		actors[i].move_input = Vector2.ZERO
+		arrive(i)
+	if time_left <= 0.0 or range(actors.size()).all(func(i: int): return i in arrivals or not competes(actors[i])):
+		end_race()
+
+func further_ahead(a: int, b: int) -> bool:
+	return actors[a].position.z < actors[b].position.z
+
+## Also called on online replicas, so it only records and presents the arrival.
+func arrive(index: int) -> void:
+	arrivals.append(index)
+	if actors[index] == player:
+		grab_button_held = false
+		push_buffer_time = 0.0
+		watch_delay = WATCH_AFTER
+		hud.announce_place(arrivals.size())
+	runner_arrived.emit(actors[index], arrivals.size())
+
+## Walk to a free place on the far sidewalk, out of everybody's way.
+func rest_at_finish(actor: CharacterBody3D, delta: float) -> void:
+	if actor not in rest_spots:
+		# Let a jump or a fall end first.
+		if actor.knockdown_time > 0 or not actor.is_on_floor():
+			return
+		rest_spots[actor] = free_spot(actor.position.x)
+		actor.active = false
+		actor.velocity = Vector3.ZERO
+		actor.collision_layer = 0
+		actor.action_time = 0.0
+		actor.release_time = -1.0
+		actor.stagger_time = 0.0
+		actor.push_pose.clear()
+	var spot: Vector2 = rest_spots[actor]
+	var offset := spot - Vector2(actor.position.x, actor.position.z)
+	var walking := offset.length() > 0.02
+	var facing := offset if walking else Vector2(camera.OFFSET.x, camera.OFFSET.z)
+	actor.visual.rotation.y = lerp_angle(actor.visual.rotation.y, atan2(facing.x, facing.y), 1.0 - exp(-10.0 * delta))
+	var step := offset.limit_length(2.8 * delta)
+	actor.position += Vector3(step.x, 0, step.y)
+	actor.play_clip("Walk Forward" if walking else "Idle")
+
+func free_spot(x: float) -> Vector2:
+	for i in 24:
+		var candidate := x + ceili(i * 0.5) * (1.1 if i % 2 else -1.1)
+		if absf(candidate) <= 17.0 and rest_spots.values().all(func(spot: Vector2): return absf(spot.x - candidate) >= 1.0):
+			return Vector2(candidate, FINISH_Z - REST_DEPTH)
+	return Vector2(clampf(x, -17.0, 17.0), FINISH_Z - REST_DEPTH)
+
+func end_race() -> void:
+	var remaining: Array[int] = []
+	for i in actors.size():
+		if i not in arrivals and competes(actors[i]):
+			remaining.append(i)
+	remaining.sort_custom(further_ahead)
+	standings = arrivals + remaining
 	finished = true
 	grab_button_held = false
 	push_buffer_time = 0.0
@@ -348,8 +430,30 @@ func check_finish() -> void:
 			actor.animator.speed_scale = 0.0
 		else:
 			actor.play_clip("Idle")
-	hud.show_result(winning_team, player.team_id)
-	race_finished.emit(winning_team)
+	show_standings()
+	race_finished.emit(standings)
+
+func show_standings() -> void:
+	var index := actors.find(player)
+	hud.show_result(standings.find(index) + 1, index in arrivals, arrivals.size() == standings.size())
+
+func _process(delta: float) -> void:
+	if not running:
+		return
+	hud.clock.refresh(0.0, time_left, race_duration)
+	if not has_arrived(player):
+		return
+	# After crossing, watch the leader among those still racing.
+	watch_delay -= delta
+	if watch_delay > 0 or not has_arrived(camera.actor):
+		return
+	var next: CharacterBody3D
+	for actor in actors:
+		if competes(actor) and not has_arrived(actor) and (next == null or actor.position.z < next.position.z):
+			next = actor
+	if next != null:
+		camera.actor = next
+		camera.follow_speed = 2.5
 
 func reset_positions() -> void:
 	var dressing := find_child("StreetDressing", true, false)
@@ -364,7 +468,10 @@ func reset_positions() -> void:
 	finished = false
 	grab_button_held = false
 	push_buffer_time = 0.0
-	winning_team = -1
+	time_left = race_duration
+	arrivals.clear()
+	standings.clear()
+	rest_spots.clear()
 	hit_protection.clear()
 	for actor in actors:
 		actor.active = running
@@ -375,6 +482,8 @@ func reset_positions() -> void:
 		bot.reset_decisions()
 	if is_instance_valid(camera):
 		camera.initialized = false
+		camera.actor = player
+		camera.follow_speed = 8.0
 	if is_instance_valid(traffic):
 		traffic.reset()
 

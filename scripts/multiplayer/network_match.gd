@@ -234,7 +234,7 @@ func _physics_process(delta: float) -> void:
 				actor.jump_held = bool(state.held & 1)
 				actor.view_yaw = state.yaw
 			4:
-				if arena.running and not arena.is_crashed(actor):
+				if arena.can_control(actor):
 					var direction: Vector3 = arena.camera.ground_direction(state.move)
 					if direction.length_squared() > 0.001:
 						actor.view_yaw = atan2(-direction.x, -direction.z)
@@ -311,7 +311,7 @@ func snapshot() -> Dictionary:
 		state["vehicles"] = []
 		for vehicle in arena.traffic.vehicles:
 			state.vehicles.append([vehicle.position, vehicle.model.rotation.y, vehicle.visible])
-		state["winner"] = arena.winning_team
+		state.merge({"time": arena.time_left, "arrivals": arena.arrivals, "standings": arena.standings})
 		state["props"] = []
 		for body in shared_props:
 			state.props.append(body.transform)
@@ -414,6 +414,9 @@ func apply_snapshot(state: Dictionary) -> void:
 		update_projectiles(state.projectiles)
 	elif game == 4:
 		vehicle_targets = state.vehicles
+		arena.time_left = state.time
+		for index: int in state.arrivals.slice(arena.arrivals.size()):
+			arena.arrive(index)
 		for i in mini(shared_props.size(), state.props.size()):
 			shared_props[i].transform = state.props[i]
 	if state.finished and not finished:
@@ -424,7 +427,9 @@ func apply_snapshot(state: Dictionary) -> void:
 			arena.end_round(not arena.living_actors(arena.player.team_id).is_empty())
 		elif game == 4:
 			arena.finished = true
-			arena.hud.show_result(state.winner, arena.player.team_id)
+			arena.running = false
+			arena.standings.assign(state.standings)
+			arena.show_standings()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	snapshot_received = true
 

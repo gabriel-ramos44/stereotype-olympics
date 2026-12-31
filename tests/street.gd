@@ -97,8 +97,22 @@ func run() -> void:
 	arena.start()
 	arena.actors[1].position = Vector3(2, 0.02, -14)
 	arena.check_finish()
-	assert(arena.finished and arena.winning_team == 1 and not arena.running, "Opponent crossing ends the race")
+	assert(arena.running and arena.arrivals == [1] and not arena.finished, "The race goes on after the first arrival")
+	assert(not arena.can_vehicle_hit(arena.actors[1]) and not arena.can_control(arena.actors[1]) and arena.can_control(arena.player))
+	await frames(60)
+	assert(not arena.actors[1].active and arena.actors[1].collision_layer == 0 and absf(arena.actors[1].position.z - arena.FINISH_Z + arena.REST_DEPTH) < 0.05, "An arrived runner waits out of the way")
+	arena.pause()
+	var time: float = arena.time_left
+	await frames(10)
+	assert(arena.time_left == time and time < arena.race_duration, "Pause also stops the clock")
 	arena.start()
+	assert(not arena.actors[1].active, "Resume keeps an arrived runner waiting")
+	arena.player.position.z = -14
+	arena.check_finish()
+	assert(arena.finished and arena.standings == [1, 0] and not arena.running, "Everyone crossing ends the race")
+	assert(arena.hud.result.title == "FINISH!" and arena.hud.result.note == "You finished 2nd" and not arena.hud.result.won)
+	arena.start()
+	assert(arena.arrivals.is_empty() and arena.time_left == arena.race_duration and arena.actors[1].active and arena.actors[1].collision_layer == 2)
 	assert(not arena.finished and arena.running and arena.player.position.z > 9, "Result replay resets runners")
 	arena.queue_free()
 	await frames(3)
@@ -117,14 +131,20 @@ func run() -> void:
 			assert(arena.actors[i].position.distance_to(arena.actors[j].position) > 1.0, "Six starts have clear body spacing")
 	arena.on_vehicle_hit(arena.player)
 	assert(not arena.finished)
+	arena.reset_positions()
+	arena.set_bots_enabled(true)
+	for bot in arena.bots:
+		bot.set_physics_process(false)
 	arena.actors[2].position.z = -14
+	arena.actors[3].position.z = -14.2
 	arena.check_finish()
-	assert(arena.finished and arena.winning_team == 0, "An allied runner can win after the local runner is hit")
-	arena.start()
-	arena.actors[0].position.z = -14
-	arena.actors[3].position.z = -14
+	assert(arena.arrivals == [3, 2] and not arena.finished, "The furthest runner of a tick crossed first")
+	arena.actors[5].position.z = -4
+	arena.actors[0].position.z = 2
+	arena.time_left = 0.0
 	arena.check_finish()
-	assert(arena.finished and arena.winning_team == -1, "Same-tick arrivals share the result")
+	assert(arena.finished and arena.standings.size() == 6 and arena.standings.slice(0, 4) == [3, 2, 5, 0], "The time limit ranks the rest by distance")
+	assert(arena.hud.result.title == "TIME'S UP!" and arena.hud.result.note == "You did not finish")
 	arena.queue_free()
 	await frames(3)
 	arena = load("res://scenes/street_crossing.tscn").instantiate()
@@ -136,10 +156,10 @@ func run() -> void:
 	var crossed := false
 	for i in 1200:
 		await physics_frame
-		if arena.finished:
+		if arena.arrivals == [1]:
 			crossed = true
 			break
-	assert(crossed and arena.winning_team == 1, "A bot must actually navigate the traffic and reach the far sidewalk")
+	assert(crossed and not arena.finished, "A bot must actually navigate the traffic and reach the far sidewalk")
 	arena.queue_free()
 	await frames(3)
 	print("TEST_RESULT: PASS")

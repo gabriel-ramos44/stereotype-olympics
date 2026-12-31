@@ -58,6 +58,11 @@ func run() -> void:
 				authority.receive_input(3, Vector2(0, -1), 0.0, 0.0, 1 if game in [2, 3] else 0)
 				await physics_frame
 			assert(guest.position.distance_to(before) > 0.1)
+		if game == 4:
+			authority.arena.crashes[guest].cancel()
+			guest.position.z = authority.arena.FINISH_Z - 0.2
+			authority.arena.check_finish()
+			assert(authority.arena.arrivals == [3] and not authority.arena.finished, "Vacant seats never cross, but the others still race")
 		var state := authority.snapshot()
 		assert(state.actors.size() == 6)
 		var host_looks := []
@@ -87,6 +92,12 @@ func run() -> void:
 			assert(replica.arena.player.ammo == 3)
 		else:
 			assert(replica.arena.player.velocity.is_equal_approx(state.actors[3].v))
+		if game == 4:
+			assert(replica.arena.arrivals == [3] and replica.arena.time_left == state.time and replica.arena.hud.result.title == "1ST!")
+			state.finished = true
+			state.standings = [3, 0, 1]
+			replica.apply_snapshot(state)
+			assert(replica.arena.hud.result.title == "TIME'S UP!" and replica.arena.hud.result.note == "You finished 1st")
 		await process_frame
 		root.remove_child(replica)
 		replica.free()

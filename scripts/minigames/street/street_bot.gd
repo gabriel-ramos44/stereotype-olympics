@@ -24,7 +24,7 @@ func route_is_clear(exit: float) -> bool:
 	return arena.traffic.can_cross_route(actor.position.x, actor.position.z, exit)
 
 func _physics_process(delta: float) -> void:
-	if not enabled or not arena.running or not actor.active:
+	if not enabled or not arena.running or not actor.active or arena.has_arrived(actor):
 		actor.move_input = Vector2.ZERO
 		return
 	interaction_wait = maxf(0, interaction_wait - delta)
