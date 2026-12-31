@@ -21,6 +21,8 @@ const SIZE := 0.455
 ## High enough to stay out of the lobby framing.
 const GLOBE_AT := Vector3(0, 5.2, -1)
 const LOOK_UP := Vector2(0, 26)
+## Camera shift that keeps the whole cast beside the ranking.
+const ASIDE := Vector3(-2.76, 0, 3.9)
 
 class Seat:
 	var key := ""
@@ -292,6 +294,16 @@ func show_track() -> void:
 	focus(Vector2(4.6,7.0),Vector2(6.8,15.0),0.0088,0.25,20)
 	lens.set_shader_parameter("clean_edges",false)
 	lean(LOOK_UP,0.0)
+
+func step_aside(amount: float) -> void:
+	camera.position = eye+ASIDE*amount
+	var back := Vector2.ONE*ASIDE.z*amount
+	focus(Vector2(4.6,7.0)+back,Vector2(6.8,15.0)+back,0.0088,0.25,20)
+
+func step_back(time := 0.6) -> Tween:
+	var motion := create_tween()
+	motion.tween_method(step_aside,1.0,0.0,time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	return motion
 
 func focus(crease: Vector2, blur: Vector2, size: float, ground: float, taps: int) -> void:
 	lens.set_shader_parameter("crease_range",crease)

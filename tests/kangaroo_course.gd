@@ -30,7 +30,7 @@ func run() -> void:
 	branch.append(route[24])
 	actor.reset_at(Vector3(0, -6, 0))
 	await frames(40)
-	assert(actor.is_on_floor() and actor.position.distance_to(arena.spawn_origin) < 0.1)
+	assert(actor.is_on_floor() and actor.position.distance_to(arena.participant_start(0)) < 0.1)
 	# Flying over the deck must not activate it.
 	actor.reset_at(route[24].global_position + Vector3.UP * 2)
 	await frames(1)
@@ -56,7 +56,7 @@ func run() -> void:
 	arena.reset()
 	await frames(8)
 	assert(arena.checkpoints.is_empty(), "Manual restart clears progress")
-	assert(actor.is_on_floor() and actor.position.distance_to(arena.spawn_origin) < 0.1)
+	assert(actor.is_on_floor() and actor.position.distance_to(arena.participant_start(0)) < 0.1)
 	arena.queue_free()
 	await frames(2)
 	print("TEST_RESULT: PASS")

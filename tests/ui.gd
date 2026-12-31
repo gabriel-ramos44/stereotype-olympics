@@ -7,6 +7,7 @@ func snapshot(file: String) -> void:
 	root.get_texture().get_image().save_png("res://tests/" + file + ".png")
 func run() -> void:
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.participant_count = 2
 	arena.countdown_seconds = 0
 	root.add_child(arena)
 	current_scene = arena
@@ -92,8 +93,13 @@ func run() -> void:
 	await create_timer(0.4).timeout
 	assert(current_scene != arena)
 	assert(current_scene.hud.hearts.health == 3)
+	assert(current_scene.actors.size() == 6, "The offline scene opens as a six-way match")
 	for i in range(3):
 		current_scene.player.take_hit()
+	assert(not current_scene.finished, "The others play on")
+	for actor in current_scene.actors.slice(1, 5):
+		for i in range(3):
+			actor.take_hit()
 	await create_timer(0.3).timeout
 	assert(current_scene.hud.hearts.health == 0)
 	assert(current_scene.hud.result.title == "NICE TRY!")

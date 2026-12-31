@@ -5,6 +5,7 @@ const Sports = preload("res://scripts/ui/sports_theme.gd")
 const FocusRing = preload("res://scripts/minigames/japan_subway/subway_focus_ring.gd")
 const SHUTTER_SOUND = preload("res://assets/standalone-sounds/camera_shutter.mp3")
 const ERROR_SOUND = preload("res://assets/standalone-sounds/error.mp3")
+const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th"]
 signal ready_pressed
 signal replay_pressed
 var root: Control
@@ -119,8 +120,8 @@ func attach_player(player: Node3D) -> void:
 	player.caught.connect(func(): refresh_capture(player))
 	player.photo_taken.connect(show_photo_feedback.bind(true))
 
-func configure_round(duration: float) -> void:
-	instructions.text = tr("Take as many photos as you can in {seconds}s!\nHold left mouse or Space to focus.\nRelease when the focus marks align and turn green.\nLower your phone before they look up!").format({"seconds": ceili(duration)})
+func configure_round(duration: float, bonus: int) -> void:
+	instructions.text = tr("Take as many photos as you can in {seconds}s!\nHold left mouse or Space to focus.\nRelease when the focus marks align and turn green.\nLower your phone before they look up!\nNever get caught: +{bonus} points!").format({"seconds": ceili(duration), "bonus": bonus})
 
 func refresh_time(seconds: int) -> void:
 	clock_label.text = tr("{minutes}:{seconds}").format({"minutes": seconds / 60, "seconds": "%02d" % (seconds % 60)})
@@ -135,24 +136,28 @@ func show_photo_feedback(success: bool) -> void:
 	feedback_audio.play()
 	focus_ring.show_feedback(success, maxf(0.45, feedback_audio.stream.get_length()))
 
-func show_result(player: Node3D, winners: Array[int], team_photos: int, solo: bool, team_match: bool) -> void:
+func show_result(player: Node3D, winners: Array[int], place: int, bonus: int, solo: bool) -> void:
 	focus_ring.clear_feedback()
 	feedback_audio.stop()
 	clear_alert()
 	clear_countdown()
 	route.hide()
 	clock_panel.hide()
-	var won := false
+	var won := not solo and winners == [player.slot]
 	var title := tr("NICE TRY!")
-	if player.eliminated:
+	if won:
+		title = tr("YOU WIN!")
+	elif not solo and winners.has(player.slot):
+		title = tr("TIE!")
+	elif player.eliminated:
 		title = tr("CAUGHT!")
 	elif solo:
 		title = tr("TIME'S UP!")
-	elif winners.has(player.team_id):
-		won = winners.size() == 1
-		title = tr("YOU WIN!") if won else tr("TIE!")
-	result.present(title,won,tr("Your photos: {count}\nTeam photos: {team_count}").format({"count": player.photos, "team_count": team_photos}) if team_match else tr("Your photos: {count}").format({"count": player.photos}))
-
+	var score := tr("Your photos: {count}").format({"count": player.photos})
+	if bonus > 0:
+		score = tr("Your photos: {count}  ·  Never caught: +{bonus}").format({"count": player.photos, "bonus": bonus})
+	var standing := tr("Nobody scored") if winners.is_empty() else tr("You finished %s") % tr(PLACES[place-1])
+	result.present(title,won,score if solo else standing+"\n"+score)
 func show_alert(target: Node3D, reader: Node3D, camera: Camera3D) -> void:
 	if result.visible:
 		return

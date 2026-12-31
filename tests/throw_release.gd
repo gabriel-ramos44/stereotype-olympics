@@ -5,6 +5,7 @@ func _initialize():
 	call_deferred("run")
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.participant_count = 2
 	arena.countdown_seconds = 0
 	arena.set_process_unhandled_input(false)
 	root.add_child(arena)

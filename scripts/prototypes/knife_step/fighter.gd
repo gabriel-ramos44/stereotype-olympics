@@ -2,6 +2,8 @@ extends "res://scripts/prototypes/knife_step/fighter_body.gd"
 
 signal landed(source: CharacterBody3D, victim: CharacterBody3D)
 signal swung
+signal cut_started
+signal stepped
 signal close_call(target: CharacterBody3D, point: Vector3)
 var opponents: Array[CharacterBody3D] = []
 
@@ -16,6 +18,11 @@ var visual_contact := Vector3.ZERO
 const CLASH_DURATION := 0.21
 const MAX_LIFE := 5
 var life := MAX_LIFE
+var move_input := Vector2.ZERO
+## Online copies follow the server, which also lands the body.
+var replicated := false
+const PITCH_MIN := -0.82
+const PITCH_MAX := 1.1
 var step_left := 0.0
 signal dash_charge_changed(charge: float)
 var step_wait := 0.0:
@@ -154,6 +161,10 @@ func request_jump() -> void:
 func request_step(move: Vector2) -> bool:
 	if life <= 0 or clash_left > 0 or step_wait > 0 or cut_time >= windup or move.is_zero_approx():
 		return false
+	begin_step(move)
+	return true
+
+func begin_step(move: Vector2) -> void:
 	if cut_time >= 0:
 		feint_weight = smoothstep(0, windup, cut_time)
 		feint_left = 0.09
@@ -163,7 +174,7 @@ func request_step(move: Vector2) -> bool:
 	step_direction = (basis * Vector3(move.x, 0, move.y)).normalized()
 	step_left = STEP_DURATION
 	step_wait = STEP_COOLDOWN
-	return true
+	stepped.emit()
 
 func contact_time() -> float:
 	return HEAVY_CONTACT if heavy else LIGHT_CONTACT
@@ -194,25 +205,25 @@ func request_cut(strong := false) -> void:
 			queued_heavy = strong
 		cut_queued = true
 	elif cut_time < 0:
-		heavy = strong
-		feint_left = 0
-		attack = Attack.NORMAL
-		windup = 0.19 if heavy else WINDUP
-		sweep = 2.0 * (contact_time() - windup)
 		if step_left <= 0:
-			cut_style = next_cut
-			next_cut = (cut_style + 1) % Cut.size()
+			var style := next_cut
+			next_cut = (style + 1) % Cut.size()
+			begin_cut(strong, style, Attack.NORMAL)
 		elif absf(step_input.x) >= absf(step_input.y):
-			attack = Attack.CROSS
-			cut_style = Cut.BACKHAND if step_input.x < 0 else Cut.DIAGONAL
-		elif step_input.y < 0:
-			attack = Attack.THRUST
-			cut_style = Cut.LEVEL
+			begin_cut(strong, Cut.BACKHAND if step_input.x < 0 else Cut.DIAGONAL, Attack.CROSS)
 		else:
-			attack = Attack.RETREAT
-			cut_style = Cut.LEVEL
-		cut_time = 0
-		connected = false
+			begin_cut(strong, Cut.LEVEL, Attack.THRUST if step_input.y < 0 else Attack.RETREAT)
+
+func begin_cut(strong: bool, style: int, kind: int) -> void:
+	heavy = strong
+	cut_style = style
+	attack = kind as Attack
+	feint_left = 0
+	windup = 0.19 if heavy else WINDUP
+	sweep = 2.0 * (contact_time() - windup)
+	cut_time = 0
+	connected = false
+	cut_started.emit()
 
 func advance(delta: float, move: Vector2, defer_contacts := false) -> void:
 	impact_pending = false
@@ -273,6 +284,23 @@ func advance(delta: float, move: Vector2, defer_contacts := false) -> void:
 		character.play_clip("Jump Land", 3.0, 0.06)
 	elif character.current_clip != "Jump Land" or not character.animator.is_playing() or planar.length() > 0.1:
 		character.play_clip(clip, 1.65 if step_left > 0 else pace, 0.09)
+	advance_pose(delta, minf(planar.length() / WALK_SPEED, 1.0))
+	if not defer_contacts and impact_pending:
+		select_contact()
+		resolve_contact()
+
+## Online copies only show the attack. The server moves the fighter and decides the hits.
+func present(delta: float, moving: float) -> void:
+	if life <= 0:
+		return
+	clash_left = maxf(0, clash_left - delta)
+	near_left = maxf(0, near_left - delta)
+	step_left = maxf(0, step_left - delta)
+	step_wait = maxf(0, step_wait - delta)
+	advance_pose(delta, moving)
+	impact_pending = false
+
+func advance_pose(delta: float, moving: float) -> void:
 	contact_left = maxf(0, contact_left - delta)
 	hurt_left = maxf(0, hurt_left - delta)
 	update_impact()
@@ -288,10 +316,7 @@ func advance(delta: float, move: Vector2, defer_contacts := false) -> void:
 			if cut_queued:
 				cut_queued = false
 				request_cut(queued_heavy)
-	update_cut_pose(delta, minf(planar.length() / WALK_SPEED, 1.0))
-	if not defer_contacts and impact_pending:
-		select_contact()
-		resolve_contact()
+	update_cut_pose(delta, moving)
 
 # Distances are measured between body axes. Posture and blade geometry are cosmetic.
 func select_contact(preview := false) -> void:
@@ -422,7 +447,7 @@ func update_cut_pose(delta: float, moving: float) -> void:
 
 func confirm_contact() -> void:
 	contact_left = CONTACT_DURATION
-	if is_player:
+	if viewmodel != null:
 		# The first intersection can fall between two physics poses.
 		viewmodel.align_tip(visual_contact)
 	else:
@@ -434,7 +459,7 @@ func react_to_cut(source: CharacterBody3D) -> void:
 	hurt_side = to_local(source.global_position).normalized().x
 	if absf(hurt_side) < 0.2:
 		hurt_side = 0.45 if source.cut_style == Cut.BACKHAND else -0.45
-	if not is_player:
+	if impact_audio != null:
 		play_impact(impact_audio)
 	update_impact()
 
@@ -449,7 +474,7 @@ func fall(source: CharacterBody3D) -> void:
 	impact_target = null
 	arm_pose.active = false
 	weapon.hide()
-	if is_player:
+	if viewmodel != null:
 		viewmodel.hide()
 		for mesh in character.visual.find_children("*", "GeometryInstance3D", true, false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -462,17 +487,22 @@ func fall(source: CharacterBody3D) -> void:
 func _physics_process(delta: float) -> void:
 	# An airborne knockout still lands on the level, even after combat stops.
 	if not landed_down:
+		if replicated:
+			return
 		velocity.y -= 22.0 * delta
 		move_and_slide()
 		if not is_on_floor():
 			return
-		landed_down = true
-		rest_tilt = Quaternion(Vector3.UP, ground_normal())
+		land()
 	# Lay the body along the slope while it drops.
 	character.quaternion = character.quaternion.slerp(rest_tilt, 1.0 - exp(-11.0 * delta))
 	if character.quaternion.angle_to(rest_tilt) < 0.005:
 		character.quaternion = rest_tilt
 		set_physics_process(false)
+
+func land() -> void:
+	landed_down = true
+	rest_tilt = Quaternion(Vector3.UP, ground_normal())
 
 func ground_normal() -> Vector3:
 	# Average the floor under head and feet, ignoring walls and ledges.
@@ -504,8 +534,11 @@ func update_impact() -> void:
 		camera.rotation.z = hurt_side * 0.065 * pulse + dodge * 0.018
 
 func look(relative: Vector2) -> void:
-	rotation.y -= relative.x * look_sensitivity
-	camera.rotation.x = clampf(camera.rotation.x - relative.y * look_sensitivity, -0.82, 1.1)
+	aim(rotation.y - relative.x * look_sensitivity, camera.rotation.x - relative.y * look_sensitivity)
+
+func aim(yaw: float, pitch: float) -> void:
+	rotation.y = yaw
+	camera.rotation.x = clampf(pitch, PITCH_MIN, PITCH_MAX)
 	weapon.rotation.x = camera.rotation.x
 
 func restart(at: Vector3, yaw: float) -> void:
@@ -514,11 +547,12 @@ func restart(at: Vector3, yaw: float) -> void:
 	collision_mask = 5
 	arm_pose.active = true
 	weapon.show()
-	if is_player and not viewmodel.visible:
+	if viewmodel != null and not viewmodel.visible:
 		viewmodel.show()
 		for mesh in character.visual.find_children("*", "GeometryInstance3D", true, false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	velocity = Vector3.ZERO
+	move_input = Vector2.ZERO
 	airborne = false
 	jump_buffer = 0
 	coyote_time = 0
@@ -538,7 +572,7 @@ func restart(at: Vector3, yaw: float) -> void:
 	impact_target = null
 	hurt_left = 0
 	contact_left = 0
-	if not is_player:
+	if impact_audio != null:
 		impact_audio.stop()
 		hurt_audio.stop()
 	update_impact()

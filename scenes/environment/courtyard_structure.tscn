@@ -355,27 +355,25 @@ mesh = SubResource("BoxMesh_d13nv")
 [node name="Collision" type="CollisionShape3D" parent="EastSouthCover" unique_id=625289101]
 shape = SubResource("BoxShape3D_ngmrs")
 
-[node name="TeamAStarts" type="Node3D" parent="." unique_id=269150765]
+[node name="Starts" type="Node3D" parent="." unique_id=269150765]
 
-[node name="Player1" type="Marker3D" parent="TeamAStarts" unique_id=270436607]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 0.05, -3)
-
-[node name="Player2" type="Marker3D" parent="TeamAStarts" unique_id=37769825]
+[node name="Player1" type="Marker3D" parent="Starts" unique_id=270436607]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 0.05, 0)
 
-[node name="Player3" type="Marker3D" parent="TeamAStarts" unique_id=1060541035]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 0.05, 3)
-
-[node name="TeamBStarts" type="Node3D" parent="." unique_id=1063930005]
-
-[node name="Player1" type="Marker3D" parent="TeamBStarts" unique_id=737134867]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.05, 3)
-
-[node name="Player2" type="Marker3D" parent="TeamBStarts" unique_id=246181602]
+[node name="Player2" type="Marker3D" parent="Starts" unique_id=37769825]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.05, 0)
 
-[node name="Player3" type="Marker3D" parent="TeamBStarts" unique_id=299271100]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.05, -3)
+[node name="Player3" type="Marker3D" parent="Starts" unique_id=1060541035]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.05, -11.5)
+
+[node name="Player4" type="Marker3D" parent="Starts" unique_id=737134867]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.05, 11.5)
+
+[node name="Player5" type="Marker3D" parent="Starts" unique_id=246181602]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.05, -11.5)
+
+[node name="Player6" type="Marker3D" parent="Starts" unique_id=299271100]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.05, 11.5)
 
 [node name="SupplyStarts" type="Node3D" parent="."]
 

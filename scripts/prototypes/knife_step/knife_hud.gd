@@ -4,16 +4,22 @@ const Sports = preload("res://scripts/ui/sports_theme.gd")
 const AQUA := Color("35c6bb")
 const SHADOW := Color("09182a80")
 var hearts := preload("res://scripts/ui/player_hearts.gd").new()
+var clock := preload("res://scripts/ui/india_clock.gd").new()
 var card := Sports.festival_panel(Sports.PALE, 22)
 var track := Sports.festival_panel(Sports.INK, 9)
 var fill := Sports.festival_panel(AQUA, 4)
 var meter := Control.new()
 var charge := 1.0
 var count := ""
+var watching := false
+var watched_name := ""
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	clock.announce_start = false
+	add_child(clock)
+	clock.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(hearts)
 	hearts.mouse_filter = MOUSE_FILTER_IGNORE
 	hearts.position = Vector2(38, 33)
@@ -38,6 +44,17 @@ func set_standings(health: int, survivors: int, total: int) -> void:
 	count = tr("%d/%d") % [survivors, total]
 	queue_redraw()
 
+## Once out, the name of whoever the camera follows. Practice has no names.
+func set_watched(active: bool, player_name := "") -> void:
+	watching = active
+	watched_name = player_name
+	queue_redraw()
+
+func draw_watched() -> void:
+	var wide := minf(Sports.DISPLAY.get_string_size(watched_name,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x,300)
+	var area := Rect2((size.x-wide)*0.5-24,size.y-72,wide+48,44)
+	draw_style_box(card,area)
+	draw_string(Sports.DISPLAY,Vector2(area.position.x+24,area.get_center().y+8),watched_name,HORIZONTAL_ALIGNMENT_LEFT,wide+1,24,Sports.INK)
 func set_charge(value: float) -> void:
 	var ready_before := charge >= 1.0
 	charge = clampf(value, 0.0, 1.0)
@@ -54,6 +71,8 @@ func _draw() -> void:
 		draw_arc(head+Vector2(0,15),7,PI,TAU,16,Sports.INK,5,true)
 		draw_rect(Rect2(head.x-7,50,14,6),Sports.INK)
 	draw_string(Sports.DISPLAY,Vector2(right+48,54),count,HORIZONTAL_ALIGNMENT_CENTER,51,24,Sports.INK)
+	if watching and not watched_name.is_empty():
+		draw_watched()
 	if not hearts.visible:
 		return
 	draw_style_box(card, Rect2(24,24,hearts.size.x + 28,42))

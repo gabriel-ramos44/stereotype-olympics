@@ -8,11 +8,10 @@ const Character = preload("res://scripts/minigames/japan_subway/subway_character
 func _initialize() -> void:
 	call_deferred("run")
 
-func make_match(count: int, team_size := 1, local_slot := 0):
+func make_match(count: int, local_slot := 0):
 	var arena = Scene.instantiate()
 	arena.distraction_seed = 6351
 	arena.participant_count = count
-	arena.team_size = team_size
 	arena.local_slot = local_slot
 	root.add_child(arena)
 	arena.set_physics_process(false)
@@ -496,7 +495,7 @@ func run() -> void:
 	cue_match.queue_free()
 	await process_frame
 	for count in range(1, 7):
-		var arena = make_match(count, 1, count - 1)
+		var arena = make_match(count, count - 1)
 		assert(arena.actors.size() == count and arena.bots.size() == count - 1)
 		assert(arena.player == arena.actors[count - 1])
 		assert(arena.camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
@@ -522,7 +521,7 @@ func run() -> void:
 		arena.check_round_end()
 		assert(not arena.finished and arena.player.photos == 4, "Photo count cannot finish a timed round")
 		expire(arena)
-		assert(arena.winner_team == arena.player.team_id)
+		assert(arena.winner == arena.player.slot)
 		assert(arena.hud.result.visible)
 		assert(arena.hud.result.title == ("TIME'S UP!" if count == 1 else "YOU WIN!"))
 		var old_phase: int = arena.passenger.phase
@@ -546,7 +545,7 @@ func run() -> void:
 		for candidate in arena.living_actors():
 			candidate.request_capture(true)
 			candidate.tick(0.0, true)
-		assert(arena.finished and arena.winning_teams.is_empty(), "Everyone caught ends early without a winner")
+		assert(arena.finished and arena.winners.is_empty(), "Nobody wins without photos")
 		arena.queue_free()
 		await process_frame
 	# Clamp the final step so unfinished captures cannot complete after the deadline.
@@ -569,7 +568,7 @@ func run() -> void:
 	assert(deadline.finished and deadline.player.photos == 0, "Timeout cancels a held focus, even if aligned")
 	deadline.queue_free()
 	await process_frame
-	# High saved scores do not let a caught contestant win.
+	# A caught contestant keeps the photos, but only the others get the bonus.
 	var ranking = make_match(3)
 	ranking.bots.clear()
 	for photo in range(5):
@@ -584,8 +583,21 @@ func run() -> void:
 	ranking.player.tick(0.0, true)
 	assert(not ranking.finished)
 	expire(ranking)
-	assert(ranking.winner_team == 1 and ranking.player.photos == 5)
-	assert(ranking.hud.result.title == "CAUGHT!")
+	assert(ranking.match_report().map(func(entry): return entry.value) == [5, 4, 3])
+	assert(ranking.winner == 0 and ranking.player.photos == 5)
+	assert(ranking.hud.result.title == "YOU WIN!" and ranking.hud.result.won)
+	ranking.start_round()
+	ranking.advance(3.0)
+	for photo in range(3):
+		take_photo(ranking.player)
+	for photo in range(2):
+		take_photo(ranking.actors[1])
+	ranking.player.request_capture(true)
+	ranking.player.tick(0.0, true)
+	expire(ranking)
+	assert(ranking.winner == 1 and ranking.hud.result.title == "CAUGHT!", "The bonus can beat one more photo")
+	assert(ranking.hud.result.note == "You finished 2nd\nYour photos: 3")
+	assert(ranking.match_report()[2].value == 0 and ranking.match_report()[2].share == 0.0, "Hiding without a photo earns nothing")
 	ranking.queue_free()
 	await process_frame
 	var tied = make_match(5)
@@ -593,52 +605,26 @@ func run() -> void:
 	take_photo(tied.player)
 	take_photo(tied.actors[1])
 	expire(tied)
-	assert(tied.winning_teams.size() == 2 and tied.winning_teams.has(0) and tied.winning_teams.has(1))
+	assert(tied.winners == [0, 1] and tied.winner == -1)
 	assert(tied.hud.result.title == "TIE!")
 	tied.queue_free()
 	await process_frame
-	var teams = make_match(6, 3)
-	assert(teams.actors[0].presentation.appearance.shirt != teams.actors[1].presentation.appearance.shirt)
-	assert_independent_mouths(teams)
-	assert_reading_variation(teams)
-	assert_passenger_turns(teams)
-	for candidate in teams.actors:
+	var full = make_match(6)
+	assert(full.actors[0].presentation.appearance.shirt != full.actors[1].presentation.appearance.shirt)
+	assert_independent_mouths(full)
+	assert_reading_variation(full)
+	assert_passenger_turns(full)
+	for candidate in full.actors:
 		assert_seated_actions(candidate.presentation)
 	for variant in range(6, Character.SEATED_VARIANTS.size()):
 		var presentation := Character.new()
 		presentation.seated_variant = variant
-		presentation.position = teams.actors[4].position
-		presentation.rotation = teams.actors[4].presentation.rotation
+		presentation.position = full.actors[4].position
+		presentation.rotation = full.actors[4].presentation.rotation
 		root.add_child(presentation)
 		assert_seated_actions(presentation)
 		presentation.queue_free()
-	teams.bots.clear()
-	take_photo(teams.player)
-	take_photo(teams.actors[1])
-	teams.player.request_capture(true)
-	teams.player.tick(0.0, true)
-	assert(not teams.finished and teams.living_actors(0).size() == 2, "Caught local player cannot eliminate surviving allies")
-	expire(teams)
-	assert(teams.winner_team == 0 and teams.player.eliminated)
-	assert(teams.hud.result.title == "CAUGHT!")
-	teams.start_round()
-	teams.advance(3.0)
-	for candidate in teams.living_actors(0):
-		take_photo(candidate)
-		candidate.request_capture(true)
-		candidate.tick(0.0, true)
-	assert(not teams.finished)
-	expire(teams)
-	assert(teams.winner_team == 1, "A fully caught team cannot win with banked photos")
-	teams.queue_free()
-	await process_frame
-	var uneven = make_match(5, 3)
-	uneven.bots.clear()
-	for candidate in uneven.actors:
-		take_photo(candidate)
-	expire(uneven)
-	assert(uneven.winning_teams.size() == 2, "Uneven teams compare photos per starting member")
-	uneven.queue_free()
+	full.queue_free()
 	await process_frame
 	var simulation = make_match(5)
 	for step in range(3000):
@@ -653,6 +639,6 @@ func run() -> void:
 	assert(scores == simulation.actors.map(func(a): return a.photos))
 	simulation.queue_free()
 	await process_frame
-	print("PASS: timed subway captures, permanent elimination, deadline boundaries, 1–6 roster, scores, ties, teams, bots, poses and replay")
+	print("PASS: timed subway captures, permanent elimination, deadline boundaries, 1–6 roster, scores, ties, bots, poses and replay")
 	print("TEST_RESULT: PASS")
 	quit(0)

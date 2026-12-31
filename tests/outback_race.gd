@@ -12,8 +12,8 @@ func run() -> void:
 	replica_view.own_world_3d = true
 	root.add_child(replica_view)
 	replica_view.add_child(client)
-	host.setup(2,2,[0,2],0,true)
-	client.setup(2,2,[0,2],2,false)
+	host.setup(2,4,[0,2],0,true)
+	client.setup(2,4,[0,2],2,false)
 	var a = host.arena
 	var start: Vector3 = a.player.position
 	await create_timer(.3).timeout

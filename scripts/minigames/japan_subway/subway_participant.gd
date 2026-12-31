@@ -11,7 +11,6 @@ signal caught
 const FOCUS_TOLERANCE := 0.08
 
 var is_player := false
-var team_id := 0
 var slot := 0
 var sector := 0
 var photos := 0

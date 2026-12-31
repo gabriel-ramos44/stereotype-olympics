@@ -10,15 +10,15 @@ const PassengerVisual = preload("res://scripts/minigames/japan_subway/subway_pas
 const Scenery = preload("res://scripts/minigames/japan_subway/subway_scenery.gd")
 const View = preload("res://scripts/minigames/japan_subway/subway_camera.gd")
 const Hud = preload("res://scripts/minigames/japan_subway/subway_hud.gd")
+const Championship = preload("res://scripts/multiplayer/championship.gd")
 const PepperSpray = preload("res://scripts/minigames/japan_subway/subway_pepper_spray.gd")
 
-signal round_ended(winning_team: int)
+signal round_ended(winner: int)
 signal time_changed(seconds: int)
 signal countdown_changed(remaining: float)
 
 @export_range(1, 6) var participant_count := 6
 @export_range(0, 5) var local_slot := 0
-@export_range(1, 3) var team_size := 1
 @export var bot_seed := 7124
 @export_range(2.2, 8.0, 0.1) var distraction_min := 2.2
 @export_range(2.2, 8.0, 0.1) var distraction_max := 4.8
@@ -32,16 +32,19 @@ var scenery: Scenery
 var camera: View
 var hud: Hud
 const COUNTDOWN := 3.0
+## Points for reaching the end without being caught, with at least one photo.
+const CLEAN_BONUS := 2
 var countdown_left := 0.0
 var started := false
 var finished := false
-var winner_team := -1
+## Slot of the only winner, or -1 without one. Ties keep every winner in the list.
+var winner := -1
 var left_pressed := false
 var space_pressed := false
 var seating_offset := 0
 var time_left := 0.0
 var last_clock_second := -1
-var winning_teams: Array[int] = []
+var winners: Array[int] = []
 var pepper_effects: PepperSpray
 var round_chime := AudioStreamPlayer.new()
 @onready var ambience: AudioStreamPlayer = $CarriageAmbience
@@ -56,7 +59,6 @@ func _ready() -> void:
 	add_child(round_chime)
 	round_chime.finished.connect(ambience.play)
 	participant_count = clampi(participant_count, 1, 6)
-	team_size = clampi(team_size, 1, 3)
 	local_slot = clampi(local_slot, 0, participant_count - 1)
 	scenery = Scenery.new()
 	scenery.name = "CarriageBlockout"
@@ -80,7 +82,6 @@ func _ready() -> void:
 		actor.name = "Participant%d" % (slot + 1)
 		actor.slot = slot
 		actor.sector = slot / 2
-		actor.team_id = slot / team_size
 		actor.is_player = slot == local_slot
 		actor.position = Scenery.SLOTS[slot]
 		add_child(actor)
@@ -105,7 +106,7 @@ func _ready() -> void:
 	countdown_changed.connect(hud.show_countdown.bind(player, camera))
 	hud.route.attach(actors,local_slot)
 	hud.focus_ring.attach(player, passenger.presentation, camera)
-	hud.configure_round(round_duration)
+	hud.configure_round(round_duration, CLEAN_BONUS)
 	time_changed.connect(hud.refresh_time)
 	pepper_effects = PepperSpray.new()
 	pepper_effects.name = "PepperSprayEffects"
@@ -169,8 +170,8 @@ func start_round() -> void:
 	left_pressed = false
 	space_pressed = false
 	finished = false
-	winner_team = -1
-	winning_teams.clear()
+	winner = -1
+	winners.clear()
 	time_left = maxf(0.1, round_duration)
 	last_clock_second = -1
 	for actor in actors:
@@ -270,18 +271,11 @@ func publish_time() -> void:
 		last_clock_second = seconds
 		time_changed.emit(seconds)
 
-func living_actors(team := -1) -> Array[Participant]:
-	var living: Array[Participant] = []
-	for actor in actors:
-		if not actor.eliminated and (team == -1 or actor.team_id == team):
-			living.append(actor)
-	return living
+func living_actors() -> Array[Participant]:
+	return actors.filter(func(actor: Participant): return not actor.eliminated)
 
-func has_living_actors(team := -1) -> bool:
-	for actor in actors:
-		if not actor.eliminated and (team == -1 or actor.team_id == team):
-			return true
-	return false
+func has_living_actors() -> bool:
+	return actors.any(func(actor: Participant): return not actor.eliminated)
 
 func on_actor_caught(actor: Participant) -> void:
 	if not started or finished:
@@ -317,30 +311,35 @@ func refresh_passenger(phase: int, _sector: int) -> void:
 func finish_round() -> void:
 	if finished:
 		return
-	var totals: Dictionary = {}
-	var sizes: Dictionary = {}
-	for actor in actors:
-		if actor.has_meta("vacant"):
-			continue
-		totals[actor.team_id] = totals.get(actor.team_id, 0) + actor.photos
-		sizes[actor.team_id] = sizes.get(actor.team_id, 0) + 1
-	# A caught contestant has lost. Teams remain eligible while an ally survives.
-	# Average photos keeps partially filled teams comparable; 3v3 is equivalent to totals.
-	var best := -1.0
-	for team: int in totals:
-		if not has_living_actors(team):
-			continue
-		var score: float = float(totals[team]) / sizes[team]
-		if score > best:
-			best = score
-			winning_teams.assign([team])
-		elif is_equal_approx(score, best):
-			winning_teams.append(team)
-	winner_team = winning_teams[0] if winning_teams.size() == 1 else -1
 	finished = true
+	for entry in Championship.placed(match_report()):
+		if entry.place == 1 and entry.share > 0.0:
+			winners.append(entry.slot)
+	winner = winners[0] if winners.size() == 1 else -1
 	for actor in actors:
 		actor.stop()
-		if not actor.eliminated and winning_teams.has(actor.team_id):
+		if not actor.eliminated and winners.has(actor.slot):
 			actor.presentation.celebrate()
-	hud.show_result(player, winning_teams, totals.get(player.team_id, 0), actors.size() == 1, team_size > 1)
-	round_ended.emit(winner_team)
+	var place := Championship.place_of(match_report(), player.slot)
+	hud.show_result(player, winners, place, bonus(player), actors.size() == 1)
+	round_ended.emit(winner)
+
+func bonus(actor: Participant) -> int:
+	return CLEAN_BONUS if actor.photos > 0 and not actor.eliminated else 0
+
+func match_report() -> Array:
+	var report := []
+	for actor in actors:
+		if not actor.has_meta("vacant"):
+			var score := actor.photos + bonus(actor)
+			report.append({"slot": actor.slot, "order": [score], "value": score, "share": 1.0 if score > 0 else 0.0})
+	return report
+
+func match_state() -> Dictionary:
+	return {}
+
+func apply_match_state(_state: Dictionary) -> void:
+	pass
+
+func finish_replica() -> void:
+	finish_round()

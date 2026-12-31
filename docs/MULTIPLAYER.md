@@ -1,6 +1,6 @@
 # Multiplayer privado de playtest
 
-O menu principal oferece **Create Room**, **Join Room** e **Offline Practice**. O laboratório da faca continua disponível em sua cena de teste separada e ainda não entra no sorteio online.
+O menu principal oferece **Create Room**, **Join Room** e **Offline Practice**.
 
 ## Com amigos, pela Steam
 
@@ -13,10 +13,23 @@ Com a Steam fechada, o formulário avisa e mantém o campo **Server** para jogar
 ## Lobby e sorteio
 
 - Cada pessoa recebe uma raia, uma cor fixa e um personagem aleatório. Todos marcam **Ready**, inclusive o anfitrião. **Start** só aparece para o anfitrião, com pelo menos duas pessoas e todas prontas.
-- O servidor sorteia o país e envia a mesma semente a todos. Os países não se repetem até que todos tenham saído. A Austrália alterna entre Outback e Circuit.
-- Só a Índia tem equipes, e um bot completa a equipe menor. Nas outras modalidades é cada um por si, sem bots, com a cor do lobby.
-- Esc abre o menu individual durante a partida. O anfitrião pode voltar ao lobby pelo menu ou pela tela de resultado. As arenas de canguru são percursos livres com checkpoints, como nas cenas de prática.
+- O servidor sorteia o país e envia a mesma semente a todos. Um campeonato passa uma vez por cada país; o seguinte começa zerado. A Austrália alterna entre Outback e Circuit.
+- Todas as modalidades são cada um por si, sem bots, com a cor do lobby.
+- Esc abre o menu individual durante a partida. O anfitrião pode voltar ao lobby pelo menu; uma partida interrompida não dá pontos e o país volta ao sorteio.
 
+## Pontos e ranking
+
+Ao fim da partida a sala avança sozinha: letreiro, pontos do minigame, ranking no lobby e, depois de cada país ter saído uma vez, o campeão. O servidor calcula tudo em `scripts/multiplayer/championship.gd`.
+
+- A colocação vale 10, 7, 5, 3, 2 e 1 pontos. Empatados no minigame ganham os mesmos pontos.
+- **Corridas** (rua e cangurus): ordem de chegada. Quem não termina fica atrás, pela distância, com metade dos pontos, arredondada para baixo. As raias dos cangurus são sorteadas a cada corrida, todas à mesma distância da primeira plataforma.
+- **Metrô:** 1 por foto. Quem é pego mantém as fotos; quem chega ao fim sem ser pego ganha 2, se tirou ao menos uma.
+- **Índia:** 1 por coração tirado, 1 por eliminar e 2 para o último de pé. Dura até 4 minutos.
+- **Facas:** 1 por vida tirada, 2 por eliminar e 3 para o último de pé. Duram até 3 minutos.
+- Nas facas, na Índia e no metrô, quem não pontua ganha 0 no campeonato. Nas facas e na Índia, desempata quem sobreviveu mais.
+- Empate no campeonato: mais primeiros lugares e, depois, a melhor colocação na última partida.
+
+Cada arena oferece `match_report()`, `match_state()`, `apply_match_state()` e `finish_replica()`; `finished` indica o fim da partida.
 ## Mesmo PC e rede local, sem Steam
 
 1. Abra o projeto na Godot 4.7.2 e execute F5.
@@ -41,14 +54,15 @@ O processo registra `ROOM_SERVER_READY: 27820` quando está escutando. Cada proc
 - `scripts/multiplayer/steam_link.gd` cria e procura a sala na Steam e transporta os pacotes ENet entre os PCs. O anfitrião mantém o servidor local como autoridade; cada convidado se conecta a uma porta do próprio PC, ligada a esse servidor. Assim, Steam, rede local e servidor dedicado usam o mesmo código de partida.
 - `addons/godotsteam` contém a GDExtension GodotSteam 4.24, somente com os binários do Windows de 64 bits.
 - `scripts/multiplayer/network_match.gd` instancia as arenas existentes com o slot adequado, executa a simulação no servidor e replica o estado para apresentação. Os clientes enviam intenções de movimento e ações; a autoridade resolve saúde, munição, projéteis, fotos, pegadas, colisões, tráfego, checkpoints e resultados.
+- `scripts/multiplayer/knife_sync.gd` replica as facas: comandos, golpes, vida e câmera em primeira pessoa.
 - O transporte usa comandos/eventos confiáveis e snapshots transientes comprimidos, divididos em mensagens pequenas. Os personagens e veículos remotos interpolam posições entre atualizações. Os clientes usam a câmera do próprio participante. A simulação offline continua nas cenas originais.
 - A mira de foco do metrô acompanha o tempo de pressão local, e o servidor continua validando a captura. A primeira versão não utiliza previsão de movimento local nem compensação de colisões por latência. A qualidade das ações de precisão deve ser avaliada em sessões reais fora da rede local.
 
 ## Testes
 
 ```powershell
-./tools/run_tests.ps1 -Headless -Tests multiplayer,steam_link,smoke,teams,subway,street_push,kangaroo_movement
+./tools/run_tests.ps1 -Headless -Tests championship,multiplayer,knife_online,steam_link,smoke,teams,subway,street_push,kangaroo_movement
 ./tests/network_rooms.ps1
 ```
 
-O segundo comando usa um servidor e dois clientes em processos separados, cria a sala por código, joga cinco partidas sorteadas e verifica o Ready, a ordem do sorteio e o movimento remoto. O teste `steam_link` usa uma Steam simulada com perda de pacotes; a Steam real exige duas contas em dois PCs. O teste `--script tests/fixtures/local_room.gd` verifica a criação automática de uma sala no PC. Também é possível renderizar as telas de menu e lobby com `--script tests/fixtures/multiplayer_ui.gd` e revisar as capturas locais.
+O segundo comando usa um servidor e dois clientes em processos separados, cria a sala por código, joga um campeonato completo com partidas curtas e verifica o Ready, o sorteio, o movimento remoto, os pontos e o ranking. O teste `steam_link` usa uma Steam simulada com perda de pacotes; a Steam real exige duas contas em dois PCs. O teste `--script tests/fixtures/local_room.gd` verifica a criação automática de uma sala no PC. Também é possível renderizar as telas de menu e lobby com `--script tests/fixtures/multiplayer_ui.gd` e revisar as capturas locais.

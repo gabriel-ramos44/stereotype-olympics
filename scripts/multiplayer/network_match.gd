@@ -1,12 +1,14 @@
 extends Node
 ## The authority and replicas use the same scenes. Only the authority advances gameplay.
-const SCENES := ["res://scenes/japan_subway.tscn", "res://scenes/india.tscn", "res://scenes/kangaroo_course.tscn", "res://scenes/kangaroo_circuit.tscn", "res://scenes/street_crossing.tscn"]
+const SCENES := ["res://scenes/japan_subway.tscn", "res://scenes/india.tscn", "res://scenes/kangaroo_course.tscn", "res://scenes/kangaroo_circuit.tscn", "res://scenes/street_crossing.tscn", "res://scenes/knife_step.tscn"]
 signal presentation_event(kind: String, data: Array)
+const KNIVES := 5
+const KnifeSync = preload("res://scripts/multiplayer/knife_sync.gd")
 const PROJECTILE = preload("res://scripts/projectile.gd")
 var arena: Node3D
 var game := 0
 var authority := false
-var fill_bots := true
+var knives: KnifeSync
 var occupied: Array = []
 var controls := {}
 var charge_states := {}
@@ -24,25 +26,26 @@ var local_capture_time := 0.0
 var targets := []
 var vehicle_targets := []
 
-func setup(selected: int, size: int, seats: Array, slot: int, server: bool, bots := true, appearance_seed := 0) -> void:
+## The arena has "count" places. Those without a player stay empty.
+func setup(selected: int, count: int, seats: Array, slot: int, server: bool, appearance_seed := 0) -> void:
 	game = selected
 	authority = server
-	fill_bots = bots
 	occupied = seats
 	local_slot = slot
 	arena = load(SCENES[game]).instantiate()
 	arena.name = "Arena"
 	arena.set_meta("online", true)
 	arena.set_meta("local_slot", slot)
-	arena.team_size = size
+	if game == 4 or is_kangaroo():
+		arena.team_size = ceili(count / 2.0)
+	else:
+		arena.participant_count = count
 	if game == 4:
 		arena.free_for_all = true
-	if game == 0:
-		arena.team_size = 1
+	if game in [0, KNIVES]:
 		arena.appearance_seed = appearance_seed
-		if not bots:
-			arena.occupied_seats = seats.duplicate()
-		arena.participant_count = size * 2
+	if game == 0:
+		arena.occupied_seats = seats.duplicate()
 		arena.local_slot = slot
 	add_child(arena)
 	if game == 1:
@@ -50,25 +53,33 @@ func setup(selected: int, size: int, seats: Array, slot: int, server: bool, bots
 	if game == 1 or is_kangaroo():
 		local_yaw = arena.yaw
 		local_pitch = arena.pitch
-		if game == 1 and slot >= size:
-			local_yaw += PI
+	if game == KNIVES:
+		knives = KnifeSync.new()
+		knives.presentation_event.connect(func(kind: String, data: Array): presentation_event.emit(kind, data))
+		knives.setup(arena, authority, occupied, slot)
+		local_yaw = knives.start_view().x
+		local_pitch = knives.start_view().y
 	for i in occupied:
 		controls[i] = {"move": Vector2.ZERO, "yaw": local_yaw, "pitch": -0.12, "held": 0, "edges": 0, "released": 0, "time": 0.0}
+		if game == KNIVES:
+			controls[i].yaw = arena.actors[i].rotation.y
+			controls[i].pitch = 0.0
 		charge_states[i] = {"charge": 0.0, "charging": false, "cooldown": 0.0}
 	if game == 4:
 		var dressing := arena.find_child("StreetDressing", true, false)
 		if dressing != null:
 			shared_props.assign(dressing.physics.bodies)
-	if authority:
-		configure_authority()
-	else:
-		configure_replica()
-	configure_vacant_slots()
+	if game != KNIVES:
+		if authority:
+			configure_authority()
+		else:
+			configure_replica()
+		configure_vacant_slots()
+		if is_kangaroo():
+			arena.draw_grid(appearance_seed)
 	initialized = true
 
 func configure_vacant_slots() -> void:
-	if fill_bots and not is_kangaroo():
-		return
 	for i in arena.actors.size():
 		if i in occupied:
 			continue
@@ -103,10 +114,9 @@ func configure_authority() -> void:
 			arena.actors[i].focus_missed.connect(func(): presentation_event.emit("miss", [i]))
 	if game == 0 or game == 4:
 		for bot in arena.bots.duplicate():
-			if arena.actors.find(bot.actor) in occupied or not fill_bots:
-				arena.bots.erase(bot)
-				if game == 4:
-					bot.queue_free()
+			arena.bots.erase(bot)
+			if game == 4:
+				bot.queue_free()
 	if game == 1:
 		for i in occupied:
 			arena.actors[i].network_controlled = true
@@ -128,6 +138,7 @@ func configure_authority() -> void:
 		arena.spider.roll()
 		arena.spider.animal.show()
 	if is_kangaroo():
+		arena.hud.hide()
 		arena.race_hud.hide()
 		arena.race_hud.set_process(false)
 	for actor in arena.actors:
@@ -189,7 +200,7 @@ func receive_input(slot: int, move: Vector2, yaw: float, pitch: float, held: int
 	state.held = held
 	state.move = move.limit_length()
 	state.yaw = wrapf(yaw, -PI, PI)
-	state.pitch = clampf(pitch, -1.2, 1.0)
+	state.pitch = clampf(pitch, -1.2, 1.1)
 	state.time = 0.0
 
 func neutralize(slot: int) -> void:
@@ -203,7 +214,9 @@ func neutralize(slot: int) -> void:
 		if charge_states[slot].charging and game == 1:
 			arena.actors[slot].focus_changed.emit(false)
 		charge_states[slot].charging = false
-		if game == 0:
+		if game == KNIVES:
+			knives.neutralize(slot)
+		elif game == 0:
 			arena.actors[slot].cancel_capture()
 		elif game == 4:
 			arena.actors[slot].grab.release()
@@ -249,6 +262,8 @@ func _physics_process(delta: float) -> void:
 						actor.grab.request()
 					if state.released & 128:
 						actor.grab.release()
+			KNIVES:
+				knives.apply_input(slot, state, delta)
 		state.edges = 0
 		state.released = 0
 
@@ -277,7 +292,10 @@ func apply_india(actor: Node3D, state: Dictionary, power: Dictionary, delta: flo
 	actor.net_charging = power.charging
 
 func snapshot() -> Dictionary:
-	var state := {"actors": [], "finished": arena.finished if not is_kangaroo() else false}
+	var state := {"actors": [], "finished": arena.finished, "match": arena.match_state()}
+	if game == KNIVES:
+		state["knives"] = knives.snapshot()
+		return state
 	for actor in arena.actors:
 		var entry := {"p": actor.position}
 		if game == 0:
@@ -311,14 +329,19 @@ func snapshot() -> Dictionary:
 		state["vehicles"] = []
 		for vehicle in arena.traffic.vehicles:
 			state.vehicles.append([vehicle.position, vehicle.model.rotation.y, vehicle.visible])
-		state.merge({"time": arena.time_left, "arrivals": arena.arrivals, "standings": arena.standings})
 		state["props"] = []
 		for body in shared_props:
 			state.props.append(body.transform)
 	return state
 
 func apply_snapshot(state: Dictionary) -> void:
-	if not initialized or authority or state.actors.size() != arena.actors.size():
+	if not initialized or authority:
+		return
+	if game == KNIVES:
+		knives.apply_snapshot(state.knives, not snapshot_received)
+		conclude(state)
+		return
+	if state.actors.size() != arena.actors.size():
 		return
 	if is_kangaroo():
 		if arena.spider: arena.spider.sync(state.spider)
@@ -414,27 +437,22 @@ func apply_snapshot(state: Dictionary) -> void:
 		update_projectiles(state.projectiles)
 	elif game == 4:
 		vehicle_targets = state.vehicles
-		arena.time_left = state.time
-		for index: int in state.arrivals.slice(arena.arrivals.size()):
-			arena.arrive(index)
 		for i in mini(shared_props.size(), state.props.size()):
 			shared_props[i].transform = state.props[i]
+	conclude(state)
+
+func conclude(state: Dictionary) -> void:
+	arena.apply_match_state(state.match)
 	if state.finished and not finished:
 		finished = true
-		if game == 0:
-			arena.finish_round()
-		elif game == 1:
-			arena.end_round(not arena.living_actors(arena.player.team_id).is_empty())
-		elif game == 4:
-			arena.finished = true
-			arena.running = false
-			arena.standings.assign(state.standings)
-			arena.show_standings()
+		arena.finish_replica()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	snapshot_received = true
 
 func apply_presentation_event(kind: String, data: Array) -> void:
-	if kind == "impact" and game == 1:
+	if game == KNIVES:
+		knives.apply_event(kind, data)
+	elif kind == "impact" and game == 1:
 		var target: Node = arena.get_node_or_null(data[2]) if not data[2].is_empty() else null
 		arena.effects.play(data[0], data[1], target)
 	elif kind == "miss" and game == 0:
@@ -475,6 +493,9 @@ func preview_buttons(buttons: int) -> void:
 
 func _process(delta: float) -> void:
 	if authority or not initialized:
+		return
+	if game == KNIVES:
+		knives.process(delta, local_yaw, local_pitch)
 		return
 	if game == 0:
 		if local_capture_held:

@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 				notice = tr("CHECKPOINT")
 				beacon.mark(race.home.to_global(Vector3(0,.5,-4.)),Color("ffb322"))
 			Stage.DONE:
-				notice = tr("FINISH!")
+				notice = ""
 	if notice_time > 0:
 		notice_time -= delta
 		changed = true

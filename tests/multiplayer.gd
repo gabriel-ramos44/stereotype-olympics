@@ -3,24 +3,15 @@ const Match = preload("res://scripts/multiplayer/network_match.gd")
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
-	for game in range(5):
-		# The remote guest has an opposing team, and there are also human allies.
+	for game in range(5): # The knives have knife_online.gd.
 		var authority := Match.new()
 		root.add_child(authority)
-		authority.setup(game, 3, [0, 3, 1], 0, true, false, 9571)
+		authority.setup(game, 6, [0, 3, 1], 0, true, 9571)
 		var countdown_state := {}
 		var guest: Node3D = authority.arena.actors[3]
 		assert(authority.arena.actors.size() == 6)
 		assert(authority.arena.actors[2].has_meta("vacant"))
-		assert(guest.team_id != authority.arena.actors[0].team_id)
-		# Only India has allies. The subway and the street are free for all.
-		if game in [0, 4]:
-			var sides := {}
-			for actor in authority.arena.actors:
-				sides[actor.team_id] = true
-			assert(sides.size() == 6)
-		else:
-			assert(authority.arena.actors[1].team_id == authority.arena.actors[0].team_id)
+		assert(authority.arena.match_report().map(func(entry): return entry.slot) == [0, 1, 3], "Only the players compete")
 		assert(not guest.is_player)
 		await physics_frame
 		if game == 0:
@@ -73,7 +64,7 @@ func run() -> void:
 		authority.free()
 		var replica := Match.new()
 		root.add_child(replica)
-		replica.setup(game, 3, [0, 3, 1], 3, false, false, 9571)
+		replica.setup(game, 6, [0, 3, 1], 3, false, 9571)
 		if game == 0:
 			for seat in 6:
 				assert(host_looks[seat] == replica.arena.actors[seat].presentation.appearance)
@@ -93,9 +84,9 @@ func run() -> void:
 		else:
 			assert(replica.arena.player.velocity.is_equal_approx(state.actors[3].v))
 		if game == 4:
-			assert(replica.arena.arrivals == [3] and replica.arena.time_left == state.time and replica.arena.hud.result.title == "1ST!")
+			assert(replica.arena.arrivals == [3] and replica.arena.time_left == state.match.time and replica.arena.hud.result.title == "1ST!")
 			state.finished = true
-			state.standings = [3, 0, 1]
+			state.match.standings = [3, 0, 1]
 			replica.apply_snapshot(state)
 			assert(replica.arena.hud.result.title == "TIME'S UP!" and replica.arena.hud.result.note == "You finished 1st")
 		await process_frame

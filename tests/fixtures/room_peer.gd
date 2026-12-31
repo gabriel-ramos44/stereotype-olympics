@@ -13,7 +13,7 @@ func run() -> void:
 			guest = true
 		elif argument.begins_with("--code-file="):
 			code_path = argument.trim_prefix("--code-file=")
-	deadline = Time.get_ticks_msec() + 150000
+	deadline = Time.get_ticks_msec() + 280000
 	room = load("res://scenes/multiplayer.tscn").instantiate()
 	root.add_child(room)
 	room.auto_host_local = false
@@ -37,6 +37,7 @@ func run() -> void:
 		await process_frame
 	print("Both members ready")
 	var drawn := []
+	var total := 0
 	for turn in range(5):
 		var id: int = room.multiplayer.get_unique_id()
 		assert(not room.local_room[id].ready, "Everyone marks Ready again for each match")
@@ -70,19 +71,33 @@ func run() -> void:
 			room.set_physics_process(true)
 		else:
 			await create_timer(2.0).timeout
-		print("PASS: network game ", game, " guest=", guest)
-		if not guest:
-			room.request_lobby.rpc_id(1, room.generation)
-		while room.playing and check_time():
+		# The room moves on by itself: lettering, points and the ranking in the lobby.
+		while not room.match_node.finished and check_time():
 			await process_frame
-		await create_timer(0.25).timeout
-	# Four countries before any repeats, and Australia alternates its two maps.
-	var countries := drawn.map(func(game: int): return 2 if game == 3 else (3 if game == 4 else game))
-	for country in 4:
-		assert(country in countries.slice(0, 4))
-	assert(countries[4] != countries[3])
-	if countries[4] == 2:
-		assert(2 in drawn and 3 in drawn)
+		# The knives finish the last movement before the lettering.
+		while not room.match_node.arena.hud.result.visible and room.points == null and check_time():
+			await process_frame
+		assert(room.points == null and room.match_node.arena.hud.result.list == null)
+		while room.points == null and check_time():
+			await process_frame
+		var rows: Array = room.points.get_child(0).rows
+		assert(rows.size() == 2 and not room.match_node.arena.hud.result.visible)
+		assert(rows.map(func(row): return row.name).has("Guest") and rows.map(func(row): return row.name).has("Host"))
+		var own: Dictionary = rows.filter(func(row): return row.seat == (1 if guest else 0))[0]
+		total += own.points
+		while room.ranking.is_empty() and check_time():
+			await process_frame
+		assert(not room.playing and room.points == null)
+		var standing: Dictionary = room.ranking[0].filter(func(row): return row.seat == own.seat)[0]
+		assert(standing.total == total and standing.gained == own.points)
+		assert(room.ranking[1] == turn + 1 and room.ranking[2] == 5)
+		print("PASS: network game ", game, " guest=", guest, " place=", own.place, " points=", own.points, " total=", total)
+		while not room.lobby.visible and check_time():
+			await process_frame
+	# A championship visits every country once, with one of the two maps of Australia.
+	for game in [0, 1, 4, 5]:
+		assert(drawn.count(game) == 1)
+	assert(drawn.count(2) + drawn.count(3) == 1)
 	print("TEST_RESULT: PASS")
 	quit()
 # Nobody can move before the match begins.

@@ -27,8 +27,8 @@ Todo texto exibido ao jogador deve ser escrito em inglês, incluindo HUD, botõe
 - Calcular trajetórias a partir da origem real de liberação e usar a gravidade do projétil como fonte única. Preservar os comportamentos existentes ao refatorar e verificar a interface na Godot.
 - Não versionar capturas de testes nem seus arquivos `.png.import`; versionar os `.uid` dos scripts.
 
-## Equipes
-Mecânicas devem funcionar com equipes de até três participantes, mantendo `team_size = 1` como padrão de teste. Usar o registro `actors` e as consultas de vivos por time, não os aliases de duelo, para regras, alvos e segurança das coletas. `is_player` indica controle local; `team_id` indica aliança. Não encerrar a rodada pela derrota isolada do jogador quando há aliados vivos. Preservar dano aliado desativado e atualizar os testes de equipes ao alterar essas regras.
+## Cada um por si
+Todos os minigames são cada um por si, com até seis participantes. Usar o registro `actors` e as consultas de vivos, não os aliases de duelo, para regras, alvos e segurança das coletas. `is_player` indica controle local. A partida termina pela própria regra, não pela derrota isolada do jogador. Cada arena informa o resultado em `match_report()`, usado pelos pontos do campeonato (ver `docs/MULTIPLAYER.md`); atualizar os testes ao alterar essas regras.
 
 ## Aparências e expressões
 Manter o modelo/esqueleto/UVs base compartilhados. Novas skins devem ser configuradas por recursos `character_appearance.gd`, com skin original, base facial limpa compatível e atlas de expressões coordenadas. Não inserir caminhos de skins ou índices específicos de um personagem no controlador visual. Compartilhar texturas/shader e manter apenas os parâmetros de estado por instância. A apresentação facial reage aos sinais do personagem, sem alterar combate ou recriar texturas durante a partida. Validar alinhamento de olhos, sobrancelhas, boca e identidade visual no modelo, além da independência entre personagens.

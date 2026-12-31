@@ -24,6 +24,8 @@ var empty_time := 0.0
 signal health_changed(value: int)
 signal ammo_changed(value: int)
 signal hit_received(head_hit: bool)
+## Sent before the defeat, so the last heart also counts for its thrower.
+signal damaged(source: CharacterBody3D)
 signal defeated
 signal throw_released(origin: Vector3, initial: Vector3)
 signal throw_blocked(point: Vector3)
@@ -158,6 +160,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if arena.finished or health <= 0:
 		throw_delay = -1.0
+		settle(delta)
 		return
 	if ammo == 0:
 		empty_time += delta
@@ -322,7 +325,7 @@ func begin_throw(initial: Vector3) -> void:
 	stride_phase = animator.current_animation_position / animator.current_animation_length if animator.is_playing() and animator.current_animation_length > 0 else 0.0
 	play_clip("Overhand Throw", 1.25, 0.08)
 
-func take_hit(head_hit := false) -> void:
+func take_hit(head_hit := false, source: CharacterBody3D = null) -> void:
 	if arena.finished or health <= 0:
 		return
 	health = maxi(0, health - 1)
@@ -330,12 +333,14 @@ func take_hit(head_hit := false) -> void:
 	if not is_player:
 		focus_changed.emit(false)
 	hit_received.emit(head_hit)
+	damaged.emit(source)
 	arena.message = tr("You were hit!") if is_player else tr("Opponent hit!")
 	if health == 0:
 		throw_delay = -1
 		mobility = ""
 		velocity = Vector3.ZERO
 		collision_layer = 0
+		collision_mask = 1
 		play_clip("Death 01", 1.0, 0.12)
 		defeated.emit()
 	else:
@@ -353,7 +358,13 @@ func finish_round(won: bool) -> void:
 	mobility = ""
 	throw_delay = -1.0
 	velocity = Vector3.ZERO
-	play_clip("Celebration" if won else "Death 01", 1.0, 0.12)
+	play_clip("Celebration" if won else "Idle", 1.0, 0.12)
+
+# Whoever is defeated or stopped in the air still reaches the ground.
+func settle(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= 22.0 * delta
+		move_and_slide()
 
 func start_mobility(clip: String, direction: Vector3, duration: float) -> void:
 	mobility = clip
@@ -443,10 +454,10 @@ func get_throw_origin() -> Vector3:
 	return origin + forward * 0.28
 
 func receive_projectile(point: Vector3, source: Node3D = null) -> void:
-	if source != null and source.team_id == team_id:
+	if source == self:
 		return
 	var head_hit: bool = point.y >= global_position.y + body_shape.shape.height * 0.72
-	take_hit(head_hit)
+	take_hit(head_hit, source)
 
 func can_throw() -> bool:
 	return can_act() and ammo > 0

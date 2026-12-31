@@ -2,22 +2,37 @@ extends Node3D
 
 const Actor = preload("res://scripts/actor.gd")
 const Projectile = preload("res://scripts/projectile.gd")
+const Championship = preload("res://scripts/multiplayer/championship.gd")
+const HEART_POINTS := 1
+const ELIMINATION_POINTS := 1
+const LAST_STANDING_POINTS := 2
+const WATCH_AFTER := 1.6
+const WATCH_TRAVEL := 0.9
 signal round_ended(won: bool)
+signal watching_changed(actor: CharacterBody3D)
 signal impact_occurred(point: Vector3, normal: Vector3, target: Object)
 signal pause_changed(value: bool)
 var match_paused := false
 @export_range(0, 5) var countdown_seconds := 3
-@export_range(10, 600) var round_duration := 90
+@export_range(10, 600) var round_duration := 240
 var countdown_left := 0.0
 var time_left := 0.0
 var clock_replica := false
 var environment_builder: Node3D
 var effects: Node3D
-@export_range(1, 3) var team_size := 1
+@export_range(1, 6) var participant_count := 6
 var actors: Array[CharacterBody3D] = []
+## Both by actor index. Survival counts seconds and is -1 while still standing.
+var scores: Array[int] = []
+var survival: Array[float] = []
 var player: CharacterBody3D
 var opponent: CharacterBody3D
 var camera: Camera3D
+## The local player, or a living opponent after the elimination.
+var watched: CharacterBody3D
+var watch_delay := WATCH_AFTER
+var watch_travel := 0.0
+var watch_from := Vector3.ZERO
 @export_range(0.0, 1.0) var hit_shake_strength := 0.65
 var shake_remaining := 0.0
 var camera_height := 1.65
@@ -46,30 +61,35 @@ var hud: CanvasLayer
 func _ready() -> void:
 	countdown_left = countdown_seconds
 	time_left = round_duration
-	team_size = clampi(team_size, 1, 3)
+	participant_count = clampi(participant_count, 1, 6)
+	var local_slot := clampi(int(get_meta("local_slot", 0)), 0, participant_count - 1)
 	setup_inputs()
 	environment_builder = preload("res://scenes/courtyard_blockout.tscn").instantiate()
 	add_child(environment_builder)
 	effects = preload("res://scripts/impact_effect.gd").new()
 	add_child(effects)
-	for team in range(2):
-		for index in range(team_size):
-			var actor := Actor.new()
-			actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("india", team * team_size + index)
-			actor.name = "Team%dPlayer%d" % [team, index]
-			actor.team_id = team
-			actor.is_player = team * team_size + index == int(get_meta("local_slot", 0))
-			actor.arena = self
-			actor.position = environment_builder.get_spawn(team, 1 if team_size == 1 else index)
-			actors.append(actor)
-			add_child(actor)
-			actor.visual.rotation.y = PI*.5 if team == 0 else -PI*.5
-			environment_builder.light_actor(actor.skeleton, actor.face.material)
-			connect_actor(actor)
-			if actor.is_player:
-				player = actor
-			elif team == 1 and index == 0:
-				opponent = actor # Compatibility alias for duel tests only.
+	for index in range(participant_count):
+		var actor := Actor.new()
+		actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("india", index)
+		actor.name = "Participant%d" % (index + 1)
+		actor.team_id = index
+		actor.is_player = index == local_slot
+		actor.arena = self
+		actor.position = environment_builder.get_spawn(index)
+		actors.append(actor)
+		scores.append(0)
+		survival.append(-1.0)
+		add_child(actor)
+		var facing: float = environment_builder.get_spawn_yaw(index)
+		actor.visual.rotation.y = wrapf(facing + PI, -PI, PI)
+		environment_builder.light_actor(actor.skeleton, actor.face.material)
+		connect_actor(actor)
+		if actor.is_player:
+			player = actor
+			yaw = facing
+		elif opponent == null:
+			opponent = actor # Compatibility alias for duel tests only.
+	watched = player
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72
@@ -108,7 +128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.physical_keycode == KEY_R:
 			get_tree().reload_current_scene()
-	if finished or player.health <= 0 or countdown_left > 0:
+	if finished or countdown_left > 0:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
@@ -146,8 +166,9 @@ func _physics_process(delta: float) -> void:
 		if countdown_left > 0:
 			countdown_left = maxf(0, countdown_left - delta)
 		else:
-			# Elimination remains the win condition during overtime.
-			time_left -= delta
+			time_left = maxf(0, time_left - delta)
+			if time_left <= 0:
+				end_round()
 	if not has_meta("online"):
 		advance_charge(delta)
 	update_camera(delta)
@@ -160,10 +181,31 @@ func advance_charge(delta: float) -> void:
 	if charging:
 		charge = minf(1.0, charge + delta / 1.15)
 
+## Polls health because online replicas do not emit the defeat.
+func update_watched(delta: float) -> void:
+	watch_travel = maxf(0, watch_travel - delta / WATCH_TRAVEL)
+	if watched.health > 0 or finished:
+		watch_delay = WATCH_AFTER
+		return
+	watch_delay -= delta
+	if watch_delay > 0:
+		return
+	var next: CharacterBody3D
+	for actor in living_actors():
+		if next == null or watched.position.distance_squared_to(actor.position) < watched.position.distance_squared_to(next.position):
+			next = actor
+	if next == null:
+		return
+	watch_from = watched.position
+	watch_travel = 1.0
+	watched = next
+	watching_changed.emit(next)
+
 func update_camera(delta: float) -> void:
-	var target_height := 1.15 if player.body_shape.shape.height < 1.0 else 1.65
+	update_watched(delta)
+	var target_height := 1.15 if watched.body_shape.shape.height < 1.0 else 1.65
 	camera_height = lerpf(camera_height, target_height, 1.0 - exp(-10.0 * delta))
-	var pivot := player.position + Vector3.UP * camera_height
+	var pivot := watched.position.lerp(watch_from, smoothstep(0.0, 1.0, watch_travel)) + Vector3.UP * camera_height
 	var camera_basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	var desired := pivot + camera_basis * Vector3(0.75, 1.0, 4.8)
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired, 1)
@@ -199,28 +241,52 @@ func impact(point: Vector3, normal: Vector3, target: Object) -> void:
 	effects.play(point, normal, target)
 	impact_occurred.emit(point, normal, target)
 
-func end_round(won: bool) -> void:
+func end_round() -> void:
 	if finished:
 		return
 	finished = true
 	charging = false
-	for actor in actors:
-		actor.finish_round(won == (actor.team_id == player.team_id))
+	var results: Array = Championship.placed(match_report())
+	var won := false
+	for entry in results:
+		# Nobody wins a round in which nobody scored.
+		var first: bool = entry.place == 1 and entry.value > 0
+		actors[entry.slot].finish_round(first)
+		if actors[entry.slot] == player:
+			won = first
 	message = tr("VICTORY!  •  R to play again") if won else tr("ROUND OVER  •  R to try again")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	round_ended.emit(won)
+
+func match_report() -> Array:
+	var report := []
+	for i in actors.size():
+		if not actors[i].has_meta("vacant"):
+			report.append({"slot": i, "order": [scores[i], survival[i] if survival[i] >= 0 else float(round_duration)], "value": scores[i], "share": 1.0 if scores[i] > 0 else 0.0})
+	return report
+
+func match_state() -> Dictionary:
+	return {"scores": scores.duplicate(), "survival": survival.duplicate()}
+
+func apply_match_state(state: Dictionary) -> void:
+	scores.assign(state.scores)
+	survival.assign(state.survival)
+
+func finish_replica() -> void:
+	end_round()
 
 func block(at: Vector3, size: Vector3, color: Color, solid := true) -> void:
 	environment_builder.block(at, size, color, solid)
 
 func build_hud() -> void:
-	hud = preload("res://scripts/ui/match_hud.gd").new()
+	hud = preload("res://scripts/india_hud.gd").new()
 	hud.arena = self
 	add_child(hud)
 
 func connect_actor(actor: CharacterBody3D) -> void:
 	actor.throw_released.connect(func(origin: Vector3, initial: Vector3): spawn_projectile(origin, initial, actor))
 	actor.throw_blocked.connect(impact.bind(Vector3.UP, null))
+	actor.damaged.connect(func(source: CharacterBody3D): on_actor_damaged(actor, source))
 	actor.defeated.connect(func(): on_actor_defeated(actor))
 	if actor.is_player:
 		actor.hit_received.connect(func(head_hit: bool):
@@ -237,18 +303,27 @@ func nearest_ammo(origin: Vector3) -> Node3D:
 			distance = candidate
 	return best
 
-func living_actors(team := -1) -> Array[CharacterBody3D]:
+func living_actors() -> Array[CharacterBody3D]:
 	var result: Array[CharacterBody3D] = []
 	for actor in actors:
-		if is_instance_valid(actor) and actor.health > 0 and (team < 0 or actor.team_id == team):
+		if is_instance_valid(actor) and actor.health > 0 and not actor.has_meta("vacant"):
 			result.append(actor)
 	return result
 
+func on_actor_damaged(actor: CharacterBody3D, source: CharacterBody3D) -> void:
+	if source == null or source == actor:
+		return
+	scores[actors.find(source)] += HEART_POINTS + (ELIMINATION_POINTS if actor.health == 0 else 0)
+
 func on_actor_defeated(actor: CharacterBody3D) -> void:
+	survival[actors.find(actor)] = round_duration - time_left
 	if actor == player:
 		charging = false
-	if living_actors(actor.team_id).is_empty():
-		end_round(actor.team_id != player.team_id)
+	var standing := living_actors()
+	if standing.size() == 1:
+		scores[actors.find(standing[0])] += LAST_STANDING_POINTS
+	if standing.size() <= 1:
+		end_round()
 
 func has_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(actor.position + Vector3.UP, target.position + Vector3.UP, 1)
@@ -258,11 +333,15 @@ func select_target(actor: CharacterBody3D, current: CharacterBody3D = null) -> C
 	var best: CharacterBody3D
 	var best_score := INF
 	for candidate in living_actors():
-		if candidate.team_id == actor.team_id:
+		if candidate == actor:
 			continue
 		var score := actor.position.distance_squared_to(candidate.position)
 		if not has_sight(actor, candidate):
 			score += 1000
+		# Spread the bots instead of sending all of them after one participant.
+		for rival in actors:
+			if rival != actor and rival.health > 0 and rival.ai_controller.target_actor == candidate:
+				score *= 1.5
 		if candidate == current:
 			score *= 0.85
 		if score < best_score:

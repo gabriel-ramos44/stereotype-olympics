@@ -3,7 +3,7 @@ func _initialize(): call_deferred("run")
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
 	arena.countdown_seconds = 0
-	arena.team_size = 3
+	arena.participant_count = 6
 	root.add_child(arena)
 	await create_timer(0.3).timeout
 	arena.set_physics_process(false)
@@ -21,7 +21,7 @@ func run():
 		bot.set_low_profile(true)
 		bot._physics_process(0.016)
 		assert(not bot.crouching and bot.body_shape.shape.height > 1.7, "Bot must recover a stale low capsule when clear")
-		bot.position = arena.environment_builder.get_spawn(bot.team_id, 0)
+		bot.position = arena.environment_builder.get_spawn(arena.actors.find(bot))
 	var bot = arena.opponent
 	bot.position = Vector3(0, 0.01, -12)
 	arena.block(Vector3(0, 1.55, -12), Vector3(2, 0.3, 2), Color.WHITE)

@@ -42,10 +42,10 @@ func tick(actor: CharacterBody3D, delta: float) -> Vector3:
 			ai_goal = supply.position
 	desired = ((ai_goal - actor.position) * 1.6).limit_length(3.6)
 	desired.y = 0
-	for ally in actor.arena.living_actors(actor.team_id):
-		if ally == actor:
+	for other in actor.arena.living_actors():
+		if other == actor:
 			continue
-		var offset: Vector3 = actor.position - ally.position
+		var offset: Vector3 = actor.position - other.position
 		offset.y = 0
 		if offset.length() > 0.01 and offset.length() < 1.4:
 			desired += offset.normalized() * (1.4 - offset.length()) * 2.0

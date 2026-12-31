@@ -3,15 +3,25 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 3
+const VERSION := 4
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
+const Championship = preload("res://scripts/multiplayer/championship.gd")
+const Points = preload("res://scripts/ui/match_points.gd")
+const Ranking = preload("res://scripts/ui/championship_ranking.gd")
 const Lobby = preload("res://scripts/ui/festival_lobby.gd")
-const GAMES := ["Candid Commute", "India", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing"]
-## Globe countries that can be drawn, with their maps. The United Kingdom waits for the online knives.
-const EVENTS := {0: [0], 1: [1], 2: [2, 3], 3: [4]}
+const GAMES := ["Candid Commute", "India", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing", "Knife Step"]
+## Globe countries that can be drawn, with their maps. A championship visits each one once.
+const EVENTS := {0: [0], 1: [1], 2: [2, 3], 3: [4], 4: [5]}
+## Automatic sequence after a match, in seconds. The ranking opens in the lobby.
+const LETTERING_TIME := 3.4
+const POINTS_TIME := 5.5
+const RANKING_TIME := 3.5
+const CHAMPION_TIME := 6.0
 const SEATS := 6
+## Lowest and highest view by game.
+const PITCH_LIMITS := {1: Vector2(-0.65, 0.6), 5: Vector2(-0.82, 1.1)}
 ## Size of the lobby cast. The server only draws an index, without loading the characters.
 const LOOKS := 7
 const SIDE := Vector2(30, 0)
@@ -44,14 +54,19 @@ var nickname: LineEdit
 var code: LineEdit
 var status: Label
 var overlay: CanvasLayer
+var points: CanvasLayer
 var local_menu_open := false
 var suppress_mouse_until_release := true
 var pending_create := false
 var pending_name := ""
 var pending_code := ""
 var current_game := 0
-var current_size := 1
-var fill_bots := true
+var championship := Championship.new()
+## Placed results of the match that just ended, kept until the lobby.
+var results := []
+var points_sent := false
+var results_at := 0
+var ranking := []
 var loaded_slot := 0
 var connected := false
 var server_sequence := 0
@@ -289,13 +304,15 @@ func generate_code() -> String:
 func reject(message: String) -> void:
 	leave(message)
 
-func broadcast_room() -> void:
+func broadcast_room(standings := []) -> void:
 	for id in peers:
-		room_updated.rpc_id(id, room_code, owner_id, peers)
+		room_updated.rpc_id(id, room_code, owner_id, peers, standings)
 
-## The server only sends this while the room is in the lobby.
+## The server only sends this while the room is in the lobby. The ranking follows a scored match.
 @rpc("authority", "call_remote", "reliable")
-func room_updated(value: String, host: int, members: Dictionary) -> void:
+func room_updated(value: String, host: int, members: Dictionary, standings := []) -> void:
+	if not standings.is_empty():
+		ranking = standings
 	room_code = value
 	owner_id = host
 	local_room = members
@@ -336,7 +353,23 @@ func show_lobby() -> void:
 			await stage.arrive(SIDE).finished
 		else:
 			stage.show_track()
+			if not ranking.is_empty():
+				stage.step_aside(1.0)
 			await stage.arrive(-stage.LOOK_UP).finished
+		if current != view:
+			return
+	if not ranking.is_empty():
+		var panel := Ranking.new()
+		root.add_child(panel)
+		panel.present(ranking[0], ranking[1], ranking[2])
+		await get_tree().create_timer(panel.TOTAL_TIME + (CHAMPION_TIME if panel.final else RANKING_TIME)).timeout
+		if current != view:
+			return
+		ranking = []
+		var closing := panel.dismiss()
+		if is_instance_valid(stage):
+			closing = stage.step_back()
+		await closing.finished
 		if current != view:
 			return
 	lobby.show()
@@ -374,6 +407,7 @@ func request_start() -> void:
 	if left.is_empty():
 		left = EVENTS.keys().filter(func(event: int): return event != played[-1])
 		played.clear()
+		championship.clear()
 		cycle += 1
 	current_event = left.pick_random()
 	var maps: Array = EVENTS[current_event]
@@ -386,37 +420,35 @@ func start_game(game: int) -> void:
 	loading = true
 	loading_at = Time.get_ticks_msec()
 	ready_peers.clear()
-	var order := peers.keys()
-	order.sort_custom(func(a: int, b: int): return peers[a].seat < peers[b].seat)
+	results = []
+	points_sent = false
+	# The lobby seat, and its colour, follows the player. Places come in pairs.
 	var seats := {}
-	var seat_names := {}
-	# Only India has teams. Elsewhere the lobby seat, and its colour, follows the player.
-	current_size = ceili(order.size() / 2.0) if game == 1 else int(peers[order[-1]].seat) / 2 + 1
-	for i in order.size():
-		var id: int = order[i]
-		seats[id] = i / 2 + (i % 2) * current_size if game == 1 else int(peers[id].seat)
-		if game == 0:
-			seat_names[seats[id]] = peers[id].name
-	fill_bots = game == 1 # A bot completes the smaller team.
-	var appearance_seed := randi_range(1, 2147483647) if game == 0 else 0
+	var names := {}
+	for id in peers:
+		seats[id] = peers[id].seat
+		names[seats[id]] = peers[id].name
+	var count := ceili((seats.values().max() + 1) / 2.0) * 2
+	# Looks in the subway and the knives, starting lanes for the kangaroos.
+	var appearance_seed := randi_range(1, 2147483647)
 	var draw := [current_event, randi() % 100000, played]
 	for id in peers:
-		load_match.rpc_id(id, generation, game, current_size, seats.values(), seats[id], fill_bots, appearance_seed, seat_names, draw)
+		load_match.rpc_id(id, generation, game, count, seats.values(), seats[id], appearance_seed, names, draw)
 	match_node = Match.new()
 	add_child(match_node)
 	match_node.set_meta("seats", seats)
-	match_node.setup(game, current_size, seats.values(), 0, true, fill_bots, appearance_seed)
+	match_node.setup(game, count, seats.values(), 0, true, appearance_seed)
 	match_node.presentation_event.connect(broadcast_presentation)
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
 
 @rpc("authority", "call_remote", "reliable")
-func load_match(epoch: int, game: int, size: int, seats: Array, slot: int, bots: bool, appearance_seed: int, seat_names: Dictionary, draw: Array) -> void:
+func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appearance_seed: int, names: Dictionary, draw: Array) -> void:
 	generation = epoch
 	current_game = game
-	current_size = size
 	loaded_slot = slot
 	view += 1
 	var current := view
+	ranking = []
 	if is_instance_valid(ui):
 		ui.hide()
 	if is_instance_valid(stage):
@@ -432,10 +464,12 @@ func load_match(epoch: int, game: int, size: int, seats: Array, slot: int, bots:
 	stadium = null
 	match_node = Match.new()
 	add_child(match_node)
-	match_node.setup(game, size, seats, slot, false, bots, appearance_seed)
+	match_node.setup(game, count, seats, slot, false, appearance_seed)
 	if game == 0:
-		match_node.arena.hud.route.set_names(seat_names)
-	wire_result_button()
+		match_node.arena.hud.route.set_names(names)
+	elif game == Match.KNIVES:
+		match_node.arena.names = names
+	match_node.arena.hud.result.set_actions([]) # The room moves on by itself.
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
 	match_loaded.rpc_id(1, epoch)
 
@@ -522,6 +556,8 @@ func _physics_process(delta: float) -> void:
 		if elapsed >= 0.05:
 			elapsed = 0.0
 			send_state()
+		if match_node.arena.finished:
+			advance_results()
 		return
 	var movement := Vector2.ZERO
 	var buttons := 0
@@ -563,20 +599,48 @@ func _input(event: InputEvent) -> void:
 			arena.player.visual.visible = not arena.first_person
 	elif not local_menu_open and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		match_node.local_yaw = wrapf(match_node.local_yaw - event.relative.x * 0.003, -PI, PI)
-		match_node.local_pitch = clampf(match_node.local_pitch - event.relative.y * 0.003, -0.65 if current_game == 1 else -1.2, 0.6 if current_game == 1 else 1.0)
+		var limits: Vector2 = PITCH_LIMITS.get(current_game, Vector2(-1.2, 1.0))
+		match_node.local_pitch = clampf(match_node.local_pitch - event.relative.y * 0.003, limits.x, limits.y)
 
-func wire_result_button() -> void:
-	if current_game in [2, 3]:
+## Server: lettering, points and back to the lobby with the ranking.
+func advance_results() -> void:
+	if results.is_empty():
+		results = Championship.placed(match_node.arena.match_report())
+		var owners := {}
+		var seats: Dictionary = match_node.get_meta("seats")
+		for id in seats:
+			owners[seats[id]] = id
+		championship.add(results, owners)
+		results_at = Time.get_ticks_msec()
+	var waited := (Time.get_ticks_msec() - results_at) / 1000.0
+	if waited >= LETTERING_TIME + POINTS_TIME:
+		return_to_lobby()
+	elif waited >= LETTERING_TIME and not points_sent:
+		points_sent = true
+		var rows := results.map(func(entry: Dictionary): return [entry.slot, entry.place, entry.points, entry.value])
+		for id in peers:
+			show_points.rpc_id(id, generation, rows)
+
+@rpc("authority", "call_remote", "reliable")
+func show_points(epoch: int, rows: Array) -> void:
+	if epoch != generation or not is_instance_valid(match_node):
 		return
-	var result: Control = match_node.arena.hud.result
-	var actions := [[tr("Leave Room"), leave.bind("")]]
-	var host := multiplayer.get_unique_id() == owner_id
-	if host:
-		actions.push_front([tr("Return to Lobby"), return_everyone])
-	else:
-		result.status = tr("Waiting for the host...")
-	result.set_actions(actions, host)
+	var names := {}
+	for member in local_room.values():
+		names[member.seat] = member.name
+	match_node.arena.hud.result.dismiss()
+	points = CanvasLayer.new()
+	points.layer = 25
+	add_child(points)
+	var board := Points.new()
+	points.add_child(board)
+	board.present(rows.map(func(row: Array): return {"seat": row[0], "name": names.get(row[0], ""), "place": row[1], "points": row[2], "detail": describe(row[3])}), loaded_slot)
 
+## Races have a time and the other games a score.
+func describe(value: float) -> String:
+	if current_game not in [2, 3, 4]:
+		return tr("Score %d") % value
+	return tr("%d:%02d") % [int(value) / 60, int(value) % 60] if value >= 0.0 else tr("DNF")
 func return_everyone() -> void:
 	request_lobby.rpc_id(1, generation)
 
@@ -606,12 +670,23 @@ func request_lobby(epoch: int) -> void:
 		return_to_lobby()
 
 func return_to_lobby() -> void:
+	# An interrupted match gives no points, so its country can be drawn again.
+	if results.is_empty() and playing:
+		played.erase(current_event)
 	playing = false
 	loading = false
 	clear_match()
 	for member in peers.values():
 		member.ready = false
-	broadcast_room()
+	broadcast_room(standings() if not results.is_empty() else [])
+	results = []
+
+## Ranking rows, matches played and matches in the championship.
+func standings() -> Array:
+	var rows := championship.ranking().filter(func(entry: Dictionary): return peers.has(entry.slot)).map(func(entry: Dictionary):
+		var member: Dictionary = peers[entry.slot]
+		return {"place": entry.place, "name": member.name, "seat": member.seat, "gained": entry.gained, "total": entry.value})
+	return [rows, played.size(), EVENTS.size()]
 
 func clear_match() -> void:
 	if is_instance_valid(match_node):
@@ -621,11 +696,15 @@ func clear_match() -> void:
 	if is_instance_valid(overlay):
 		overlay.queue_free()
 		overlay = null
+	if is_instance_valid(points):
+		points.queue_free()
+		points = null
 
 func on_peer_left(id: int) -> void:
 	if not peers.has(id):
 		return
 	peers.erase(id)
+	championship.records.erase(id)
 	if peers.is_empty():
 		playing = false
 		loading = false
@@ -633,6 +712,7 @@ func on_peer_left(id: int) -> void:
 		room_code = ""
 		owner_id = 0
 		played.clear()
+		results = []
 		return
 	if id == owner_id:
 		owner_id = peers.keys()[0]
@@ -665,4 +745,5 @@ func leave(message: String) -> void:
 	steam_port = 0
 	room_code = ""
 	local_room.clear()
+	ranking = []
 	show_main(message)

@@ -3,6 +3,7 @@ func _initialize():
 	call_deferred("run")
 func run():
 	var arena = load("res://scenes/india.tscn").instantiate()
+	arena.participant_count = 2
 	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await create_timer(0.3).timeout
@@ -16,10 +17,9 @@ func run():
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.collision_mask = 1
-	for team in range(2):
-		for index in range(3):
-			query.transform.origin = world.get_spawn(team, index) + Vector3.UP * 0.9
-			assert(arena.get_world_3d().direct_space_state.intersect_shape(query).is_empty(), "Spawn must be clear")
+	for index in range(6):
+		query.transform.origin = world.get_spawn(index) + Vector3.UP * 0.9
+		assert(arena.get_world_3d().direct_space_state.intersect_shape(query).is_empty(), "Spawn must be clear")
 	# Check walking connectivity with a standing capsule, not just visual gaps.
 	var walkable := {}
 	for x in range(-18, 18):
@@ -41,10 +41,17 @@ func run():
 				queue.append(neighbor)
 	for at in world.get_ammo_positions():
 		assert(visited.has(Vector2i(floori(at.x), floori(at.z))), "Supplies must be reachable")
-	for team in range(2):
-		for index in range(3):
-			var spawn: Vector3 = world.get_spawn(team, index)
-			assert(visited.has(Vector2i(floori(spawn.x), floori(spawn.z))), "Every spawn must connect to all routes")
+	for index in range(6):
+		var spawn: Vector3 = world.get_spawn(index)
+		assert(visited.has(Vector2i(floori(spawn.x), floori(spawn.z))), "Every spawn must connect to all routes")
+		for other in range(index):
+			var rival: Vector3 = world.get_spawn(other)
+			assert(spawn.distance_to(rival) > 12.0, "Starts must be apart")
+			if spawn.distance_to(rival) < 17.0:
+				for side in [-0.3, 0.0, 0.3]:
+					var offset: Vector3 = Vector3.UP + (rival - spawn).normalized().rotated(Vector3.UP, PI * 0.5) * side
+					var line := PhysicsRayQueryParameters3D.create(spawn + offset, rival + offset, 1)
+					assert(not arena.get_world_3d().direct_space_state.intersect_ray(line).is_empty(), "Close starts must not see each other")
 	for at in [Vector3(-6, 1, 0), Vector3(6, 1, 0), Vector3(0, 1, -5), Vector3(0, 1, 5)]:
 		query.transform.origin = at
 		assert(arena.get_world_3d().direct_space_state.intersect_shape(query).is_empty(), "Core entrance must fit a standing actor")

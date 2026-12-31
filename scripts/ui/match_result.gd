@@ -22,8 +22,6 @@ const CALLOUT_TIME := 1.8
 
 var title := ""
 var note := ""
-## Extra line that belongs to the room, such as waiting for the host.
-var status := ""
 var won := false
 var callout := false
 var list: List
@@ -36,11 +34,14 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	hide()
 
-## Each action is [text, callable]. Without focus, a choice needs the mouse or Tab.
+## Each action is [text, callable]. Without focus, a choice needs the mouse or Tab. Online there are none.
 func set_actions(actions: Array, focus := true) -> void:
 	focus_choice = focus
 	if list:
 		list.queue_free()
+		list = null
+	if actions.is_empty():
+		return
 	list = List.new()
 	list.ink = CREAM
 	list.outline = 12
@@ -63,7 +64,8 @@ func present(text: String, victory: bool, detail := "") -> void:
 	var length := maxf(PARTY_TIME,title.length()*LETTER_DELAY+LETTER_TIME)
 	motion = create_tween()
 	motion.tween_method(advance,0.0,length,length)
-	motion.parallel().tween_callback(offer).set_delay(ACTIONS_AT)
+	if list:
+		motion.parallel().tween_callback(offer).set_delay(ACTIONS_AT)
 
 func announce(text: String, victory: bool) -> void:
 	dismiss()
@@ -82,7 +84,8 @@ func dismiss() -> void:
 	modulate.a = 1.0
 	if motion:
 		motion.kill()
-	list.hide()
+	if list:
+		list.hide()
 	hide()
 
 func offer() -> void:
@@ -117,8 +120,6 @@ func _draw() -> void:
 		draw_confetti()
 	draw_title(TITLE_SIZE,TITLE_Y)
 	var lines := note.split("\n",false)
-	if not status.is_empty():
-		lines.append(status)
 	for i in lines.size():
 		var at := Vector2((size.x-width(lines[i],28))*0.5,ACTIONS_Y-20-(lines.size()-1-i)*36)
 		draw_string_outline(Sports.DISPLAY,at,lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,28,12,Color(INK,fade))

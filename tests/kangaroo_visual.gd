@@ -147,6 +147,8 @@ func run() -> void:
 			if sample_index == samples.size():
 				break
 	sheet.save_png("res://tests/kangaroo-jump-sequence.png")
+	# The other mount starts beside the player, in the way of this movement.
+	sandbox.actors[1].reset_at(Vector3(0,.02,6))
 	for side in [-1, 1]:
 		sandbox.player.reset_at(Vector3(0,.02,0))
 		sandbox.player.view_yaw = 0

@@ -13,8 +13,8 @@ func run() -> void:
 	view.own_world_3d = true
 	root.add_child(view)
 	view.add_child(client)
-	host.setup(3,3,[0,1,2,3,4,5],0,true)
-	client.setup(3,3,[0,1,2,3,4,5],5,false)
+	host.setup(3,6,[0,1,2,3,4,5],0,true)
+	client.setup(3,6,[0,1,2,3,4,5],5,false)
 	var a = host.arena
 	var rider = a.actors[5]
 	var ring = a.boosts.gates[&"S5Jump4"]
@@ -65,6 +65,12 @@ func run() -> void:
 			rider.reset_at(Vector3.DOWN*12)
 			await create_timer(.22).timeout
 			assert(rider.position.distance_to(point)<.1)
+	assert(client.arena.hud.result.title=="1ST!" and client.arena.watched==client.arena.player and not a.finished)
+	a.race.elapsed = a.race_duration-.02
+	await create_timer(.1).timeout
+	client.apply_snapshot(host.snapshot())
+	assert(a.finished and client.finished and client.arena.finished)
+	assert(client.arena.hud.result.title=="TIME'S UP!" and client.arena.hud.result.note=="You finished 1st")
 	a.reset()
 	assert(rider.settings==a.movement_settings and a.race.arrivals.is_empty())
 	print("TEST_RESULT: PASS")

@@ -77,7 +77,7 @@ func run() -> void:
 	assert(root.get_visible_rect().encloses(room.lobby.list.bounds()))
 	root.size = Vector2i(1280,720)
 	# The draw plays before the match opens, and returning rebuilds the lobby.
-	room.load_match(1,4,3,[0,1,3,4,5],0,false,0,{},[3,77,[0]])
+	room.load_match(1,4,6,[0,1,3,4,5],0,0,{},[3,77,[0]])
 	assert(not room.ui.visible)
 	await create_timer(3.6).timeout
 	await capture("draw")
@@ -85,10 +85,23 @@ func run() -> void:
 	assert(room.stage == null and room.stadium == null)
 	room.begin_match(1)
 	await capture("match")
+	room.show_points(1,[[0,1,10,25.4],[5,2,7,31.0],[1,3,5,40.2],[4,4,3,61.0],[3,5,1,-1]])
+	await create_timer(1.0).timeout
+	assert(room.points != null and room.describe(25.4) == "0:25" and room.describe(-1) == "DNF")
+	await capture("points")
 	for member in members.values():
 		member.ready = false
-	room.room_updated("K7M4PX",1,members)
+	var rows := []
+	for i in 5:
+		var seat: int = [0,5,1,4,3][i]
+		rows.append({"place": i+1, "name": members[seat+1].name, "seat": seat, "gained": [10,7,5,3,1][i], "total": [17,14,11,8,6][i]})
+	room.room_updated("K7M4PX",1,members,[rows,2,5])
+	assert(room.points == null and room.match_node == null)
+	await create_timer(3.4).timeout
+	assert(not room.lobby.visible)
+	await capture("ranking")
 	await until(func(): return room.lobby.visible)
+	assert(room.ranking.is_empty())
 	assert(room.match_node == null and entries(room) == ["Ready","Copy Code","Leave Room"])
 	await capture("lobby-again")
 	room.leave("The host left the room.")

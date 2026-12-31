@@ -5,6 +5,7 @@ var inner := Curve3D.new()
 var split := 0.0
 var merge := 0.0
 signal recovery_changed(actor: CharacterBody3D, origin: Vector3, yaw: float)
+signal arrived(index: int)
 enum Stage { OUT, CHECKED, RETURN, BACK_CHECKED, DONE, SECOND_CHECKED, BACK_SECOND }
 var circuit := false
 var second_checkpoint: Node3D
@@ -19,6 +20,9 @@ var countdown := 0.0
 var progress := PackedFloat32Array()
 var places := PackedInt32Array()
 var arrivals: Array[int] = []
+## Seconds taken by each arrival, in the same order.
+var finish_times: Array[float] = []
+var elapsed := 0.0
 var total := 0
 var sections := PackedFloat32Array()
 
@@ -56,7 +60,9 @@ func _init(course: Node3D, count: int) -> void:
 
 func restart(seconds: float) -> void:
 	countdown = seconds
+	elapsed = 0.0
 	arrivals.clear()
+	finish_times.clear()
 	stages.fill(Stage.OUT)
 	progress.fill(0)
 	places.fill(1)
@@ -85,7 +91,7 @@ func _touch(i: int, actor: CharacterBody3D, body: Object) -> void:
 			_reverse_checkpoint(actor,checkpoint,15)
 		elif body == home and stages[i] == Stage.BACK_CHECKED:
 			stages[i] = Stage.DONE
-			arrivals.append(i)
+			arrive(i,elapsed)
 		elif (body == checkpoint and stages[i] == Stage.OUT) or (body == second_checkpoint and stages[i] in [Stage.OUT,Stage.CHECKED]):
 			var pad := body as Node3D
 			stages[i] = Stage.CHECKED if pad == checkpoint else Stage.SECOND_CHECKED
@@ -101,7 +107,29 @@ func _touch(i: int, actor: CharacterBody3D, body: Object) -> void:
 		recovery_changed.emit(actor,checkpoint.to_global(checkpoint.get_meta("checkpoint_origin")),yaw+(PI if returning else 0.))
 	elif body == home and stages[i] >= Stage.RETURN:
 		stages[i] = Stage.DONE
-		arrivals.append(i)
+		arrive(i,elapsed)
+
+## Online replicas also call this, with the time from the server.
+func arrive(i: int, seconds: float) -> void:
+	arrivals.append(i)
+	finish_times.append(seconds)
+	arrived.emit(i)
+
+## Progress between the last checkpoint reached and the next one required.
+func credited(i: int, value: float) -> float:
+	var last := milestones.size()-1
+	match stages[i]:
+		Stage.OUT:
+			return minf(value,milestones[1])
+		Stage.CHECKED:
+			return clampf(value,milestones[0],milestones[1])
+		Stage.SECOND_CHECKED:
+			return clampf(value,milestones[1],.5)
+		Stage.RETURN:
+			return clampf(value,.5,milestones[last-1] if circuit else .999)
+		Stage.BACK_SECOND:
+			return clampf(value,milestones[last-1],milestones[last])
+	return clampf(value,milestones[last],.999)
 
 func _reverse_checkpoint(actor: CharacterBody3D, pad: Node3D, previous: int) -> void:
 	var origin := pad.to_global(pad.get_meta("checkpoint_origin"))
@@ -125,13 +153,13 @@ func update(actors: Array[CharacterBody3D]) -> void:
 		if stages[i] == Stage.DONE:
 			progress[i] = 1.
 		elif returning(i):
-			progress[i] = .5 if fraction >= .999 else minf(.999,1.-fraction*.5)
+			progress[i] = credited(i,.5 if fraction >= .999 else 1.-fraction*.5)
 		else:
-			progress[i] = fraction*.5
+			progress[i] = credited(i,fraction*.5)
 	for i in actors.size():
 		if not actors[i].active: continue
 		if i in arrivals:
-			places[i] = arrivals.find(i)+1
+			places[i] = finish_times.bsearch(finish_times[arrivals.find(i)])+1
 			continue
 		places[i] = 1
 		for j in actors.size():

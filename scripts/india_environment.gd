@@ -63,9 +63,13 @@ func block(at: Vector3, size: Vector3, color: Color, solid := true) -> void:
 func constrain_position(point: Vector3, margin := 0.45) -> Vector3:
 	return Vector3(clampf(point.x, PLAY_AREA.position.x + margin, PLAY_AREA.end.x - margin), point.y, clampf(point.z, PLAY_AREA.position.y + margin, PLAY_AREA.end.y - margin))
 
-func get_spawn(team: int, index: int) -> Vector3:
-	var group := "TeamAStarts" if team == 0 else "TeamBStarts"
-	return get_node(group).get_child(index).position
+func get_spawn(index: int) -> Vector3:
+	return $Starts.get_child(index).position
+
+# Everybody starts looking at the middle of the courtyard.
+func get_spawn_yaw(index: int) -> float:
+	var at := get_spawn(index)
+	return atan2(at.x, at.z)
 
 func get_ammo_positions() -> Array[Vector3]:
 	var positions: Array[Vector3] = []

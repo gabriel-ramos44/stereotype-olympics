@@ -7,7 +7,7 @@ func run():
 	var scene = load("res://scenes/india.tscn")
 	var loaded := Time.get_ticks_usec()
 	var arena = scene.instantiate()
-	arena.team_size = 3
+	arena.participant_count = 6
 	root.add_child(arena)
 	print("LOAD_MS ", (loaded-started)/1000.0, " SETUP_MS ", (Time.get_ticks_usec()-loaded)/1000.0)
 	for actor in arena.actors: actor.health = 10000

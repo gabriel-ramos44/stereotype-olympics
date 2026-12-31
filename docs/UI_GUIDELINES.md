@@ -14,6 +14,9 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 - Tipografia forte para títulos, textos auxiliares menores e legíveis, cantos suaves e sombras curtas. Sem vidro, brilho ou contornos celestes. Usar azul profundo nos botões para contraste.
 - **Pausa:** `scripts/ui/match_sidebar.gd`. Lateral azul-escura inclinada com as três cores do festival, título creme e a mesma lista do menu. O jogo fica desfocado ao lado; em salas online permanece nítido, porque a partida continua.
 - **Resultado:** `scripts/ui/match_result.gd`. Letreiro com contorno sobre a cena final, letras que entram uma a uma e opções na base, que aparecem um instante depois. Amarelo e confete somente na vitória; os demais resultados usam creme.
+- **Pontos do minigame:** `scripts/ui/match_points.gd`. Faixas inclinadas com a cor de cada jogador, da última colocação para a primeira; a do jogador local é mais larga.
+- **Ranking:** `scripts/ui/championship_ranking.gd`. Lateral da pausa sobre o lobby, com pontos ganhos e total. A câmera recua para mostrar todo o elenco. Na última partida, o título mostra o campeão em amarelo.
+- Online, letreiro, pontos e ranking avançam sozinhos, sem botões. `Leave Room` e `Return to Lobby` ficam no Esc.
 - Preservar espaço livre para a ação. Não adicionar um painel ou rótulo quando um símbolo contextual basta. Não acrescentar menus ou mecânicas a protótipos sem solicitação.
 - Reutilizar `scripts/ui/sports_theme.gd`: `festival_theme()`/`make_theme()`, `festival_panel()`, `compact_panel()`, `heading()` e `backdrop()`. Os recursos são construídos ao criar a interface, não por frame.
 
@@ -23,7 +26,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 - Fita curva de força contextual, a 75% da escala original, abaixo dos pés do personagem. Progressão verde → amarelo → laranja → vermelho; desaparece suavemente ao soltar. Sem painel, porcentagem ou rótulo permanente.
 - Sem previsão de trajetória, vida/munição inimiga, placares, título/local, comandos permanentes ou painel de esquiva. Mira discreta é permitida.
 - Esc abre a pausa e oculta o HUD. A partida fica congelada; `Resume`/Esc retoma e `Restart` reinicia. Não disparar nem consumir munição ao retomar. Regras de pausa ficam na arena; HUD apresenta e encaminha ações.
-- Resultado com `VICTORY!` ou `NICE TRY!` e as opções `Play Again` e `Main Menu`. Não inventar estatísticas, pontuação ou recompensas. HUD oculto no resultado.
+- Resultado com `VICTORY!` ou `NICE TRY!`, a colocação, os pontos feitos e as opções `Play Again` e `Main Menu`. Não inventar estatísticas ou recompensas. HUD oculto no resultado. Quem é eliminado acompanha um adversário vivo, sem corações nem munição na tela.
 
 ## Metrô
 
@@ -35,13 +38,19 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 ## Travessia e playground de empurrões
 
 - Ajuda somente antes da partida e na pausa, com título, instruções, alternância de bots secundária e ação coral. Diferenciar `Ready` de `Resume` conforme o estado existente. Preservar os comportamentos de pausa de cada arena.
-- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os times, ou cada corredor nas salas online; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
+- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os corredores; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
 - Playground mantém somente a mira discreta durante a ação. Não inventar resultado ou pontuação nesse sandbox.
+
+## Facas
+
+- Corações, fôlego da esquiva, relógio e quantidade de lutadores vivos. Sem placar permanente.
+- Quem é eliminado vê a própria queda por 1,6 s e depois acompanha quem o derrubou. O clique esquerdo passa para o próximo lutador vivo e o direito volta ao anterior. Online, aparece somente o nome de quem está sendo assistido, sem indicar os botões do mouse.
+- Resultado com a colocação e os pontos feitos.
 
 ## Canguru
 
-O protótipo atual não tem menus, resultados ou HUD de recursos. Harmonizar somente a mira de primeira pessoa com creme e azul profundo; preservar a tela livre. Novos fluxos dependem de solicitação própria.
-
+- Primeira pessoa com mira discreta, faixa de progresso no topo e o relógio compartilhado no canto superior direito. Preservar a tela livre.
+- Ao cruzar, a colocação aparece brevemente, o corredor espera no fundo da plataforma e a câmera acompanha quem lidera entre os que ainda correm. A corrida termina com `FINISH!` ou `TIME'S UP!`, após 3 minutos no Outback e 6 no Circuit. O resultado oferece `Race Again` e `Main Menu`. Ainda não há pausa na prática.
 ## Interação, idioma e implementação
 
 - Transições curtas (0,15–0,25 s), sem bloquear o jogo; sons discretos e pontuais.

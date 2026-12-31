@@ -51,7 +51,7 @@ func run() -> void:
 	assert(arena.actors.size() == 6)
 	for actor in arena.actors:
 		assert(actor.is_on_floor())
-	assert(arena.player.global_position.distance_to(Vector3(20, 3, 10)) < .1)
+	assert(arena.player.global_position.distance_to(arena.to_global(arena.participant_start(0))) < .1)
 	assert(is_equal_approx(arena.yaw, PI * .5))
 	var surface = arena.get_node("Course").get_child(2)
 	var recovery: Vector3 = surface.to_global(surface.respawn_offset)
@@ -66,7 +66,7 @@ func run() -> void:
 	arena.reset()
 	await frames(10)
 	assert(arena.checkpoints.is_empty())
-	assert(arena.player.global_position.distance_to(Vector3(20, 3, 10)) < .1)
+	assert(arena.player.global_position.distance_to(arena.to_global(arena.participant_start(0))) < .1)
 	arena.queue_free()
 	await frames(2)
 	print("TEST_RESULT: PASS")

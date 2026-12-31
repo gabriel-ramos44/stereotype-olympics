@@ -15,6 +15,7 @@ func screenshot(label: String) -> void:
 	root.get_texture().get_image().save_png("res://tests/" + label + ".png")
 func run() -> void:
 	arena = load("res://scenes/india.tscn").instantiate()
+	arena.participant_count = 2
 	arena.countdown_seconds = 0
 	root.add_child(arena)
 	await wait_frames(20)

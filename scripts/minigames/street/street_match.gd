@@ -36,6 +36,8 @@ var finished := false
 var time_left := 0.0
 ## Runner indexes in crossing order. The final standings add whoever is still on the road.
 var arrivals: Array[int] = []
+## Seconds taken by each arrival, in the same order.
+var finish_times: Array[float] = []
 var standings: Array[int] = []
 var rest_spots := {}
 var watch_delay := 0.0
@@ -374,6 +376,7 @@ func further_ahead(a: int, b: int) -> bool:
 ## Also called on online replicas, so it only records and presents the arrival.
 func arrive(index: int) -> void:
 	arrivals.append(index)
+	finish_times.append(race_duration - time_left)
 	if actors[index] == player:
 		grab_button_held = false
 		push_buffer_time = 0.0
@@ -433,6 +436,31 @@ func end_race() -> void:
 	show_standings()
 	race_finished.emit(standings)
 
+func match_report() -> Array:
+	var report := []
+	for i in actors.size():
+		var place := arrivals.find(i)
+		if place >= 0:
+			report.append({"slot": i, "order": [1, -place], "value": finish_times[place], "share": 1.0})
+		elif competes(actors[i]):
+			report.append({"slot": i, "order": [0, -actors[i].position.z], "value": -1, "share": 0.5})
+	return report
+
+func match_state() -> Dictionary:
+	return {"time": time_left, "arrivals": arrivals, "times": finish_times, "standings": standings}
+
+func apply_match_state(state: Dictionary) -> void:
+	time_left = state.time
+	for index: int in state.arrivals.slice(arrivals.size()):
+		arrive(index)
+	finish_times.assign(state.times)
+	standings.assign(state.standings)
+
+func finish_replica() -> void:
+	finished = true
+	running = false
+	show_standings()
+
 func show_standings() -> void:
 	var index := actors.find(player)
 	hud.show_result(standings.find(index) + 1, index in arrivals, arrivals.size() == standings.size())
@@ -470,6 +498,7 @@ func reset_positions() -> void:
 	push_buffer_time = 0.0
 	time_left = race_duration
 	arrivals.clear()
+	finish_times.clear()
 	standings.clear()
 	rest_spots.clear()
 	hit_protection.clear()

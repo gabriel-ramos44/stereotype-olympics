@@ -5,7 +5,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var lab = load("res://scenes/knife_step.tscn").instantiate()
-	lab.participants = 2
+	lab.participant_count = 2
 	root.add_child(lab)
 	var bot = lab.bots[0]
 	await physics_frame

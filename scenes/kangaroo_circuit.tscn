@@ -7,3 +7,4 @@
 map_scene = ExtResource("2")
 lock_first_person = true
 rider_exposure = 0.64
+race_duration = 360.0

@@ -7,6 +7,7 @@ var history: Dictionary = {}
 var elapsed := 0.0
 var initialized := false
 var walkable: Dictionary = {}
+var routes: Dictionary = {}
 
 func safe(at: Vector3, pickup: Area3D) -> bool:
 	for actor in arena.living_actors():
@@ -26,18 +27,15 @@ func safe(at: Vector3, pickup: Area3D) -> bool:
 
 func choose(pickup: Area3D) -> bool:
 	var options: Array = []
-	var a_costs := team_costs(0)
-	var b_costs := team_costs(1)
+	var cells: Array = arena.living_actors().map(func(actor: Node3D): return walkable_cell(actor.position))
 	for at in arena.environment_builder.get_ammo_positions():
 		if not safe(at, pickup):
 			continue
-		var cell := Vector2i(floori(at.x), floori(at.z))
-		if not a_costs.has(cell) or not b_costs.has(cell):
+		var gap := access_gap(at, cells)
+		if gap == INF:
 			continue
-		var a: float = a_costs[cell]
-		var b: float = b_costs[cell]
 		var recent := maxf(0, 20 - (elapsed - float(history.get(at, -100))))
-		options.append([absf(a - b) + recent + randf_range(0, 4), at])
+		options.append([gap + recent + randf_range(0, 4), at])
 	if options.is_empty():
 		return false
 	options.sort_custom(func(a, b): return a[0] < b[0])
@@ -50,12 +48,13 @@ func choose(pickup: Area3D) -> bool:
 	return true
 
 func _physics_process(delta: float) -> void:
+	if walkable.is_empty():
+		build_walkable()
 	if arena.finished or arena.countdown_left > 0:
 		return
 	elapsed += delta
 	if not initialized:
 		initialized = true
-		build_walkable()
 		for pickup in arena.pickups:
 			pickup.cooldown = PREVIEW
 			pickup.selected = false
@@ -86,8 +85,11 @@ func build_walkable() -> void:
 			query.transform.origin = Vector3(x + 0.5, 0.95, z + 0.5)
 			if arena.get_world_3d().direct_space_state.intersect_shape(query).is_empty():
 				walkable[Vector2i(x, z)] = true
+	# The supply places never move, so their walking distances are measured once.
+	for at in arena.environment_builder.get_ammo_positions():
+		routes[at] = route_costs(at)
 
-func route_costs(origin: Vector3) -> Dictionary:
+func walkable_cell(origin: Vector3) -> Vector2i:
 	var start := Vector2i(floori(origin.x), floori(origin.z))
 	if not walkable.has(start):
 		var closest := INF
@@ -96,6 +98,10 @@ func route_costs(origin: Vector3) -> Dictionary:
 			if distance < closest:
 				closest = distance
 				start = cell
+	return start
+
+func route_costs(origin: Vector3) -> Dictionary:
+	var start := walkable_cell(origin)
 	var costs := {start: 0}
 	var queue := [start]
 	var cursor := 0
@@ -109,11 +115,12 @@ func route_costs(origin: Vector3) -> Dictionary:
 				queue.append(neighbor)
 	return costs
 
-func team_costs(team: int) -> Dictionary:
-	var best: Dictionary = {}
-	for actor in arena.living_actors(team):
-		var costs := route_costs(actor.position)
-		for cell in costs:
-			if not best.has(cell) or costs[cell] < best[cell]:
-				best[cell] = costs[cell]
-	return best
+## Difference between the longest and the shortest walk among the living.
+func access_gap(at: Vector3, cells: Array) -> float:
+	var nearest := INF
+	var farthest := 0.0
+	for cell in cells:
+		var cost: float = routes[at].get(cell, INF)
+		nearest = minf(nearest, cost)
+		farthest = maxf(farthest, cost)
+	return INF if farthest == INF else farthest - nearest

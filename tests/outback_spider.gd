@@ -13,8 +13,8 @@ func run() -> void:
 	view.own_world_3d = true
 	root.add_child(view)
 	view.add_child(client)
-	host.setup(2,3,[0,1,2,3,4,5],0,true)
-	client.setup(2,3,[0,1,2,3,4,5],5,false)
+	host.setup(2,6,[0,1,2,3,4,5],0,true)
+	client.setup(2,6,[0,1,2,3,4,5],5,false)
 	await physics_frame
 	var a = host.arena
 	var spider = a.spider

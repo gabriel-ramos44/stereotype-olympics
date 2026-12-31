@@ -13,9 +13,7 @@ static var shared_material: StandardMaterial3D
 func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 3
-	for actor in thrower.arena.actors:
-		if actor.team_id == thrower.team_id:
-			add_collision_exception_with(actor)
+	add_collision_exception_with(thrower)
 	var shape := CollisionShape3D.new()
 	if shared_shape == null:
 		shared_shape = SphereShape3D.new()

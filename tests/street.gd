@@ -1,4 +1,5 @@
 extends SceneTree
+const Championship = preload("res://scripts/multiplayer/championship.gd")
 
 var arena: Node3D
 var hits := 0
@@ -110,6 +111,9 @@ func run() -> void:
 	arena.player.position.z = -14
 	arena.check_finish()
 	assert(arena.finished and arena.standings == [1, 0] and not arena.running, "Everyone crossing ends the race")
+	var results := Championship.placed(arena.match_report())
+	assert(results[0].slot == 1 and results[0].points == 10 and results[1].points == 7)
+	assert(results[1].value > results[0].value and results[0].value >= 0.0)
 	assert(arena.hud.result.title == "FINISH!" and arena.hud.result.note == "You finished 2nd" and not arena.hud.result.won)
 	arena.start()
 	assert(arena.arrivals.is_empty() and arena.time_left == arena.race_duration and arena.actors[1].active and arena.actors[1].collision_layer == 2)
@@ -145,6 +149,9 @@ func run() -> void:
 	arena.check_finish()
 	assert(arena.finished and arena.standings.size() == 6 and arena.standings.slice(0, 4) == [3, 2, 5, 0], "The time limit ranks the rest by distance")
 	assert(arena.hud.result.title == "TIME'S UP!" and arena.hud.result.note == "You did not finish")
+	var points := Championship.placed(arena.match_report())
+	assert(points.map(func(entry): return entry.slot).slice(0, 4) == [3, 2, 5, 0])
+	assert(points[1].points == 7 and points[2].points == 2 and points[3].points == 1, "Unfinished runners earn half")
 	arena.queue_free()
 	await frames(3)
 	arena = load("res://scenes/street_crossing.tscn").instantiate()

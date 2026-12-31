@@ -66,7 +66,7 @@ func run() -> void:
 	arena.reset()
 	await frames(8)
 	assert(arena.checkpoints.is_empty())
-	assert(actor.is_on_floor() and actor.global_position.distance_to(arena.spawn_origin) < 0.1)
+	assert(actor.is_on_floor() and actor.global_position.distance_to(arena.participant_start(0)) < 0.1)
 	arena.queue_free()
 	await frames(2)
 	print("TEST_RESULT: PASS")
