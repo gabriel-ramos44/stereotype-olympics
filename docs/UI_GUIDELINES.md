@@ -17,12 +17,13 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 - **Pontos do minigame:** `scripts/ui/match_points.gd`. Faixas inclinadas com a cor de cada jogador, da última colocação para a primeira; a do jogador local é mais larga.
 - **Ranking:** `scripts/ui/championship_ranking.gd`. Lateral da pausa sobre o lobby, com pontos ganhos e total. A câmera recua para mostrar todo o elenco. Na última partida, o título mostra o campeão em amarelo.
 - Online, letreiro, pontos e ranking avançam sozinhos, sem botões. `Leave Room` e `Return to Lobby` ficam no Esc.
+- **Indicadores da partida:** `scripts/ui/hud_ink.gd`. Sem painel de fundo: ícones e números em cores fortes com contorno azul-escuro, no estilo do letreiro do resultado. Coral para vida, teal para barras, amarelo para colocação e avisos, creme para números e `#4A5C74` para o que está vazio. O relógio mostra só os números, que ficam coral e pulsam nos últimos 10 segundos.
 - Preservar espaço livre para a ação. Não adicionar um painel ou rótulo quando um símbolo contextual basta. Não acrescentar menus ou mecânicas a protótipos sem solicitação.
 - Reutilizar `scripts/ui/sports_theme.gd`: `festival_theme()`/`make_theme()`, `festival_panel()`, `compact_panel()`, `heading()` e `backdrop()`. Os recursos são construídos ao criar a interface, não por frame.
 
 ## HUD da Índia
 
-- Uma única cápsula de 120 × 68 px, a 24 px das bordas em 1280 × 720. Três corações locais na primeira linha e cinco ícones de munição na segunda. Estados vazios têm contorno contrastante. Texto de recuperação aparece somente com munição zerada.
+- Sem painel, a 24 px das bordas em 1280 × 720. Três corações locais na primeira linha e cinco ícones de munição, menores, na segunda. Os vazios continuam visíveis em azul-acinzentado. Com a munição zerada, o primeiro ícone se enche de baixo para cima até a recarga e dá um pulo quando ela chega, sem texto.
 - Fita curva de força contextual, a 75% da escala original, abaixo dos pés do personagem. Progressão verde → amarelo → laranja → vermelho; desaparece suavemente ao soltar. Sem painel, porcentagem ou rótulo permanente.
 - Sem previsão de trajetória, vida/munição inimiga, placares, título/local, comandos permanentes ou painel de esquiva. Mira discreta é permitida.
 - Esc abre a pausa e oculta o HUD. A partida fica congelada; `Resume`/Esc retoma e `Restart` reinicia. Não disparar nem consumir munição ao retomar. Regras de pausa ficam na arena; HUD apresenta e encaminha ações.
@@ -30,7 +31,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 
 ## Metrô
 
-- Relógio compacto creme no topo central, sem placar permanente. Introdução e resultado seguem os cartões de festival; resultado mantém as fotos obtidas e replay.
+- Bilhete creme com o relógio e o trenzinho. No canto oposto, um cartão arredondado por jogador, preenchido com a cor dele, com retrato, nome e fotos. O do jogador local tem borda creme e o de quem foi pego fica cinza. Introdução e resultado seguem os cartões de festival; resultado mantém as fotos obtidas e replay.
 - Quatro arcos delimitam o corpo inteiro do passageiro. Segmentos móveis diminuem até coincidir com as marcas fixas e ficam verdes na janela de soltura. Usar teal e creme com sombra azul profunda para contraste; sem círculo completo, barra de progresso ou instrução durante o foco.
 - Após soltar, indicador persiste brevemente verde no acerto ou vermelho no erro, com fade e som correspondente. Não exibir legendas de acerto/erro ou contagens nesse feedback. Nova tentativa interrompe a resposta anterior sem bloqueio.
 - Flagrante mostra o estado eliminado e a contagem congelada até o fim, sem novas tentativas. Contagens ficam no estado eliminado e no resultado. Não importar corações, munição ou medidor de arremesso.
@@ -49,7 +50,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 
 ## Canguru
 
-- Primeira pessoa com mira discreta, faixa de progresso no topo e o relógio compartilhado no canto superior direito. Preservar a tela livre.
+- Primeira pessoa com mira discreta, colocação grande em amarelo no canto superior esquerdo, barra de progresso no topo e o relógio compartilhado no canto superior direito. Avisos curtos, como `CHECKPOINT`, aparecem abaixo da barra. Preservar a tela livre.
 - Ao cruzar, a colocação aparece brevemente, o corredor espera no fundo da plataforma e a câmera acompanha quem lidera entre os que ainda correm. A corrida termina com `FINISH!` ou `TIME'S UP!`, após 3 minutos no Outback e 6 no Circuit. O resultado oferece `Race Again` e `Main Menu`. Ainda não há pausa na prática.
 ## Interação, idioma e implementação
 

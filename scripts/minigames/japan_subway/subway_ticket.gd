@@ -15,6 +15,9 @@ var visible_slots: Array[int] = []
 var progress := 0.0
 var urgent := false
 var cards := {}
+## One card per seat, in the player's colour, and the one for whoever was caught.
+var panels: Array[StyleBoxFlat] = []
+var caught_panels: Array[StyleBoxFlat] = []
 var totals: Array[int] = []
 
 func _ready() -> void:
@@ -35,12 +38,22 @@ func _ready() -> void:
 	ticket.draw.connect(draw_ticket)
 	board.draw.connect(draw_board)
 	resized.connect(layout)
-	for color in [PAPER,Color("c73528"),Color("c6ced2"),Sports.CORAL]:
+	for color in [PAPER,Sports.CORAL]:
 		var style := Sports.festival_panel(color,18)
 		style.set_content_margin_all(0)
 		style.shadow_size = 3
 		style.shadow_offset = Vector2(0,3)
 		cards[color] = style
+
+func player_panel(color: Color, own: bool) -> StyleBoxFlat:
+	var style := Sports.festival_panel(color,18)
+	style.set_content_margin_all(0)
+	style.shadow_size = 3
+	style.shadow_offset = Vector2(0,3)
+	if own:
+		style.border_color = PAPER
+		style.set_border_width_all(3)
+	return style
 
 func attach(roster: Array, side: int) -> void:
 	actors.append_array(roster)
@@ -49,6 +62,8 @@ func attach(roster: Array, side: int) -> void:
 		actor.photo_taken.connect(refresh.bind(actor))
 		actor.caught.connect(refresh.bind(actor))
 		totals.append(actor.photos)
+		panels.append(player_panel((RINGS[actor.slot] as Color).darkened(.2),actor.is_player))
+		caught_panels.append(player_panel(Color("6d7885"),actor.is_player))
 		visible_slots.append(actor.slot)
 	layout()
 	board.queue_redraw()
@@ -67,7 +82,9 @@ func set_names(names: Dictionary) -> void:
 			label.auto_translate_mode = AUTO_TRANSLATE_MODE_DISABLED
 			label.add_theme_font_override("font",Sports.DISPLAY)
 			label.add_theme_font_size_override("font_size",21)
-			label.add_theme_color_override("font_color",PAPER if actor.is_player else INK)
+			label.add_theme_color_override("font_color",PAPER)
+			label.add_theme_color_override("font_outline_color",INK)
+			label.add_theme_constant_override("outline_size",6)
 			label.clip_text = true
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -163,12 +180,11 @@ func draw_board() -> void:
 		var i := visible_slots[index]
 		var actor = actors[i]
 		var pos := card_origin(index)
-		var color := Color("c73528") if actor.is_player else PAPER
-		if actor.eliminated and not actor.is_player:
-			color = Color("c6ced2")
-		var ink := PAPER if actor.is_player else INK
-		board.draw_style_box(cards[color],Rect2(pos+Vector2(13,6),Vector2(card_width-13,48)))
+		var area := Rect2(pos+Vector2(13,6),Vector2(card_width-13,48))
 		var center := pos+Vector2(30,30)
+		board.draw_style_box(caught_panels[i] if actor.eliminated else panels[i],area.grow(3) if actor.is_player else area)
+		if actor.is_player:
+			board.draw_circle(center,33,PAPER,true,-1,true)
 		var ring: Color = Color("929ca6") if actor.eliminated else RINGS[i]
 		board.draw_circle(center,30,ring,true,-1,true)
 		var portrait: Texture2D = actor.presentation.appearance.hud_portrait
@@ -177,5 +193,9 @@ func draw_board() -> void:
 			var row := side if actor.eliminated and portrait.get_height() >= 2*side else 0
 			board.draw_texture_rect_region(portrait,Rect2(center-Vector2.ONE*27,Vector2.ONE*54),Rect2(0,row,side,side))
 		if not name_labels.has(i):
-			board.draw_string(Sports.DISPLAY,pos+Vector2(67,38),tr("P{number}").format({"number":i+1}),HORIZONTAL_ALIGNMENT_LEFT,-1,22,ink)
-		board.draw_string(Sports.DISPLAY,pos+Vector2(card_width-63,39),tr("%02d") % totals[i],HORIZONTAL_ALIGNMENT_RIGHT,49,25,ink)
+			write(pos+Vector2(67,38),tr("P{number}").format({"number":i+1}),22,HORIZONTAL_ALIGNMENT_LEFT,-1)
+		write(pos+Vector2(card_width-63,39),tr("%02d") % totals[i],25,HORIZONTAL_ALIGNMENT_RIGHT,49)
+
+func write(at: Vector2, text: String, px: int, align: HorizontalAlignment, width: float) -> void:
+	board.draw_string_outline(Sports.DISPLAY,at,text,align,width,px,6,INK)
+	board.draw_string(Sports.DISPLAY,at,text,align,width,px,PAPER)

@@ -7,16 +7,10 @@ func _ready() -> void:
 	super()
 	arena.watching_changed.connect(func(_actor: CharacterBody3D): set_match_visible(clock.visible))
 
-func refresh_health(value: int) -> void:
-	super(value)
-	if value <= 0:
-		ammo_label.hide()
-
 # The hearts and ammunition belong to the local player, not to the watched rival.
 func set_match_visible(value: bool) -> void:
 	super(value)
 	status.visible = value and arena.watched == arena.player
-	ammo_label.visible = ammo_label.visible and arena.player.health > 0
 
 func show_result(won: bool) -> void:
 	if result_shown:

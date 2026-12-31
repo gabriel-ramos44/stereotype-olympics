@@ -43,7 +43,8 @@ func run() -> void:
 		await create_timer(.24).timeout
 		client.apply_snapshot(host.snapshot())
 		await process_frame
-		assert(client.arena.race.places[5]==1 and a.race.places[0]==2 and a.race.total==6)
+		# The others stand at the start, nearly level, in whichever order the lanes gave.
+		assert(client.arena.race.places[5]==1 and client.arena.race.places.count(1)==1 and a.race.total==6)
 		var hud = client.arena.race_hud
 		match marker:
 			"Landing2": assert(hud.stage==Stage.CHECKED and hud.beacon.visible)

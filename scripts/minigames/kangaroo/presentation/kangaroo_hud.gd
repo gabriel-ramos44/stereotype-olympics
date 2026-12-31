@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Race indicators, remaining time and result lettering of the kangaroo races.
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th"]
-const CLOCK_SIZE := 120.0
+const CLOCK_SIZE := 144.0
 
 signal restart_requested
 var race_hud := preload("res://scripts/minigames/kangaroo/presentation/outback_hud.gd").new()

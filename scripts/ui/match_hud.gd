@@ -5,7 +5,7 @@ const Ammo = preload("res://scripts/ui/player_ammo.gd")
 const Ribbon = preload("res://scripts/ui/power_ribbon.gd")
 var arena: Node3D
 var root: Control
-var status: PanelContainer
+var status: Control
 var hearts: Control
 var clock := preload("res://scripts/ui/india_clock.gd").new()
 var hit_pulse: Tween
@@ -18,8 +18,6 @@ var capture_hint: PanelContainer
 var crosshair: Label
 var previous_health := 3
 var ammo_icons: Control
-var ammo_label: Label
-var last_refill_second := -1
 
 func label(text: String, font_size := 18, color := Sports.FESTIVAL_INK, display := false) -> Label:
 	var item := Label.new()
@@ -54,32 +52,17 @@ func _ready() -> void:
 	sound = AudioStreamPlayer.new()
 	sound.volume_db = -14
 	add_child(sound)
-	status = PanelContainer.new()
-	place(status, Vector2.ZERO, Vector2(24, 24), Vector2(120, 68))
-	var surface := Sports.festival_panel(Sports.FESTIVAL_CREAM, 10)
-	surface.shadow_size = 2
-	surface.shadow_offset = Vector2(0, 3)
-	surface.shadow_color = Sports.FESTIVAL_INK
-	surface.set_content_margin_all(0)
-	status.add_theme_stylebox_override("panel", surface)
-	var icons := Control.new()
-	icons.custom_minimum_size = Vector2(120, 68)
-	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status.add_child(icons)
+	status = Control.new()
+	place(status, Vector2.ZERO, Vector2(24, 24), Vector2(128, 70))
 	hearts = Hearts.new()
-	icons.add_child(hearts)
-	hearts.position = Vector2(12, 7)
-	hearts.size = Vector2(96, 25)
+	status.add_child(hearts)
+	hearts.size = hearts.extent()
 	hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ammo_icons = Ammo.new()
-	icons.add_child(ammo_icons)
-	ammo_icons.position = Vector2(10, 38)
-	ammo_icons.size = Vector2(100, 23)
+	status.add_child(ammo_icons)
+	ammo_icons.position = Vector2(0, 41)
+	ammo_icons.size = Ammo.EXTENT
 	ammo_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ammo_label = label("", 13, Sports.FESTIVAL_CREAM)
-	ammo_label.add_theme_color_override("font_outline_color", Sports.FESTIVAL_INK)
-	ammo_label.add_theme_constant_override("outline_size", 4)
-	place(ammo_label, Vector2.ZERO, Vector2(24, 98), Vector2(120, 22))
 	power = Ribbon.new()
 	place(power, Vector2.ZERO, Vector2.ZERO, Vector2(236, 52))
 	power.scale = Vector2(0.75, 0.75)
@@ -127,7 +110,6 @@ func show_pause(value: bool) -> void:
 func set_match_visible(value: bool) -> void:
 	clock.visible = value
 	status.visible = value
-	ammo_label.visible = value and arena.player.ammo == 0
 	if not value:
 		power.hide()
 		crosshair.hide()
@@ -168,10 +150,7 @@ func _process(delta: float) -> void:
 		crosshair.hide()
 		return
 	if arena.player.ammo == 0:
-		var seconds := ceili(maxf(0, arena.player.EMERGENCY_DELAY - arena.player.empty_time))
-		if seconds != last_refill_second:
-			last_refill_second = seconds
-			ammo_label.text = tr("Refill in %ds") % seconds
+		ammo_icons.refill = arena.player.empty_time / arena.player.EMERGENCY_DELAY
 	var show_power: bool = arena.charging and not arena.finished
 	power.modulate.a = move_toward(power.modulate.a, 1.0 if show_power else 0.0, delta * 7)
 	power.visible = power.modulate.a > 0
@@ -189,9 +168,7 @@ func _process(delta: float) -> void:
 	power.position = ribbon_position
 
 func refresh_ammo(value: int) -> void:
-	last_refill_second = -1
 	ammo_icons.ammo = value
-	ammo_label.visible = value == 0 and not result_shown and not arena.match_paused
 
 func show_result(won: bool) -> void:
 	if result_shown:

@@ -1,28 +1,29 @@
 extends "res://scripts/ui/sports_countdown.gd"
-var remaining := 0.0
-var fraction := 1.0
+## Remaining time in outlined numbers. The last seconds turn coral and beat.
+const Ink = preload("res://scripts/ui/hud_ink.gd")
+const FONT_SIZE := 40
+const CENTER_Y := 46.0
+const URGENT := 10.0
+## Negative until the match sends the first time.
+var remaining := -1.0
 var announce_start := true
 
 func refresh(countdown: float, seconds: float, duration: int) -> void:
+	var counting := beat > 0 or phase < .55
 	update_countdown(countdown,duration-seconds)
-	remaining = seconds
-	fraction = clampf(seconds/duration,0,1)
-	queue_redraw()
+	var next := maxf(0.0,seconds)
+	var changed := ceili(next) != ceili(remaining) or remaining < 0.0
+	remaining = next
+	if changed or remaining <= URGENT or (announce_start and (counting or beat > 0)):
+		queue_redraw()
 
 func _draw() -> void:
-	var center := Vector2(size.x*.5,60)
-	var urgent := remaining <= 10
-	var accent := Sports.CORAL if urgent else Color("35c6bb")
-	draw_circle(center+Vector2.DOWN*3,36,INK,true,-1,true)
-	draw_rect(Rect2(center-Vector2(6,42),Vector2(12,9)),INK)
-	draw_circle(center,36,CREAM,true,-1,true)
-	draw_arc(center,30,0,TAU,80,Color("eadcc9"),5,true)
-	if fraction > 0:
-		draw_arc(center,30,-PI*.5,TAU*fraction-PI*.5,80,accent,5,true)
-	var seconds := ceili(remaining) if remaining > 0 else floori(-remaining)
-	var stamp := tr("%d:%02d") % [seconds/60, seconds%60]
-	if remaining <= 0:
-		stamp = tr("+%s") % stamp
-	lettering(center,stamp,19 if stamp.length() <= 4 else 15,INK)
+	if remaining >= 0.0:
+		var seconds := ceili(remaining)
+		var urgent := remaining <= URGENT
+		var pulse := 1.0+.16*pow(fposmod(remaining,1.0),4) if urgent else 1.0
+		draw_set_transform(Vector2(size.x*.5,CENTER_Y),0,Vector2.ONE*pulse)
+		Ink.letters(self,Vector2(0,FONT_SIZE*.35),tr("%d:%02d") % [seconds/60, seconds%60],FONT_SIZE,Sports.CORAL if urgent else CREAM,.5,16)
+		draw_set_transform(Vector2.ZERO)
 	if announce_start:
 		draw_countdown()

@@ -61,7 +61,7 @@ O fluxo de conexão mantém o servidor local, o endereço configurável e o prot
 
 | Cena | Elemento que identifica a modalidade | O que preservar |
 | --- | --- | --- |
-| Índia | Corações, silhueta da munição e fita de força | Cápsula única de 120 × 68 a 24 px das bordas, três corações locais e cinco posições de munição. Contorno nos vazios, recuperação só no zero. Fita curva abaixo dos pés a 75%, verde → amarelo → laranja → vermelho, só ao carregar e com saída suave. Sem trajetória ou dados do adversário. Ocultar HUD na pausa e no resultado. Amarelo apenas na vitória. |
+| Índia | Corações, silhueta da munição e fita de força | Sem painel, com contorno azul-escuro, a 24 px das bordas: três corações locais e cinco posições de munição. Vazios em azul-acinzentado, recuperação só no zero. Fita curva abaixo dos pés a 75%, verde → amarelo → laranja → vermelho, só ao carregar e com saída suave. Sem trajetória ou dados do adversário. Ocultar HUD na pausa e no resultado. Amarelo apenas na vitória. |
 | Candid Commute | Relógio e marcas de enquadramento fotográfico | Relógio central compacto, quatro arcos no corpo inteiro, janela verde e resposta breve de acerto ou erro. Preservar eliminação e fotos no resultado. |
 | Street Crossing | Anéis das equipes e sinalização no cenário | Preservar câmera isométrica, chegada e área segura. Ajuda na introdução e pausa, vencedor e replay no resultado. |
 | Kangaroo — Outback e Circuit | Mira de primeira pessoa, referências do percurso | Manter a pista livre, sem novo painel de recursos, introdução ou resultado. Conservar checkpoints e menu online existente. |

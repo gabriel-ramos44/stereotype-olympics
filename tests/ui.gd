@@ -17,7 +17,7 @@ func run() -> void:
 	assert(hud.hearts.health == 3)
 	assert(not hud.power.visible)
 	assert(not arena.has_method("update_preview"))
-	assert(hud.status.size == Vector2(120, 68))
+	assert(hud.status.size == Vector2(128, 70))
 	await snapshot("hud-minimal-idle")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
@@ -56,11 +56,12 @@ func run() -> void:
 	await create_timer(0.2).timeout
 	assert(hud.ammo_icons.ammo == 4)
 	arena.player.ammo = 0
+	arena.player.empty_time = 2.5
 	await create_timer(0.05).timeout
-	assert(hud.ammo_icons.ammo == 0 and hud.ammo_label.visible)
+	assert(hud.ammo_icons.ammo == 0 and hud.ammo_icons.refill >= 0.5 and hud.ammo_icons.refill < 0.7)
 	await snapshot("hud-empty-ammo")
 	arena.player.collect_ammo(5)
-	assert(hud.ammo_icons.ammo == 5 and not hud.ammo_label.visible)
+	assert(hud.ammo_icons.ammo == 5 and hud.ammo_icons.refill == 0.0)
 	arena.opponent.take_hit()
 	assert(hud.hearts.health == 3, "Enemy hits must not change local hearts")
 	arena.player.take_hit()
