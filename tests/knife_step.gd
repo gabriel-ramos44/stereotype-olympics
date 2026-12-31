@@ -170,8 +170,22 @@ func run() -> void:
 	for frame in 30:
 		await physics_frame
 	assert(lab.panel.visible)
+	# A knockout on the steep bank must lie along it, whichever way it falls.
+	for yaw in [PI, PI / 2]:
+		rival.restart(Vector3(11.7, 1.52, 6.6), yaw)
+		assert(rival.character.quaternion.is_equal_approx(Quaternion.IDENTITY))
+		rival.life = 0
+		rival.fall(p)
+		for frame in 80:
+			await physics_frame
+		assert(not rival.is_physics_processing())
+		for label in ["Head", "Hips", "LeftFoot", "RightFoot"]:
+			var at := rig.to_global(rig.get_bone_global_pose(rig.find_bone(label)).origin)
+			var clearance: float = at.y - 2.8 * (9.0 - at.z) / 4.5
+			assert(clearance > 0.05 and clearance < 0.55, "%s must rest on the ramp: %.2f" % [label, clearance])
 	lab.play()
 	assert(rival.weapon.visible and rival.arm_pose.active and rival.collision_layer == 4)
+	assert(rival.character.quaternion.is_equal_approx(Quaternion.IDENTITY))
 	p.restart(Vector3(0, 0, 1.0), 0)
 	rival.restart(Vector3.ZERO, PI)
 	p.request_cut()

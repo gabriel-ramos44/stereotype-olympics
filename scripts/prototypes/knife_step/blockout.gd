@@ -130,6 +130,8 @@ func ramp(x: float, end: int) -> void:
 	var hull := MeshInstance3D.new()
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Flat faces: normals blended with the sides drew a disc on the slope.
+	tool.set_smooth_group(-1)
 	for index in [0, 1, 2, 3, 5, 4, 0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2]:
 		tool.add_vertex(points[index])
 	tool.generate_normals()

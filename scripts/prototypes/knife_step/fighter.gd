@@ -70,6 +70,9 @@ var hurt_audio: AudioStreamPlayer3D
 const Feedback = preload("res://scripts/prototypes/knife_step/combat_feedback.gd")
 const CONTACT_DURATION := 0.115
 const HURT_DURATION := 0.24
+const BODY_REACH := 0.6
+var landed_down := false
+var rest_tilt := Quaternion.IDENTITY
 static var guard_library: AnimationLibrary
 
 class GuardPose extends "res://scripts/prototypes/knife_step/grip_pose.gd":
@@ -447,14 +450,39 @@ func fall(source: CharacterBody3D) -> void:
 	var forward := global_basis.z.dot(source.global_position - global_position) > 0
 	character.play_clip("Traffic Fall Forward" if forward else "Traffic Fall Back", 0.72, 0.065)
 	velocity = Vector3.DOWN
+	landed_down = false
 	set_physics_process(true)
 
 func _physics_process(delta: float) -> void:
 	# An airborne knockout still lands on the level, even after combat stops.
-	velocity.y -= 22.0 * delta
-	move_and_slide()
-	if is_on_floor():
+	if not landed_down:
+		velocity.y -= 22.0 * delta
+		move_and_slide()
+		if not is_on_floor():
+			return
+		landed_down = true
+		rest_tilt = Quaternion(Vector3.UP, ground_normal())
+	# Lay the body along the slope while it drops.
+	character.quaternion = character.quaternion.slerp(rest_tilt, 1.0 - exp(-11.0 * delta))
+	if character.quaternion.angle_to(rest_tilt) < 0.005:
+		character.quaternion = rest_tilt
 		set_physics_process(false)
+
+func ground_normal() -> Vector3:
+	# Average the floor under head and feet, ignoring walls and ledges.
+	var slope := Vector2.ZERO
+	for axis in 2:
+		var direction := global_basis.x if axis == 0 else global_basis.z
+		var count := 0
+		for side: float in [-1.0, 1.0]:
+			var point := global_position + direction * side * BODY_REACH
+			var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.6, point + Vector3.DOWN * 0.6, 1)
+			var ground := get_world_3d().direct_space_state.intersect_ray(query)
+			if not ground.is_empty() and ground.normal.y > 0.7:
+				slope[axis] += side * (ground.position.y - global_position.y) / BODY_REACH
+				count += 1
+		slope[axis] /= maxi(1, count)
+	return Vector3(-slope.x, 1, -slope.y).normalized()
 
 func update_impact() -> void:
 	var remaining := hurt_left / HURT_DURATION
@@ -490,6 +518,7 @@ func restart(at: Vector3, yaw: float) -> void:
 	coyote_time = 0
 	position = at
 	rotation.y = yaw
+	character.quaternion = Quaternion.IDENTITY
 	camera.rotation.x = 0
 	camera.position.z = -0.16
 	camera.v_offset = 0
