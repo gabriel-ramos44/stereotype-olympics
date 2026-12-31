@@ -8,6 +8,9 @@ const STEP := 68
 
 var buttons: Array[Button] = []
 var sound := AudioStreamPlayer.new()
+var clear := StyleBoxEmpty.new()
+var selected := Sports.festival_panel(SELECTED, 5)
+var marked: Button
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -16,8 +19,6 @@ func _init() -> void:
 	add_child(sound)
 
 func build(entries: Array, font_size: int, horizontal := false) -> Array[Button]:
-	var clear := StyleBoxEmpty.new()
-	var selected := Sports.festival_panel(SELECTED, 5)
 	selected.set_content_margin_all(0)
 	selected.shadow_size = 2
 	var pressed := selected.duplicate() as StyleBoxFlat
@@ -40,8 +41,8 @@ func build(entries: Array, font_size: int, horizontal := false) -> Array[Button]
 		item.add_theme_color_override("font_hover_color",INK)
 		item.size = Vector2(item.get_combined_minimum_size().x,64)
 		item.mouse_entered.connect(item.grab_focus)
-		item.focus_entered.connect(highlight.bind(item,selected,CREAM))
-		item.focus_exited.connect(highlight.bind(item,clear,INK))
+		item.focus_entered.connect(highlight.bind(item,true))
+		item.focus_exited.connect(highlight.bind(item,false))
 		item.draw.connect(draw_pointer.bind(item))
 		buttons.append(item)
 		at += Vector2(item.size.x,0) if horizontal else Vector2(0,STEP)
@@ -80,8 +81,14 @@ static func wash(area: Rect2) -> TextureRect:
 	glow.position = area.get_center()-glow.size*0.5
 	return glow
 
-func highlight(item: Button, style: StyleBox, color: Color) -> void:
-	if color == CREAM and is_node_ready():
+## A text field can keep its main action marked, quietly, while it holds the focus.
+func highlight(item: Button, on: bool, quiet := false) -> void:
+	if on and marked and marked != item:
+		highlight(marked,false)
+	marked = item if on else null
+	var style: StyleBox = selected if on else clear
+	var color := CREAM if on else INK
+	if on and not quiet and is_node_ready():
 		sound.play()
 		item.pivot_offset = Vector2(0,32)
 		item.scale = Vector2(0.96,0.96)
@@ -93,6 +100,6 @@ func highlight(item: Button, style: StyleBox, color: Color) -> void:
 	item.queue_redraw()
 
 func draw_pointer(item: Button) -> void:
-	if item.has_focus():
+	if item == marked:
 		var y := item.size.y/2
 		item.draw_colored_polygon(PackedVector2Array([Vector2(20,y-14),Vector2(44,y),Vector2(20,y+14)]),CREAM)

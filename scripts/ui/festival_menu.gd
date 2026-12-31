@@ -6,18 +6,23 @@ signal practice_requested(index: int)
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const LOGO = preload("res://assets/festival_logo.png")
 const List = preload("res://scripts/ui/festival_list.gd")
+const FORM_TOP := 298
+const CODE_STEP := 74
+const CODE_GAP := 12
 
 var home := Control.new()
 var games := Control.new()
-var form := PanelContainer.new()
+var form := Control.new()
+var logo := TextureRect.new()
 var nickname := LineEdit.new()
 var address := LineEdit.new()
 var code := LineEdit.new()
 var status := Label.new()
-var code_label := Label.new()
-var title := Label.new()
-var confirm := Button.new()
-var back := Button.new()
+var code_label: Label
+var actions := List.new()
+var glow: TextureRect
+var confirm: Button
+var back: Button
 var choices: Array[Button] = []
 var first_game: Button
 var creating := false
@@ -27,13 +32,12 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(home)
 	add_child(games)
-	var logo := TextureRect.new()
 	logo.texture = LOGO
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.position = Vector2(24,12)
 	logo.size = Vector2(608,290)
-	home.add_child(logo)
+	logo.mouse_filter = MOUSE_FILTER_IGNORE
 	choices = menu_list(home, [tr("Create Room"),tr("Join Room"),tr("Offline Practice")], 300, 42)
 	choices[0].pressed.connect(open_form.bind(true))
 	choices[1].pressed.connect(open_form.bind(false))
@@ -53,6 +57,7 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 		buttons[i].pressed.connect(practice_requested.emit.bind(i))
 	buttons.back().pressed.connect(go_home.bind(2))
 	build_form()
+	add_child(logo) # Above the soft glow of every page.
 	nickname.text = player_name
 	address.text = endpoint
 	code.text = room_code
@@ -74,53 +79,104 @@ func menu_list(parent: Control, entries: Array, top: int, font_size: int) -> Arr
 
 func build_form() -> void:
 	add_child(form)
-	form.anchor_top = 0.5
-	form.anchor_bottom = 0.5
-	form.grow_vertical = GROW_DIRECTION_BOTH
-	form.offset_left = 48
-	form.offset_right = 508
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation",8)
-	form.add_child(stack)
-	stack.add_child(Sports.stripes())
-	stack.add_child(title)
-	Sports.heading(title,36)
-	var notice := Label.new()
-	notice.text = tr("Private multiplayer playtest")
-	stack.add_child(notice)
-	var name_label := Label.new()
-	name_label.text = tr("Nickname")
-	var server_label := Label.new()
-	server_label.text = tr("Server address")
-	code_label.text = tr("Room code")
-	for node in [name_label,nickname,server_label,address,code_label,code,status,confirm,back]:
-		stack.add_child(node)
+	caption(tr("Nickname"),Vector2(54,FORM_TOP))
+	form.add_child(nickname)
+	nickname.position = Vector2(54,FORM_TOP+24)
+	write_in(nickname,42,4)
+	nickname.size = Vector2(CODE_STEP*6-CODE_GAP,62)
 	nickname.max_length = 24
-	address.max_length = 128
+	code_label = caption(tr("Room Code"),Vector2(54,FORM_TOP+98))
+	form.add_child(code)
+	code.position = Vector2(54,FORM_TOP+122)
+	write_in(code,42,0)
+	code.size = nickname.size
 	code.max_length = 6
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.add_theme_color_override("font_color",List.SELECTED)
-	back.text = tr("Back")
-	back.flat = true
-	back.pressed.connect(close_form)
+	code.selecting_enabled = false
+	# The field only edits; each character is drawn over its own mark.
+	for key in ["font_color","font_uneditable_color","caret_color"]:
+		code.add_theme_color_override(key,Color.TRANSPARENT)
+	code.draw.connect(draw_code)
+	code.text_changed.connect(func(value: String):
+		var at := code.caret_column
+		code.text = value.to_upper()
+		code.caret_column = at)
+	form.add_child(actions)
+	var buttons := actions.build([tr("Create Room"),tr("Back")],42)
+	confirm = buttons[0]
+	back = buttons[1]
 	confirm.pressed.connect(submit)
-	for field in [nickname,address,code]:
+	back.pressed.connect(close_form)
+	form.add_child(status)
+	status.size.x = 560
+	status.add_theme_font_override("font",Sports.DISPLAY)
+	status.add_theme_font_size_override("font_size",20)
+	status.add_theme_color_override("font_color",List.INK)
+	var server := caption(tr("Server"),Vector2(54,676))
+	server.add_theme_font_size_override("font_size",18)
+	form.add_child(address)
+	address.position = Vector2(122,674)
+	write_in(address,18,2)
+	address.size = Vector2(230,32)
+	address.max_length = 128
+	for field in [nickname,code,address]:
 		field.text_submitted.connect(func(_value: String): submit())
+		field.gui_input.connect(leave_field.bind(field))
+		field.focus_entered.connect(func():
+			field.edit.call_deferred()
+			actions.highlight(confirm,true,true))
 
+func caption(value: String, at: Vector2) -> Label:
+	var item := Label.new()
+	item.text = value
+	item.position = at
+	Sports.heading(item,22)
+	form.add_child(item)
+	return item
+
+# Large text over a single line, without a box.
+func write_in(field: LineEdit, font_size: int, line: int) -> void:
+	for state in ["normal","focus","read_only"]:
+		var style := StyleBoxFlat.new()
+		style.draw_center = false
+		style.border_width_bottom = line
+		style.border_color = List.SELECTED if state == "focus" else Color(List.INK,0.45)
+		field.add_theme_stylebox_override(state,style)
+	field.add_theme_font_override("font",Sports.DISPLAY)
+	field.add_theme_font_size_override("font_size",font_size)
+	field.add_theme_color_override("font_color",List.INK)
+	field.add_theme_color_override("font_uneditable_color",List.INK)
+	field.add_theme_constant_override("caret_width",3)
+	field.keep_editing_on_text_submit = true
+
+func draw_code() -> void:
+	var active := mini(code.caret_column,5) if code.has_focus() else -1
+	for i in 6:
+		var x := i*CODE_STEP
+		var width := CODE_STEP-CODE_GAP
+		code.draw_rect(Rect2(x,58,width,4),List.SELECTED if i == active else Color(List.INK,0.45))
+		if i < code.text.length():
+			code.draw_string(Sports.DISPLAY,Vector2(x,47),code.text[i],HORIZONTAL_ALIGNMENT_CENTER,width,42,List.INK)
+
+func leave_field(event: InputEvent, field: LineEdit) -> void:
+	for step in [["ui_up",field.focus_neighbor_top],["ui_down",field.focus_neighbor_bottom]]:
+		if event.is_action_pressed(step[0],true):
+			field.get_node(step[1]).grab_focus()
+			field.accept_event()
+			return
 func submit() -> void:
 	if not busy:
 		room_requested.emit(creating)
 
 func set_busy(value: bool) -> void:
 	busy = value
-	confirm.disabled = busy
-	back.disabled = busy
+	actions.modulate.a = 0.55 if busy else 1.0
 	for field in [nickname,address,code]:
 		field.editable = not busy
 
 func go_home(index: int) -> void:
 	games.hide()
 	form.hide()
+	logo.show()
 	home.show()
 	choices[index].grab_focus()
 
@@ -129,15 +185,36 @@ func open_form(create: bool, message := "") -> void:
 	home.hide()
 	games.hide()
 	form.show()
-	title.text = tr("Create Room") if create else tr("Join Room")
-	confirm.text = title.text
+	logo.show()
+	confirm.text = tr("Create Room") if create else tr("Join Room")
+	confirm.size.x = confirm.get_combined_minimum_size().x
 	code.visible = not create
 	code_label.visible = not create
+	actions.position = Vector2(48,FORM_TOP+(104 if create else 200))
+	status.position = Vector2(54,actions.position.y+List.STEP*2+2)
 	status.text = message
 	status.visible = not message.is_empty()
-	nickname.grab_focus()
+	if glow:
+		glow.queue_free()
+	# Reach the captions on the left and the message below the choices.
+	glow = List.wash(Rect2(0,FORM_TOP,500,status.position.y+30-FORM_TOP))
+	form.add_child(glow)
+	form.move_child(glow,0)
+	var stops: Array[Control] = [nickname,confirm,back,address]
+	if not create:
+		stops.insert(1,code)
+	for i in stops.size():
+		stops[i].focus_neighbor_top = stops[i].get_path_to(stops[i-1])
+		stops[i].focus_neighbor_bottom = stops[i].get_path_to(stops[(i+1)%stops.size()])
+	for field in [nickname,code]:
+		field.caret_column = field.text.length()
+	if create or nickname.text.is_empty():
+		nickname.grab_focus()
+	else:
+		code.grab_focus()
 
 func open_practice() -> void:
+	logo.hide()
 	home.hide()
 	games.show()
 	first_game.grab_focus()
