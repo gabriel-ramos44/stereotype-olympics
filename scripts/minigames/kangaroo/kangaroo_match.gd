@@ -142,6 +142,8 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if race:
 		preload("res://scripts/ui/match_briefing.gd").offer(self, 3 if race.circuit else 2)
+		if not has_meta("online"):
+			preload("res://scripts/ui/practice_pause.gd").attach(self, reset, func(): return not finished, tr("WASD: move · Mouse: steer\nHold Space: keep hopping\nR: restart · Esc: pause"))
 
 func _exit_tree() -> void:
 	Engine.physics_ticks_per_second = previous_tick_rate
@@ -155,7 +157,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.002
 		pitch = clampf(pitch - event.relative.y * 0.002, -1.2, 1.0)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ESCAPE:
+		if event.physical_keycode == KEY_ESCAPE and not race:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if event.physical_keycode == KEY_R:
 			reset()

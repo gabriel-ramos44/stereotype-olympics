@@ -12,6 +12,10 @@ const Points = preload("res://scripts/ui/match_points.gd")
 const Ranking = preload("res://scripts/ui/championship_ranking.gd")
 const Lobby = preload("res://scripts/ui/festival_lobby.gd")
 const Briefing = preload("res://scripts/ui/match_briefing.gd")
+const Catalog = preload("res://scripts/characters/character_catalog.gd")
+const LobbyStage = preload("res://scripts/ui/festival_lobby_stage.gd")
+const LOBBY_STAGE := "res://scenes/festival_lobby_stage.tscn"
+var lobby_files: Array = []
 const GAMES := ["Candid Commute", "Shit War", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing", "Knife Step"]
 ## Globe countries that can be drawn, with their maps. A championship visits each one once.
 const EVENTS := {0: [0], 1: [1], 2: [2, 3], 3: [4], 4: [5]}
@@ -175,6 +179,7 @@ func show_main(message := "") -> void:
 			await stadium.arrive(-SIDE).finished
 			if current != view:
 				return
+		warm_lobby()
 	var root := create_root()
 	menu = Menu.new()
 	root.add_child(menu)
@@ -191,6 +196,22 @@ func show_main(message := "") -> void:
 	status = menu.status
 	if not message.is_empty():
 		menu.open_form(pending_create, message)
+
+## Reads the lobby and its cast before the menu appears, so entering a room does not freeze.
+func warm_lobby() -> void:
+	if not lobby_files.is_empty() or is_instance_valid(stage):
+		return
+	lobby_files = [LOBBY_STAGE]
+	var looks: Dictionary = Catalog.data().variant_sets
+	for look in LobbyStage.CAST:
+		lobby_files.append(looks[look].base15)
+	for path in lobby_files:
+		ResourceLoader.load_threaded_request(path)
+
+func take_lobby() -> Array:
+	var files := lobby_files.map(func(path: String): return ResourceLoader.load_threaded_get(path))
+	lobby_files.clear()
+	return files
 
 func is_local(endpoint: String) -> bool:
 	return endpoint.get_slice(":", 0) in ["127.0.0.1", "localhost"]
@@ -340,9 +361,11 @@ func show_lobby() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var from_menu := is_instance_valid(stadium) and stadium.visible
 	if not is_instance_valid(stage) and DisplayServer.get_name() != "headless":
-		stage = load("res://scenes/festival_lobby_stage.tscn").instantiate()
+		var warm := take_lobby()
+		stage = load(LOBBY_STAGE).instantiate()
 		stage.visible = not from_menu
 		add_child(stage)
+		warm.clear()
 	var root := create_root()
 	lobby = Lobby.new()
 	root.add_child(lobby)
@@ -459,15 +482,19 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	view += 1
 	var current := view
 	ranking = []
+	var scene: PackedScene
 	if is_instance_valid(ui):
 		ui.hide()
 	if is_instance_valid(stage):
 		var before: Array[int] = []
 		before.assign(draw[2])
+		# The scene loads while the globe spins, and stays in memory until the match opens.
+		ResourceLoader.load_threaded_request(Match.SCENES[game])
 		stage.draw_event(draw[0], draw[1], before)
 		await stage.event_drawn
 		if current != view:
 			return
+		scene = ResourceLoader.load_threaded_get(Match.SCENES[game])
 	discard(stage)
 	stage = null
 	discard(stadium)
@@ -808,6 +835,7 @@ func stop_local_server() -> void:
 	local_server_pid = -1
 
 func _exit_tree() -> void:
+	take_lobby() # A practice match does not need them in memory.
 	if link:
 		link.close()
 	stop_local_server()

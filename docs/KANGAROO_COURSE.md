@@ -1,6 +1,6 @@
 # Kangaroo Course
 
-Abrir `scenes/kangaroo_course.tscn` e pressionar F6. Esta é a cena jogável do minigame. WASD dirige, mouse orienta, segurar Espaço encadeia saltos, V alterna primeira/terceira pessoa, R retorna à largada. Esc libera o cursor e clique recaptura.
+Abrir `scenes/kangaroo_course.tscn` e pressionar F6. Esta é a cena jogável do minigame. WASD dirige, mouse orienta, segurar Espaço encadeia saltos, V alterna primeira/terceira pessoa, R retorna à largada. Esc abre a pausa (`scripts/ui/practice_pause.gd`).
 
 ## Novo mapa: Bhop Circuit / Australian Coast
 

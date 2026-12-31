@@ -125,6 +125,8 @@ func _ready() -> void:
 	if not has_meta("online"):
 		briefing = Briefing.attach(self, 0)
 		briefing.started.connect(start_round)
+		var pause := preload("res://scripts/ui/practice_pause.gd").attach(self, restart_round, can_pause, tr("Hold left click or Space: focus\nRelease on green: take the photo\nR: restart · Esc: pause"))
+		pause.opened.connect(release_capture)
 
 func draw_roster() -> Array[Catalog.Appearance]:
 	var looks := Catalog.paired_roster("japan_subway",participant_count,appearance_rng.randi())
@@ -232,9 +234,19 @@ func update_local_capture() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player != null and not has_meta("online"):
-		left_pressed = false
-		space_pressed = false
-		player.cancel_capture()
+		release_capture()
+
+func release_capture() -> void:
+	left_pressed = false
+	space_pressed = false
+	player.cancel_capture()
+
+func can_pause() -> bool:
+	return (started or countdown_left > 0.0) and not finished
+
+func restart_round() -> void:
+	countdown_left = 0.0
+	start_round()
 
 func _physics_process(delta: float) -> void:
 	advance(delta)
