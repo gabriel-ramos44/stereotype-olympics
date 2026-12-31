@@ -1,0 +1,5 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="PackedScene" path="res://assets/characters/base15.scn" id="1"]
+[ext_resource type="Resource" path="res://assets/characters/appearances/passenger15.res" id="2"]
+[node name="passenger15" instance=ExtResource("1")]
+appearance = ExtResource("2")

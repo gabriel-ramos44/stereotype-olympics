@@ -1,0 +1,31 @@
+[gd_resource type="Resource" load_steps=12 format=3]
+[ext_resource type="Script" path="res://scripts/characters/character_appearance.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/layers/japanese_female/body.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/layers/japanese_female/body.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/japanese_female/features.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/shared/mouths.svg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/characters/outfits/lavender_blouse/clothing.png" id="6"]
+[ext_resource type="PackedScene" path="res://assets/characters/layers/japanese_female/nape_hair.tscn" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/outfits/lavender_blouse/detail.res" id="detail"]
+[ext_resource type="ArrayMesh" path="res://assets/characters/outfits/lavender_blouse/tailored.res" id="fit"]
+[ext_resource type="ArrayMesh" path="res://assets/characters/portraits/bob.res" id="hair"]
+[ext_resource type="ArrayMesh" path="res://assets/characters/portraits/oxfords.res" id="shoes"]
+[resource]
+script = ExtResource("1")
+portrait_footwear = ExtResource("shoes")
+portrait_hair = ExtResource("hair")
+portrait_outfit_mesh = ExtResource("fit")
+portrait_outfit_detail = ExtResource("detail")
+portrait_fabric_sheen = 0.05
+skin_texture = ExtResource("2")
+head_accessory = ExtResource("7")
+clothing_texture = ExtResource("6")
+clean_face_texture = ExtResource("3")
+expression_atlas = ExtResource("4")
+atlas_columns = 8
+happy_frame = 4
+angry_frame = 5
+surprised_frame = 6
+worried_frame = 7
+mouth_atlas = ExtResource("5")
+default_mouth_shapes = PackedInt32Array(0, 0, 3, 5, 5, 5, 4, 0)

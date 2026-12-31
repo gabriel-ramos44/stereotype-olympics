@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="104" viewBox="0 0 1056 104">
+  <g id="neutral" transform="translate(0,0)">
+    <g fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"><path d="M14 16 Q30 13 48 17 M82 17 Q100 13 118 16"/></g>
+    <g fill="#262017"><path d="M23 38 Q33 26 43 38 Q33 50 23 38Z M89 38 Q99 26 109 38 Q99 50 89 38Z"/></g>
+  </g>
+  <g id="blink" transform="translate(132,0)">
+    <g fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"><path d="M14 16 Q30 13 48 17 M82 17 Q100 13 118 16"/></g>
+    <path d="M23 38 Q33 44 43 38 M89 38 Q99 44 109 38" fill="none" stroke="#262017" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="impact" transform="translate(264,0)">
+    <g fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"><path d="M14 18 Q30 5 48 14 M82 14 Q100 5 118 18"/></g>
+    <path d="M24 32 L42 44 M42 32 L24 44 M90 32 L108 44 M108 32 L90 44" fill="none" stroke="#262017" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="focused" transform="translate(396,0)">
+    <g fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"><path d="M14 12 L48 22 M82 22 L118 12"/></g>
+    <g fill="#262017"><path d="M23 38 Q33 30 43 38 Q33 46 23 38Z M89 38 Q99 30 109 38 Q99 46 89 38Z"/></g>
+  </g>
+  <g id="happy" transform="translate(528,0)">
+    <path d="M14 15 Q30 5 48 13 M82 13 Q100 5 118 15" fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"/>
+    <path d="M23 40 Q33 29 43 40 M89 40 Q99 29 109 40" fill="none" stroke="#262017" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g id="angry" transform="translate(660,0)">
+    <path d="M14 12 L48 27 M82 27 L118 12" fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"/>
+    <path d="M23 38 L43 42 Q33 47 23 38Z M89 42 L109 38 Q99 47 89 42Z" fill="#262017"/>
+  </g>
+  <g id="surprised" transform="translate(792,0)">
+    <path d="M14 13 Q30 0 48 10 M82 10 Q100 0 118 13" fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"/>
+    <path d="M22 39 Q33 22 44 39 Q33 56 22 39Z M88 39 Q99 22 110 39 Q99 56 88 39Z" fill="#262017"/>
+  </g>
+  <g id="worried" transform="translate(924,0)">
+    <path d="M14 25 L48 10 M82 10 L118 25" fill="none" stroke="#262017" stroke-width="6" stroke-linecap="round"/>
+    <path d="M23 43 Q33 30 43 41 Q33 54 23 43Z M89 41 Q99 30 109 43 Q99 54 89 41Z" fill="#262017"/>
+  </g>
+</svg>
+

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=10 format=3]
+[ext_resource type="ArrayMesh" path="res://assets/characters/outfits/saffron_kurta/tailored.res" id="fit"]
+[ext_resource type="Texture2D" path="res://assets/characters/outfits/saffron_kurta/detail.res" id="detail"]
+[ext_resource type="Script" path="res://scripts/characters/character_appearance.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/generated/indian_hero/body.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/indian_hero/features.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/faces/shared/mouths.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/outfits/saffron_kurta/clothing.png" id="5"]
+[ext_resource type="ArrayMesh" path="res://assets/characters/portraits/swept.res" id="hair"]
+[ext_resource type="ArrayMesh" path="res://assets/characters/portraits/trainers.res" id="shoes"]
+[resource]
+script = ExtResource("1")
+portrait_footwear = ExtResource("shoes")
+portrait_hair = ExtResource("hair")
+portrait_fabric_sheen = 0.18
+portrait_gold_trim = true
+portrait_outfit_mesh = ExtResource("fit")
+portrait_outfit_detail = ExtResource("detail")
+skin_texture = ExtResource("2")
+clean_face_texture = ExtResource("2")
+clothing_texture = ExtResource("5")
+expression_atlas = ExtResource("3")
+atlas_columns = 8
+happy_frame = 4
+angry_frame = 5
+surprised_frame = 6
+worried_frame = 7
+mouth_atlas = ExtResource("4")
+default_mouth_shapes = PackedInt32Array(0, 0, 3, 5, 5, 5, 4, 0)
