@@ -53,6 +53,11 @@ static func backdrop(parent: Control) -> ColorRect:
 	scrim.color = Color(0.04, 0.09, 0.17, 0.65)
 	return scrim
 
+## Offline matches return to the title from their pause and result.
+static func open_main_menu(from: Node) -> void:
+	from.get_tree().paused = false
+	from.get_tree().change_scene_to_file("res://scenes/multiplayer.tscn")
+
 static func festival_theme() -> Theme:
 	var theme := Theme.new()
 	theme.set_font("font", "Button", DISPLAY)

@@ -482,15 +482,15 @@ func run() -> void:
 	arena.time_left = 0.05
 	arena.passenger.remaining = 1.0
 	arena.advance(0.06)
-	assert(arena.hud.result.visible and arena.hud.result_title.text == "YOU WIN!")
+	assert(arena.hud.result.visible and arena.hud.result.title == "YOU WIN!")
 	await create_timer(0.25).timeout
 	await snapshot("result")
 	DisplayServer.window_set_size(Vector2i(960, 540))
 	await create_timer(0.3).timeout
-	assert(root.get_visible_rect().encloses(arena.hud.result.get_global_rect()))
-	assert(root.get_visible_rect().encloses(arena.hud.replay_button.get_global_rect()))
+	assert(root.get_visible_rect().encloses(arena.hud.result.list.bounds()))
+	assert(root.get_visible_rect().encloses(arena.hud.result.list.buttons[0].get_global_rect()))
 	await snapshot("result-small")
-	arena.hud.replay_button.pressed.emit()
+	arena.hud.result.list.buttons[0].pressed.emit()
 	assert(not ambience.playing)
 	arena.advance(3.0)
 	assert(arena.round_chime.playing and not ambience.playing)
@@ -541,8 +541,8 @@ func run() -> void:
 	await snapshot("caught-small")
 	arena.time_left = 0.01
 	arena.advance(0.02)
-	assert(arena.hud.result_title.text == "CAUGHT!")
-	assert(root.get_visible_rect().encloses(arena.hud.result.get_global_rect()))
+	assert(arena.hud.result.title == "CAUGHT!")
+	assert(root.get_visible_rect().encloses(arena.hud.result.list.bounds()))
 	await snapshot("caught-result-small")
 	arena.queue_free()
 	await process_frame
@@ -558,15 +558,15 @@ func run() -> void:
 	input.pressed = true
 	arena._unhandled_input(input)
 	assert(arena.finished and arena.player.eliminated)
-	assert(arena.hud.result_title.text == "CAUGHT!" and not arena.hud.clock_panel.visible)
+	assert(arena.hud.result.title == "CAUGHT!" and not arena.hud.clock_panel.visible)
 	await snapshot("solo-caught-result")
-	arena.hud.replay_button.pressed.emit()
+	arena.hud.result.list.buttons[0].pressed.emit()
 	arena.advance(3.0)
 	assert(not arena.player.eliminated and not arena.finished)
 	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
 	arena.time_left = 0.01
 	arena.advance(0.02)
-	assert(arena.hud.result_title.text == "TIME'S UP!" and not arena.player.eliminated)
+	assert(arena.hud.result.title == "TIME'S UP!" and not arena.player.eliminated)
 	await snapshot("solo-time-up")
 	arena.queue_free()
 	await process_frame

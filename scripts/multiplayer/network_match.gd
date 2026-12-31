@@ -424,7 +424,7 @@ func apply_snapshot(state: Dictionary) -> void:
 			arena.end_round(not arena.living_actors(arena.player.team_id).is_empty())
 		elif game == 4:
 			arena.finished = true
-			arena.hud.show_result(state.winner, arena.player.team_id, arena.free_for_all)
+			arena.hud.show_result(state.winner, arena.player.team_id)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	snapshot_received = true
 

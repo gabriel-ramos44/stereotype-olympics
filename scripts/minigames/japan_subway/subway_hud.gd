@@ -9,12 +9,9 @@ signal ready_pressed
 signal replay_pressed
 var root: Control
 var intro: PanelContainer
-var result: PanelContainer
-var result_title: Label
-var result_detail: Label
+var result := preload("res://scripts/ui/match_result.gd").new()
 var focus_ring: FocusRing
 var feedback_audio: AudioStreamPlayer
-var replay_button: Button
 var ready_button: Button
 var instructions: Label
 var route := preload("res://scripts/minigames/japan_subway/subway_ticket.gd").new()
@@ -72,22 +69,6 @@ func _ready() -> void:
 		intro.hide()
 		ready_pressed.emit())
 	intro_box.add_child(ready_button)
-	result = centered_panel(Vector2(400, 246))
-	var result_box := VBoxContainer.new()
-	result_box.add_theme_constant_override("separation", 18)
-	result.add_child(result_box)
-	result_box.add_child(Sports.stripes())
-	result_title = label("", 34)
-	result_detail = label("", 17)
-	result_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	result_box.add_child(result_title)
-	result_box.add_child(result_detail)
-	replay_button = Button.new()
-	replay_button.text = tr("Play Again")
-	replay_button.custom_minimum_size.y = 48
-	replay_button.pressed.connect(func(): replay_pressed.emit())
-	result_box.add_child(replay_button)
-	result.hide()
 	tick.stream = preload("res://assets/kenney_interface-sounds/Audio/tick_002.ogg")
 	tick.volume_db = -8.0
 	add_child(tick)
@@ -102,12 +83,13 @@ func _ready() -> void:
 	clock_label = route.clock
 	route.hide()
 	intro.visibility_changed.connect(refresh_backdrop)
-	result.visibility_changed.connect(refresh_backdrop)
 	refresh_backdrop()
+	root.add_child(result)
+	result.set_actions([[tr("Play Again"),replay_pressed.emit],[tr("Main Menu"),Sports.open_main_menu.bind(self)]])
 	ready_button.grab_focus()
 
 func refresh_backdrop() -> void:
-	backdrop.visible = intro.visible or result.visible
+	backdrop.visible = intro.visible
 
 func label(value: String, font_size: int) -> Label:
 	var item := Label.new()
@@ -160,17 +142,16 @@ func show_result(player: Node3D, winners: Array[int], team_photos: int, solo: bo
 	clear_countdown()
 	route.hide()
 	clock_panel.hide()
+	var won := false
+	var title := tr("NICE TRY!")
 	if player.eliminated:
-		result_title.text = tr("CAUGHT!")
+		title = tr("CAUGHT!")
 	elif solo:
-		result_title.text = tr("TIME'S UP!")
+		title = tr("TIME'S UP!")
 	elif winners.has(player.team_id):
-		result_title.text = tr("TIE!") if winners.size() > 1 else tr("YOU WIN!")
-	else:
-		result_title.text = tr("NICE TRY!")
-	result_detail.text = tr("Your photos: {count}\nTeam photos: {team_count}").format({"count": player.photos, "team_count": team_photos}) if team_match else tr("Your photos: {count}").format({"count": player.photos})
-	result.show()
-	replay_button.grab_focus()
+		won = winners.size() == 1
+		title = tr("YOU WIN!") if won else tr("TIE!")
+	result.present(title,won,tr("Your photos: {count}\nTeam photos: {team_count}").format({"count": player.photos, "team_count": team_photos}) if team_match else tr("Your photos: {count}").format({"count": player.photos}))
 
 func show_alert(target: Node3D, reader: Node3D, camera: Camera3D) -> void:
 	if result.visible:
@@ -233,7 +214,7 @@ func reset() -> void:
 	clear_countdown()
 	clear_alert()
 	intro.hide()
-	result.hide()
+	result.dismiss()
 	focus_ring.clear_feedback()
 	feedback_audio.stop()
 	route.reset()

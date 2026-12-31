@@ -10,8 +10,8 @@ var hearts: Control
 var clock := preload("res://scripts/ui/india_clock.gd").new()
 var hit_pulse: Tween
 var power: Control
-var result: PanelContainer
-var result_title: Label
+var result := preload("res://scripts/ui/match_result.gd").new()
+var sidebar := preload("res://scripts/ui/match_sidebar.gd").new()
 var result_shown := false
 var sound: AudioStreamPlayer
 var capture_hint: PanelContainer
@@ -20,11 +20,6 @@ var previous_health := 3
 var ammo_icons: Control
 var ammo_label: Label
 var last_refill_second := -1
-var overlay: Control
-var pause_card: PanelContainer
-var resume_button: Button
-var replay_button: Button
-var victory_accent: Control
 
 func label(text: String, font_size := 18, color := Sports.FESTIVAL_INK, display := false) -> Label:
 	var item := Label.new()
@@ -107,79 +102,14 @@ func _ready() -> void:
 	refresh_health(arena.player.health)
 	refresh_ammo(arena.player.ammo)
 
-func make_card() -> PanelContainer:
-	var card := PanelContainer.new()
-	overlay.add_child(card)
-	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	card.grow_vertical = Control.GROW_DIRECTION_BOTH
-	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	card.offset_left = -496
-	card.offset_right = -96
-	card.offset_top = -136
-	card.offset_bottom = 136
-	return card
-
-func card_box(card: PanelContainer) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 16)
-	card.add_child(box)
-	return box
-
-func button(text: String, box: VBoxContainer, action: Callable, secondary := false) -> Button:
-	var item := Button.new()
-	item.text = text
-	item.custom_minimum_size.y = 48
-	item.add_theme_font_size_override("font_size", 21)
-	if secondary:
-		for state in ["normal", "hover", "pressed"]:
-			var style := Sports.festival_panel(Sports.FESTIVAL_CREAM if state == "normal" else Color("e6ddcf"), 7)
-			style.set_border_width_all(2)
-			style.border_color = Sports.FESTIVAL_INK
-			style.set_content_margin_all(10)
-			style.shadow_size = 0
-			item.add_theme_stylebox_override(state, style)
-	box.add_child(item)
-	item.pressed.connect(action)
-	item.mouse_entered.connect(func(): play_sound("select_001"))
-	return item
-
 func build_overlays() -> void:
-	overlay = Control.new()
-	root.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var scrim := ColorRect.new()
-	overlay.add_child(scrim)
-	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scrim.color = Color(0.04, 0.09, 0.17, 0.65)
-	pause_card = make_card()
-	var box := card_box(pause_card)
-	box.add_child(Sports.stripes())
-	box.add_child(label(tr("Paused"), 52, Sports.FESTIVAL_INK, true))
-	resume_button = button(tr("Resume"), box, func(): arena.set_match_paused(false))
-	button(tr("Restart"), box, restart, true)
-	result = make_card()
-	box = card_box(result)
-	victory_accent = Control.new()
-	victory_accent.custom_minimum_size.y = 18
-	victory_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(victory_accent)
-	victory_accent.draw.connect(draw_victory_accent)
-	victory_accent.resized.connect(victory_accent.queue_redraw)
-	result_title = label("", 46, Sports.FESTIVAL_INK, true)
-	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(result_title)
-	replay_button = button(tr("Play Again"), box, restart)
-	pause_card.hide()
-	result.hide()
-	overlay.hide()
-
-func draw_victory_accent() -> void:
-	var center := Vector2(victory_accent.size.x / 2, 19)
-	for i in range(5):
-		var angle := PI + PI * float(i) / 4
-		var direction := Vector2(cos(angle), sin(angle))
-		victory_accent.draw_line(center + direction * 9, center + direction * 18, Color("ffd35a"), 4, true)
+	var home := [tr("Main Menu"),Sports.open_main_menu.bind(self)]
+	sidebar.sounds = true
+	root.add_child(sidebar)
+	sidebar.setup(tr("Paused"),[[tr("Resume"),func(): arena.set_match_paused(false)],[tr("Restart"),restart],home])
+	result.sounds = true
+	root.add_child(result)
+	result.set_actions([[tr("Play Again"),restart],home])
 
 func restart() -> void:
 	if arena.has_meta("online"):
@@ -188,13 +118,11 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 func show_pause(value: bool) -> void:
-	overlay.visible = value or result_shown
-	pause_card.visible = value and not result_shown
 	set_match_visible(not value and not result_shown)
-	if value:
-		resume_button.grab_focus()
+	if value and not result_shown:
+		sidebar.open()
 	else:
-		resume_button.release_focus()
+		sidebar.close()
 
 func set_match_visible(value: bool) -> void:
 	clock.visible = value
@@ -269,15 +197,9 @@ func show_result(won: bool) -> void:
 	if result_shown:
 		return
 	result_shown = true
-	result_title.text = tr("VICTORY!") if won else tr("NICE TRY!")
-	victory_accent.visible = won
-	overlay.show()
-	pause_card.hide()
-	result.show()
+	sidebar.close()
 	set_match_visible(false)
-	replay_button.grab_focus()
-	result.modulate.a = 0
-	create_tween().tween_property(result, "modulate:a", 1.0, 0.2)
+	result.present(tr("VICTORY!") if won else tr("NICE TRY!"),won)
 	play_sound("confirmation_001")
 
 func _exit_tree() -> void:

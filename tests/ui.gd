@@ -25,7 +25,7 @@ func run() -> void:
 	var ammo_before: int = arena.player.ammo
 	Input.parse_input_event(escape)
 	await process_frame
-	assert(paused and arena.match_paused and hud.pause_card.visible)
+	assert(paused and arena.match_paused and hud.sidebar.visible)
 	assert(not arena.charging)
 	assert(not hud.status.visible and not hud.crosshair.visible)
 	var position_before: Vector3 = arena.player.position
@@ -35,7 +35,7 @@ func run() -> void:
 	await snapshot("hud-festival-pause")
 	DisplayServer.window_set_size(Vector2i(960, 540))
 	await create_timer(0.2).timeout
-	assert(root.get_visible_rect().encloses(hud.pause_card.get_global_rect()))
+	assert(root.get_visible_rect().encloses(hud.sidebar.list.bounds()))
 	await snapshot("hud-festival-pause-small")
 	escape.echo = true
 	Input.parse_input_event(escape)
@@ -46,9 +46,9 @@ func run() -> void:
 	await process_frame
 	assert(not paused and not arena.match_paused)
 	arena.set_match_paused(true)
-	hud.resume_button.pressed.emit()
+	hud.sidebar.list.buttons[0].pressed.emit()
 	await process_frame
-	assert(not paused and not arena.match_paused and not hud.overlay.visible)
+	assert(not paused and not arena.match_paused and not hud.sidebar.visible)
 	assert(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	assert(arena.player.ammo == ammo_before and not arena.charging)
 	DisplayServer.window_set_size(Vector2i(1280, 720))
@@ -78,7 +78,7 @@ func run() -> void:
 		arena.opponent.take_hit()
 	await create_timer(0.3).timeout
 	assert(hud.result.visible)
-	assert(hud.result_title.text == "VICTORY!")
+	assert(hud.result.title == "VICTORY!")
 	assert(not hud.status.visible)
 	await snapshot("hud-festival-result")
 	DisplayServer.window_set_size(Vector2i(960, 540))
@@ -87,7 +87,7 @@ func run() -> void:
 	for item in [hud.hearts, hud.result]:
 		assert(viewport.encloses(item.get_global_rect()))
 	await snapshot("hud-festival-small")
-	var button: Button = hud.result.find_children("*", "Button", true, false)[0]
+	var button: Button = hud.result.list.buttons[0]
 	button.pressed.emit()
 	await create_timer(0.4).timeout
 	assert(current_scene != arena)
@@ -96,7 +96,7 @@ func run() -> void:
 		current_scene.player.take_hit()
 	await create_timer(0.3).timeout
 	assert(current_scene.hud.hearts.health == 0)
-	assert(current_scene.hud.result_title.text == "NICE TRY!")
+	assert(current_scene.hud.result.title == "NICE TRY!")
 	await snapshot("hud-festival-defeat")
 	current_scene.hud.restart()
 	await create_timer(0.4).timeout

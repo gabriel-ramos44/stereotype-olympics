@@ -66,7 +66,7 @@ func run() -> void:
 	await create_timer(0.25).timeout
 	await capture("small")
 	assert(arena.get_node("RunnerMarkerMask").viewport.size == Vector2i(root.get_visible_rect().size * 0.5))
-	assert(root.get_visible_rect().encloses(arena.hud.ready_button.get_global_rect()))
+	assert(root.get_visible_rect().encloses(arena.hud.sidebar.list.bounds()))
 	arena.queue_free()
 	await process_frame
 	print("TEST_RESULT: PASS")

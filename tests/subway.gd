@@ -524,13 +524,13 @@ func run() -> void:
 		expire(arena)
 		assert(arena.winner_team == arena.player.team_id)
 		assert(arena.hud.result.visible)
-		assert(arena.hud.result_title.text == ("TIME'S UP!" if count == 1 else "YOU WIN!"))
+		assert(arena.hud.result.title == ("TIME'S UP!" if count == 1 else "YOU WIN!"))
 		var old_phase: int = arena.passenger.phase
 		arena.advance(20.0)
 		assert(arena.passenger.phase == old_phase and arena.player.photos == 4)
 		var previous_look = arena.actors[0].presentation.appearance
 		var previous: Array = arena.actors.map(func(a): return a.presentation.seated_variant)
-		arena.hud.replay_button.pressed.emit()
+		arena.hud.result.list.buttons[0].pressed.emit()
 		arena.advance(3.0)
 		assert(not arena.finished and arena.player.photos == 0 and not arena.player.eliminated)
 		assert(arena.time_left == arena.round_duration and arena.hud.clock_panel.visible)
@@ -585,7 +585,7 @@ func run() -> void:
 	assert(not ranking.finished)
 	expire(ranking)
 	assert(ranking.winner_team == 1 and ranking.player.photos == 5)
-	assert(ranking.hud.result_title.text == "CAUGHT!")
+	assert(ranking.hud.result.title == "CAUGHT!")
 	ranking.queue_free()
 	await process_frame
 	var tied = make_match(5)
@@ -594,7 +594,7 @@ func run() -> void:
 	take_photo(tied.actors[1])
 	expire(tied)
 	assert(tied.winning_teams.size() == 2 and tied.winning_teams.has(0) and tied.winning_teams.has(1))
-	assert(tied.hud.result_title.text == "TIE!")
+	assert(tied.hud.result.title == "TIE!")
 	tied.queue_free()
 	await process_frame
 	var teams = make_match(6, 3)
@@ -620,7 +620,7 @@ func run() -> void:
 	assert(not teams.finished and teams.living_actors(0).size() == 2, "Caught local player cannot eliminate surviving allies")
 	expire(teams)
 	assert(teams.winner_team == 0 and teams.player.eliminated)
-	assert(teams.hud.result_title.text == "CAUGHT!")
+	assert(teams.hud.result.title == "CAUGHT!")
 	teams.start_round()
 	teams.advance(3.0)
 	for candidate in teams.living_actors(0):

@@ -4,7 +4,7 @@
 
 O [plano de identidade visual](VISUAL_IDENTITY.md) registra a referência escolhida para a abertura. O menu principal combina estádio 3D, elenco animado e marca recortada. O foco usa triângulo creme e faixa coral escura `#C73528` com texto creme. Formulários aparecem após selecionar a ação. A prática reaproveita a mesma lista e Esc devolve o foco à escolha anterior.
 
-Usar Nunito Black nos títulos e ações. Os cartões internos usam as três faixas de `Sports.stripes()` acima do título, instruções alinhadas à esquerda e a ação principal coral com texto azul. Na Índia, manter pausa e resultado à direita para deixar o personagem visível.
+Usar Nunito Black nos títulos e ações. Os cartões creme com as três faixas de `Sports.stripes()` ficam somente nas introduções das partidas, que serão refeitas com imagens de referência. Pausa e resultado não usam cartões.
 
 A direção testada e aprovada na Índia passa a valer para todas as interfaces existentes. Substitui o acabamento Wii Sports / Frutiger Aero anterior. Preservar a economia de informação durante a partida e as regras específicas de cada modalidade.
 
@@ -12,7 +12,8 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 
 - Superfícies foscas creme `#FFF5E6`, texto azul profundo `#192C46`, ação coral `#FF6554`, detalhes teal (`#16877F` em texto, `#35C6BB` em indicadores) e amarelo `#FFD35A` em celebrações.
 - Tipografia forte para títulos, textos auxiliares menores e legíveis, cantos suaves e sombras curtas. Sem vidro, brilho ou contornos celestes. Usar azul profundo nos botões para contraste.
-- Introduções, pausa e resultados usam cartões creme com fundo escurecido. Uma ação principal coral; opções e alternâncias secundárias devem permanecer discretas. Mostrar estados normal, hover, pressionado, desabilitado e foco de teclado.
+- **Pausa:** `scripts/ui/match_sidebar.gd`. Lateral azul-escura inclinada com as três cores do festival, título creme e a mesma lista do menu. O jogo fica desfocado ao lado; em salas online permanece nítido, porque a partida continua.
+- **Resultado:** `scripts/ui/match_result.gd`. Letreiro com contorno sobre a cena final, letras que entram uma a uma e opções na base, que aparecem um instante depois. Amarelo e confete somente na vitória; os demais resultados usam creme.
 - Preservar espaço livre para a ação. Não adicionar um painel ou rótulo quando um símbolo contextual basta. Não acrescentar menus ou mecânicas a protótipos sem solicitação.
 - Reutilizar `scripts/ui/sports_theme.gd`: `festival_theme()`/`make_theme()`, `festival_panel()`, `compact_panel()`, `heading()` e `backdrop()`. Os recursos são construídos ao criar a interface, não por frame.
 
@@ -22,7 +23,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 - Fita curva de força contextual, a 75% da escala original, abaixo dos pés do personagem. Progressão verde → amarelo → laranja → vermelho; desaparece suavemente ao soltar. Sem painel, porcentagem ou rótulo permanente.
 - Sem previsão de trajetória, vida/munição inimiga, placares, título/local, comandos permanentes ou painel de esquiva. Mira discreta é permitida.
 - Esc abre a pausa e oculta o HUD. A partida fica congelada; `Resume`/Esc retoma e `Restart` reinicia. Não disparar nem consumir munição ao retomar. Regras de pausa ficam na arena; HUD apresenta e encaminha ações.
-- Resultado com `VICTORY!` ou `NICE TRY!`, botão `Play Again` e detalhe amarelo apenas na vitória. Não inventar estatísticas, pontuação ou recompensas. HUD oculto no resultado.
+- Resultado com `VICTORY!` ou `NICE TRY!` e as opções `Play Again` e `Main Menu`. Não inventar estatísticas, pontuação ou recompensas. HUD oculto no resultado.
 
 ## Metrô
 

@@ -18,6 +18,9 @@ var layout := Layout.new()
 var routes := layout.routes
 var overview := Camera3D.new()
 var panel := Control.new()
+var intro := Control.new()
+var sidebar := preload("res://scripts/ui/match_sidebar.gd").new()
+var result := preload("res://scripts/ui/match_result.gd").new()
 var match_hud := preload("res://scripts/prototypes/knife_step/knife_hud.gd").new()
 signal standings_changed(health: int, survivors: int, total: int)
 var title := Label.new()
@@ -93,9 +96,11 @@ func _ready() -> void:
 	hud.add_child(panel)
 	panel.theme = Sports.festival_theme()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Sports.backdrop(panel)
+	panel.add_child(intro)
+	intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Sports.backdrop(intro)
 	var center := CenterContainer.new()
-	panel.add_child(center)
+	intro.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var card := PanelContainer.new()
 	center.add_child(card)
@@ -107,6 +112,14 @@ func _ready() -> void:
 	column.add_child(instructions)
 	column.add_child(button)
 	button.pressed.connect(play)
+	title.text = tr("Knife Step")
+	button.text = tr("Ready")
+	instructions.text = tr("Last one standing wins. You have %d HP.\nMouse to look · WASD to move · Space to jump\nLeft click · Quick cut (1)     Right click · Heavy cut (2)\nHits from behind deal 1 extra damage.\nShift + WASD to dash. Dash during windup to feint.\nAttack during a dash for a thrust (W),\ncross cut (A/D) or retreat cut (S).") % Actor.MAX_LIFE
+	var home := [tr("Main Menu"),Sports.open_main_menu.bind(self)]
+	panel.add_child(sidebar)
+	sidebar.setup(tr("Paused"),[[tr("Resume"),play],home],tr("WASD: move · Space: jump\nLeft click: quick cut · Right click: heavy cut\nShift + WASD: dash\nDash during windup to feint\nAttack during a dash for a special cut"))
+	panel.add_child(result)
+	result.set_actions([[tr("Play Again"),play],home])
 	show_menu()
 
 func show_menu() -> void:
@@ -114,11 +127,14 @@ func show_menu() -> void:
 	match_hud.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	panel.show()
-	if not finished:
-		title.text = tr("Paused") if started else tr("Knife Step")
-	instructions.text = tr("Last one standing wins. You have %d HP.\nMouse to look · WASD to move · Space to jump\nLeft click · Quick cut (1)     Right click · Heavy cut (2)\nHits from behind deal 1 extra damage.\nShift + WASD to dash. Dash during windup to feint.\nAttack during a dash for a thrust (W),\ncross cut (A/D) or retreat cut (S).") % Actor.MAX_LIFE
-	button.text = tr("Play Again") if finished else (tr("Resume") if started else tr("Ready"))
-	button.grab_focus()
+	intro.visible = not started
+	if finished:
+		var won: bool = player.life > 0
+		result.present(tr("VICTORY!") if won else tr("NICE TRY!"),won)
+	elif started:
+		sidebar.open()
+	else:
+		button.grab_focus()
 
 func play() -> void:
 	result_delay.stop()
@@ -133,6 +149,8 @@ func play() -> void:
 	started = true
 	running = true
 	panel.hide()
+	sidebar.close()
+	result.dismiss()
 	match_hud.show()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -156,7 +174,6 @@ func hit(source: CharacterBody3D, victim: CharacterBody3D) -> void:
 		match_hud.hide()
 		finished = true
 		running = false
-		title.text = tr("Nice try!") if player.life <= 0 else tr("Victory!")
 		result_delay.start(1.0)
 
 func movement() -> Vector2:

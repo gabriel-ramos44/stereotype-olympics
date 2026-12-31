@@ -97,14 +97,14 @@ func run() -> void:
 	arena.traffic.sync_actor(arena.player)
 	arena.check_finish()
 	await create_timer(0.3).timeout
-	assert(arena.finished and arena.hud.overlay.visible)
+	assert(arena.finished and arena.hud.result.visible)
 	await capture("result")
 	arena.start()
 	arena.pause()
 	root.size = Vector2i(800, 600)
 	await create_timer(0.3).timeout
 	await capture("small")
-	assert(root.get_visible_rect().encloses(arena.hud.ready_button.get_global_rect()))
+	assert(root.get_visible_rect().encloses(arena.hud.sidebar.list.bounds()))
 	arena.queue_free()
 	await process_frame
 	arena = load("res://scenes/street_crossing.tscn").instantiate()

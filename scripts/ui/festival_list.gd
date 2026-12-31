@@ -11,6 +11,10 @@ var sound := AudioStreamPlayer.new()
 var clear := StyleBoxEmpty.new()
 var selected := Sports.festival_panel(SELECTED, 5)
 var marked: Button
+## Unmarked text. Over a match it is light, with an outline when nothing is behind it.
+var ink := INK
+var outline := 0
+var silent := false
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -38,7 +42,10 @@ func build(entries: Array, font_size: int, horizontal := false) -> Array[Button]
 			item.add_theme_stylebox_override(state, pressed if state.contains("pressed") else clear)
 		item.add_theme_color_override("font_pressed_color",CREAM)
 		item.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		item.add_theme_color_override("font_hover_color",INK)
+		for key in ["font_color","font_hover_color"]:
+			item.add_theme_color_override(key,ink)
+		item.add_theme_color_override("font_outline_color",INK)
+		item.add_theme_constant_override("outline_size",outline)
 		item.size = Vector2(item.get_combined_minimum_size().x,64)
 		item.mouse_entered.connect(item.grab_focus)
 		item.focus_entered.connect(highlight.bind(item,true))
@@ -87,9 +94,11 @@ func highlight(item: Button, on: bool, quiet := false) -> void:
 		highlight(marked,false)
 	marked = item if on else null
 	var style: StyleBox = selected if on else clear
-	var color := CREAM if on else INK
+	var color := CREAM if on else ink
+	item.add_theme_constant_override("outline_size",0 if on else outline)
 	if on and not quiet and is_node_ready():
-		sound.play()
+		if not silent:
+			sound.play()
 		item.pivot_offset = Vector2(0,32)
 		item.scale = Vector2(0.96,0.96)
 		item.create_tween().tween_property(item,"scale",Vector2.ONE,0.15).set_trans(Tween.TRANS_QUAD)

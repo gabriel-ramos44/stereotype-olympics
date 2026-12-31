@@ -79,7 +79,7 @@ func run():
 	for actor in arena.living_actors(0):
 		for i in range(3):
 			actor.take_hit()
-	assert(arena.finished and arena.hud.result_title.text == "NICE TRY!")
+	assert(arena.finished and arena.hud.result.title == "NICE TRY!")
 	print("PASS: 3v3 roster, hostile targets, friendly fire filtering, eliminated actors, team victory/defeat, team supply costs")
 	arena.queue_free()
 	await create_timer(0.2).timeout

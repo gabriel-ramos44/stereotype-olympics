@@ -6,6 +6,7 @@ const PORT := 27820
 const VERSION := 2
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
+const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
 const Lobby = preload("res://scripts/ui/festival_lobby.gd")
 const GAMES := ["Candid Commute", "India", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing"]
 ## Globe countries that can be drawn, with their maps. The United Kingdom waits for the online knives.
@@ -38,7 +39,6 @@ var stadium: Node3D
 var stage: Node3D
 ## Changes with every screen, so an interrupted camera move does not open an old one.
 var view := 0
-var panel: VBoxContainer
 var address: LineEdit
 var nickname: LineEdit
 var code: LineEdit
@@ -131,27 +131,6 @@ func style_fields(theme: Theme) -> void:
 	theme.set_color("font_color", "LineEdit", SPORTS.FESTIVAL_INK)
 	theme.set_color("font_placeholder_color", "LineEdit", Color("53677b"))
 	theme.set_color("caret_color", "LineEdit", SPORTS.FESTIVAL_INK)
-
-func label(text_value: String, heading := false) -> Label:
-	var item := Label.new()
-	item.text = text_value
-	if heading:
-		SPORTS.heading(item, 36)
-	panel.add_child(item)
-	return item
-
-func button(title: String, action: Callable, secondary := false) -> Button:
-	var result := Button.new()
-	result.text = title
-	if secondary:
-		for state in ["normal", "hover", "pressed"]:
-			var style := SPORTS.festival_panel(Color("e9e2d7") if state == "normal" else Color("d6e7df"), 12)
-			style.shadow_size = 0
-			style.set_content_margin_all(10)
-			result.add_theme_stylebox_override(state, style)
-	panel.add_child(result)
-	result.pressed.connect(action)
-	return result
 
 func show_main(message := "") -> void:
 	view += 1
@@ -589,16 +568,17 @@ func _input(event: InputEvent) -> void:
 func wire_result_button() -> void:
 	if current_game in [2, 3]:
 		return
-	var hud: CanvasLayer = match_node.arena.hud
-	var result: Button = hud.ready_button if current_game == 4 else hud.replay_button
-	for connection in result.pressed.get_connections():
-		result.pressed.disconnect(connection.callable)
+	var result: Control = match_node.arena.hud.result
+	var actions := [[tr("Leave Room"), leave.bind("")]]
 	var host := multiplayer.get_unique_id() == owner_id
-	hud.set_meta("online_result", true)
-	result.text = tr("Return to Lobby") if host else tr("Waiting for Host")
-	result.disabled = not host
 	if host:
-		result.pressed.connect(func(): request_lobby.rpc_id(1, generation))
+		actions.push_front([tr("Return to Lobby"), return_everyone])
+	else:
+		result.status = tr("Waiting for the host...")
+	result.set_actions(actions, host)
+
+func return_everyone() -> void:
+	request_lobby.rpc_id(1, generation)
 
 func show_game_menu(open: bool) -> void:
 	local_menu_open = open
@@ -612,25 +592,13 @@ func show_game_menu(open: bool) -> void:
 	overlay = CanvasLayer.new()
 	overlay.layer = 30
 	add_child(overlay)
-	var root := Control.new()
-	overlay.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.theme = SPORTS.festival_theme()
-	SPORTS.backdrop(root)
-	var center := CenterContainer.new()
-	root.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := PanelContainer.new()
-	center.add_child(card)
-	panel = VBoxContainer.new()
-	card.add_child(panel)
-	panel.add_theme_constant_override("separation", 12)
-	panel.add_child(SPORTS.stripes())
-	label(tr("Online Room"), true)
-	button(tr("Resume"), show_game_menu.bind(false)).grab_focus()
+	var actions := [[tr("Resume"), show_game_menu.bind(false)], [tr("Leave Room"), leave.bind("")]]
 	if multiplayer.get_unique_id() == owner_id:
-		button(tr("Return to Lobby"), func(): request_lobby.rpc_id(1, generation), true)
-	button(tr("Leave Room"), leave.bind(""), true).flat = true
+		actions.insert(1, [tr("Return to Lobby"), return_everyone])
+	var sidebar := Sidebar.new()
+	overlay.add_child(sidebar)
+	sidebar.setup(tr("Online Room"), actions, "", false)
+	sidebar.open()
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_lobby(epoch: int) -> void:

@@ -94,6 +94,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.ready_requested.connect(start)
 	hud.bots_toggled.connect(set_bots_enabled)
+	hud.restart_requested.connect(restart)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for actor in actors:
 		actor.view_yaw = 0
@@ -139,6 +140,10 @@ func start() -> void:
 	hud.show_help(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func restart() -> void:
+	reset_positions()
+	start()
+
 func pause() -> void:
 	grab_button_held = false
 	push_buffer_time = 0.0
@@ -178,8 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_ESCAPE:
 			pause()
 		elif event.physical_keycode == KEY_R:
-			reset_positions()
-			start()
+			restart()
 	if not running or finished or is_crashed(player):
 		return
 	if event is InputEventMouseButton:
@@ -344,7 +348,7 @@ func check_finish() -> void:
 			actor.animator.speed_scale = 0.0
 		else:
 			actor.play_clip("Idle")
-	hud.show_result(winning_team, player.team_id, free_for_all)
+	hud.show_result(winning_team, player.team_id)
 	race_finished.emit(winning_team)
 
 func reset_positions() -> void:
