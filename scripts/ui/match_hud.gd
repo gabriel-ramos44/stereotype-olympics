@@ -116,7 +116,7 @@ func set_match_visible(value: bool) -> void:
 		capture_hint.hide()
 
 func _input(event: InputEvent) -> void:
-	if arena.has_meta("online"):
+	if arena.has_meta("online") or arena.process_mode == Node.PROCESS_MODE_DISABLED:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not result_shown:
@@ -142,7 +142,8 @@ func refresh_health(value: int) -> void:
 	previous_health = hearts.health
 
 func _process(delta: float) -> void:
-	if arena.match_paused or result_shown:
+	# This keeps processing while the instructions hold the match.
+	if arena.match_paused or result_shown or not arena.can_process():
 		return
 	clock.refresh(arena.countdown_left,arena.time_left,arena.round_duration)
 	if arena.countdown_left > 0:

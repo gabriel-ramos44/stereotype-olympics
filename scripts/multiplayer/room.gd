@@ -3,7 +3,7 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 4
+const VERSION := 5
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
@@ -11,7 +11,8 @@ const Championship = preload("res://scripts/multiplayer/championship.gd")
 const Points = preload("res://scripts/ui/match_points.gd")
 const Ranking = preload("res://scripts/ui/championship_ranking.gd")
 const Lobby = preload("res://scripts/ui/festival_lobby.gd")
-const GAMES := ["Candid Commute", "India", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing", "Knife Step"]
+const Briefing = preload("res://scripts/ui/match_briefing.gd")
+const GAMES := ["Candid Commute", "Shit War", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing", "Knife Step"]
 ## Globe countries that can be drawn, with their maps. A championship visits each one once.
 const EVENTS := {0: [0], 1: [1], 2: [2, 3], 3: [4], 4: [5]}
 ## Automatic sequence after a match, in seconds. The ranking opens in the lobby.
@@ -33,6 +34,11 @@ var owner_id := 0
 var generation := 0
 var match_node: Node
 var ready_peers := {}
+## Server: members who read the instructions. The match waits for everyone, without a time limit.
+var briefed := {}
+## Server: when the countdown began, in the games without their own.
+var counting_at := 0
+var briefing: Briefing
 var playing := false
 var loading := false
 var elapsed := 0.0
@@ -175,7 +181,9 @@ func show_main(message := "") -> void:
 	var default_endpoint := OS.get_environment("STEREOTYPE_SERVER") if OS.has_environment("STEREOTYPE_SERVER") else str(ProjectSettings.get_setting("network/room_server_address", "127.0.0.1"))
 	menu.setup(GAMES, pending_name, endpoint_saved if not endpoint_saved.is_empty() else default_endpoint, pending_code)
 	menu.room_requested.connect(connect_room)
-	menu.practice_requested.connect(func(i: int): get_tree().change_scene_to_file(Match.SCENES[i]))
+	menu.practice_requested.connect(func(i: int):
+		Briefing.pending = true
+		get_tree().change_scene_to_file(Match.SCENES[i]))
 	menu.form_opened.connect(prepare_form)
 	nickname = menu.nickname
 	address = menu.address
@@ -420,6 +428,8 @@ func start_game(game: int) -> void:
 	loading = true
 	loading_at = Time.get_ticks_msec()
 	ready_peers.clear()
+	briefed.clear()
+	counting_at = 0
 	results = []
 	points_sent = false
 	# The lobby seat, and its colour, follows the player. Places come in pairs.
@@ -471,7 +481,26 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 		match_node.arena.names = names
 	match_node.arena.hud.result.set_actions([]) # The room moves on by itself.
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
+	if game == 0:
+		match_node.arena.hud.clear_countdown() # It appears when the match begins.
+	open_briefing(names)
 	match_loaded.rpc_id(1, epoch)
+
+func open_briefing(names: Dictionary) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = Briefing.LAYER
+	match_node.add_child(layer)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	briefing = Briefing.new()
+	briefing.online = true
+	layer.add_child(briefing)
+	briefing.open(current_game)
+	briefing.set_players(names, [], loaded_slot)
+	briefing.ready_changed.connect(func(value: bool): mark_briefed.rpc_id(1, generation, value))
+	briefing.set_meta("names", names)
+
+func is_briefing() -> bool:
+	return is_instance_valid(briefing) and briefing.is_open()
 
 @rpc("any_peer", "call_remote", "reliable")
 func match_loaded(epoch: int) -> void:
@@ -479,19 +508,63 @@ func match_loaded(epoch: int) -> void:
 		return
 	ready_peers[multiplayer.get_remote_sender_id()] = true
 	print("ROOM_LOADED: ", ready_peers.size(), "/", peers.size())
-	if ready_peers.size() == peers.size():
-		loading = false
-		playing = true
-		played.append(current_event)
-		match_node.process_mode = Node.PROCESS_MODE_INHERIT
-		for id in peers:
-			begin_match.rpc_id(id, generation)
+	send_briefed()
+	try_begin()
 
+@rpc("any_peer", "call_remote", "reliable")
+func mark_briefed(epoch: int, value: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not server or not loading or counting_at > 0 or epoch != generation or not ready_peers.has(id):
+		return
+	if value:
+		briefed[id] = true
+	else:
+		briefed.erase(id)
+	send_briefed()
+	try_begin()
+
+func send_briefed() -> void:
+	var seats := briefed.keys().map(func(id: int): return peers[id].seat)
+	for id in ready_peers:
+		show_briefed.rpc_id(id, generation, seats)
+
+@rpc("authority", "call_remote", "reliable")
+func show_briefed(epoch: int, seats: Array) -> void:
+	if epoch == generation and is_instance_valid(briefing):
+		briefing.set_players(briefing.get_meta("names"), seats, loaded_slot)
+
+func try_begin() -> void:
+	if ready_peers.size() < peers.size() or briefed.size() < peers.size():
+		return
+	if current_game not in Briefing.COUNTED:
+		begin()
+		return
+	counting_at = Time.get_ticks_msec()
+	for id in peers:
+		count_down.rpc_id(id, generation)
+
+@rpc("authority", "call_remote", "reliable")
+func count_down(epoch: int) -> void:
+	if epoch == generation and is_instance_valid(briefing):
+		briefing.close()
+		briefing.countdown.begin()
+		show_game_menu(false)
+
+func begin() -> void:
+	loading = false
+	playing = true
+	counting_at = 0
+	played.append(current_event)
+	match_node.process_mode = Node.PROCESS_MODE_INHERIT
+	for id in peers:
+		begin_match.rpc_id(id, generation)
 @rpc("authority", "call_remote", "reliable")
 func begin_match(epoch: int) -> void:
 	if epoch != generation or not is_instance_valid(match_node):
 		return
 	playing = true
+	if is_briefing():
+		briefing.close()
 	match_node.process_mode = Node.PROCESS_MODE_INHERIT
 	last_input.clear()
 	received_sequence = -1
@@ -547,7 +620,9 @@ func send_state() -> void:
 			sync_state.rpc_id(id, generation, server_sequence, part, count, raw.size(), bytes)
 
 func _physics_process(delta: float) -> void:
-	if server and loading and Time.get_ticks_msec() - loading_at > 60000:
+	if server and counting_at > 0 and Time.get_ticks_msec() - counting_at >= Briefing.Countdown.SECONDS * 1000:
+		begin()
+	elif server and loading and ready_peers.size() < peers.size() and Time.get_ticks_msec() - loading_at > 60000:
 		return_to_lobby()
 	if not playing or not is_instance_valid(match_node):
 		return
@@ -587,7 +662,7 @@ func _physics_process(delta: float) -> void:
 		command.rpc_id(1, generation, movement, match_node.local_yaw, match_node.local_pitch, buttons)
 
 func _input(event: InputEvent) -> void:
-	if server or not playing or not is_instance_valid(match_node):
+	if server or not is_instance_valid(match_node) or not (playing or is_briefing()):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
@@ -650,8 +725,12 @@ func show_game_menu(open: bool) -> void:
 		suppress_mouse_until_release = true
 	if is_instance_valid(overlay):
 		overlay.queue_free()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or current_game in [0, 4] or match_node.finished else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or is_briefing() or current_game in [0, 4] or match_node.finished else Input.MOUSE_MODE_CAPTURED
+	if is_briefing():
+		briefing.side.visible = not open # Both panels use the same side.
 	if not open:
+		if is_briefing():
+			briefing.focus()
 		return
 	overlay = CanvasLayer.new()
 	overlay.layer = 30
@@ -675,6 +754,7 @@ func return_to_lobby() -> void:
 		played.erase(current_event)
 	playing = false
 	loading = false
+	counting_at = 0
 	clear_match()
 	for member in peers.values():
 		member.ready = false
@@ -708,6 +788,7 @@ func on_peer_left(id: int) -> void:
 	if peers.is_empty():
 		playing = false
 		loading = false
+		counting_at = 0
 		clear_match()
 		room_code = ""
 		owner_id = 0

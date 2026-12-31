@@ -6,19 +6,14 @@ const FocusRing = preload("res://scripts/minigames/japan_subway/subway_focus_rin
 const SHUTTER_SOUND = preload("res://assets/standalone-sounds/camera_shutter.mp3")
 const ERROR_SOUND = preload("res://assets/standalone-sounds/error.mp3")
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th"]
-signal ready_pressed
 signal replay_pressed
 var root: Control
-var intro: PanelContainer
 var result := preload("res://scripts/ui/match_result.gd").new()
 var focus_ring: FocusRing
 var feedback_audio: AudioStreamPlayer
-var ready_button: Button
-var instructions: Label
 var route := preload("res://scripts/minigames/japan_subway/subway_ticket.gd").new()
 var clock_panel: Control
 var clock_label: Label
-var backdrop: ColorRect
 var alert := Control.new()
 var sweat := Control.new()
 var sweat_motion: Tween
@@ -38,7 +33,6 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Sports.make_theme()
 	add_child(root)
-	backdrop = Sports.backdrop(root)
 	feedback_audio = AudioStreamPlayer.new()
 	feedback_audio.name = "PhotoFeedbackAudio"
 	feedback_audio.volume_db = -6.0
@@ -54,22 +48,6 @@ func _ready() -> void:
 	sweat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sweat.draw.connect(draw_sweat)
 	sweat.hide()
-	intro = centered_panel(Vector2(480, 310))
-	var intro_box := VBoxContainer.new()
-	intro_box.add_theme_constant_override("separation", 14)
-	intro.add_child(intro_box)
-	intro_box.add_child(Sports.stripes())
-	intro_box.add_child(label(tr("Candid Commute"), 40))
-	instructions = label("", 16)
-	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	intro_box.add_child(instructions)
-	ready_button = Button.new()
-	ready_button.text = tr("Ready")
-	ready_button.custom_minimum_size.y = 48
-	ready_button.pressed.connect(func():
-		intro.hide()
-		ready_pressed.emit())
-	intro_box.add_child(ready_button)
 	tick.stream = preload("res://assets/kenney_interface-sounds/Audio/tick_002.ogg")
 	tick.volume_db = -8.0
 	add_child(tick)
@@ -83,45 +61,14 @@ func _ready() -> void:
 	clock_panel = route.ticket
 	clock_label = route.clock
 	route.hide()
-	intro.visibility_changed.connect(refresh_backdrop)
-	refresh_backdrop()
 	root.add_child(result)
 	result.set_actions([[tr("Play Again"),replay_pressed.emit],[tr("Main Menu"),Sports.open_main_menu.bind(self)]])
-	ready_button.grab_focus()
-
-func refresh_backdrop() -> void:
-	backdrop.visible = intro.visible
-
-func label(value: String, font_size: int) -> Label:
-	var item := Label.new()
-	item.text = value
-	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	item.add_theme_font_size_override("font_size", font_size)
-	if font_size >= 28:
-		Sports.heading(item, font_size)
-		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	return item
-
-func centered_panel(dimensions: Vector2) -> PanelContainer:
-	var panel := PanelContainer.new()
-	root.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.offset_left = -dimensions.x * 0.5
-	panel.offset_right = dimensions.x * 0.5
-	panel.offset_top = -dimensions.y * 0.5
-	panel.offset_bottom = dimensions.y * 0.5
-	return panel
 
 func attach_player(player: Node3D) -> void:
 	player.focus_missed.connect(show_photo_feedback.bind(false))
 	player.state_changed.connect(func(): refresh_capture(player))
 	player.caught.connect(func(): refresh_capture(player))
 	player.photo_taken.connect(show_photo_feedback.bind(true))
-
-func configure_round(duration: float, bonus: int) -> void:
-	instructions.text = tr("Take as many photos as you can in {seconds}s!\nHold left mouse or Space to focus.\nRelease when the focus marks align and turn green.\nLower your phone before they look up!\nNever get caught: +{bonus} points!").format({"seconds": ceili(duration), "bonus": bonus})
 
 func refresh_time(seconds: int) -> void:
 	clock_label.text = tr("{minutes}:{seconds}").format({"minutes": seconds / 60, "seconds": "%02d" % (seconds % 60)})
@@ -218,7 +165,6 @@ func draw_alert() -> void:
 func reset() -> void:
 	clear_countdown()
 	clear_alert()
-	intro.hide()
 	result.dismiss()
 	focus_ring.clear_feedback()
 	feedback_audio.stop()

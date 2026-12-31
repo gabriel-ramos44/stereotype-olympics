@@ -50,8 +50,22 @@ func run() -> void:
 		assert(not room.loading and not room.playing)
 		if not guest:
 			room.request_start.rpc_id(1)
+		while not room.is_briefing() and check_time():
+			await process_frame
+		# The match waits for both, and a mark can be taken back.
+		if guest:
+			await create_timer(1.0).timeout
+			assert(room.is_briefing() and not room.playing)
+		else:
+			for value in [true, false]:
+				room.briefing.button.pressed.emit()
+				while room.is_briefing() and room.briefing.is_ready(0) != value and check_time():
+					await process_frame
+				assert(room.is_briefing() and not room.playing)
+		room.briefing.button.pressed.emit()
 		while not room.playing and check_time():
 			await process_frame
+		assert(not room.is_briefing())
 		var game: int = room.current_game
 		drawn.append(game)
 		while not room.match_node.snapshot_received and check_time():

@@ -4,7 +4,7 @@
 
 O [plano de identidade visual](VISUAL_IDENTITY.md) registra a referência escolhida para a abertura. O menu principal combina estádio 3D, elenco animado e marca recortada. O foco usa triângulo creme e faixa coral escura `#C73528` com texto creme. Formulários aparecem após selecionar a ação. A prática reaproveita a mesma lista e Esc devolve o foco à escolha anterior.
 
-Usar Nunito Black nos títulos e ações. Os cartões creme com as três faixas de `Sports.stripes()` ficam somente nas introduções das partidas, que serão refeitas com imagens de referência. Pausa e resultado não usam cartões.
+Usar Nunito Black nos títulos e ações. Instruções, pausa e resultado não usam cartões creme.
 
 A direção testada e aprovada na Índia passa a valer para todas as interfaces existentes. Substitui o acabamento Wii Sports / Frutiger Aero anterior. Preservar a economia de informação durante a partida e as regras específicas de cada modalidade.
 
@@ -12,6 +12,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 
 - Superfícies foscas creme `#FFF5E6`, texto azul profundo `#192C46`, ação coral `#FF6554`, detalhes teal (`#16877F` em texto, `#35C6BB` em indicadores) e amarelo `#FFD35A` em celebrações.
 - Tipografia forte para títulos, textos auxiliares menores e legíveis, cantos suaves e sombras curtas. Sem vidro, brilho ou contornos celestes. Usar azul profundo nos botões para contraste.
+- **Instruções:** `scripts/ui/match_briefing.gd`. Lateral azul-escura inclinada com objetivo, controles essenciais com ícones do Kenney, pontos, uma dica e `Ready`, ao lado de uma cena do minigame. Online, cada jogador aparece com a sua cor e um ✓ quando está pronto. Os textos ficam em `GAMES`; as cenas são geradas por `tools/bake_briefings.gd` em `assets/ui/briefings`. Sem elas, aparece a própria partida.
 - **Pausa:** `scripts/ui/match_sidebar.gd`. Lateral azul-escura inclinada com as três cores do festival, título creme e a mesma lista do menu. O jogo fica desfocado ao lado; em salas online permanece nítido, porque a partida continua.
 - **Resultado:** `scripts/ui/match_result.gd`. Letreiro com contorno sobre a cena final, letras que entram uma a uma e opções na base, que aparecem um instante depois. Amarelo e confete somente na vitória; os demais resultados usam creme.
 - **Pontos do minigame:** `scripts/ui/match_points.gd`. Faixas inclinadas com a cor de cada jogador, da última colocação para a primeira; a do jogador local é mais larga.
@@ -31,14 +32,14 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 
 ## Metrô
 
-- Bilhete creme com o relógio e o trenzinho. No canto oposto, um cartão arredondado por jogador, preenchido com a cor dele, com retrato, nome e fotos. O do jogador local tem borda creme e o de quem foi pego fica cinza. Introdução e resultado seguem os cartões de festival; resultado mantém as fotos obtidas e replay.
+- Bilhete creme com o relógio e o trenzinho. No canto oposto, um cartão arredondado por jogador, preenchido com a cor dele, com retrato, nome e fotos. O do jogador local tem borda creme e o de quem foi pego fica cinza. O resultado mantém as fotos obtidas e o replay.
 - Quatro arcos delimitam o corpo inteiro do passageiro. Segmentos móveis diminuem até coincidir com as marcas fixas e ficam verdes na janela de soltura. Usar teal e creme com sombra azul profunda para contraste; sem círculo completo, barra de progresso ou instrução durante o foco.
 - Após soltar, indicador persiste brevemente verde no acerto ou vermelho no erro, com fade e som correspondente. Não exibir legendas de acerto/erro ou contagens nesse feedback. Nova tentativa interrompe a resposta anterior sem bloqueio.
 - Flagrante mostra o estado eliminado e a contagem congelada até o fim, sem novas tentativas. Contagens ficam no estado eliminado e no resultado. Não importar corações, munição ou medidor de arremesso.
 
 ## Travessia e playground de empurrões
 
-- Ajuda somente antes da partida e na pausa, com título, instruções, alternância de bots secundária e ação coral. Diferenciar `Ready` de `Resume` conforme o estado existente. Preservar os comportamentos de pausa de cada arena.
+- Ajuda somente antes da partida e na pausa. A alternância de bots fica na pausa. Preservar os comportamentos de pausa de cada arena.
 - Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os corredores; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
 - Playground mantém somente a mira discreta durante a ação. Não inventar resultado ou pontuação nesse sandbox.
 

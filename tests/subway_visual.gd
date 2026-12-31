@@ -292,12 +292,12 @@ func run() -> void:
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	await create_timer(0.3).timeout
-	assert(arena.hud.intro.visible and not arena.started)
+	assert(arena.briefing.is_open() and not arena.started)
 	check_indoor_materials(arena)
 	var ambience: AudioStreamPlayer = arena.get_node("CarriageAmbience")
 	assert(not ambience.playing and ambience.stream.loop)
 	await snapshot("intro")
-	arena.hud.ready_button.pressed.emit()
+	arena.briefing.button.pressed.emit()
 	var before_scan: float = arena.passenger.remaining
 	assert(not arena.started and not arena.round_chime.playing and arena.hud.countdown.visible)
 	assert(arena.hud.tick.playing and arena.hud.tick.pitch_scale == 1.0)
@@ -327,7 +327,7 @@ func run() -> void:
 	ambience.seek(ambience.stream.get_length()-0.12)
 	await create_timer(0.35).timeout
 	assert(ambience.playing and ambience.get_playback_position() < 1.0)
-	assert(arena.started and not arena.hud.intro.visible)
+	assert(arena.started and not arena.briefing.is_open())
 	assert(arena.hud.clock_panel.visible and arena.hud.clock_label.text == "0:45")
 	arena.bots.clear()
 	await create_timer(0.25).timeout
@@ -512,8 +512,8 @@ func run() -> void:
 	arena.local_slot = 4
 	root.add_child(arena)
 	arena.set_physics_process(false)
-	await create_timer(0.2).timeout
-	assert(root.get_visible_rect().encloses(arena.hud.intro.get_global_rect()))
+	await create_timer(0.5).timeout # The panel slides in.
+	assert(root.get_visible_rect().encloses(arena.briefing.button.get_global_rect()))
 	await snapshot("intro-small")
 	arena.start_round()
 	arena.advance(3.0)

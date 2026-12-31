@@ -77,13 +77,22 @@ func run() -> void:
 	assert(root.get_visible_rect().encloses(room.lobby.list.bounds()))
 	root.size = Vector2i(1280,720)
 	# The draw plays before the match opens, and returning rebuilds the lobby.
-	room.load_match(1,4,6,[0,1,3,4,5],0,0,{},[3,77,[0]])
+	room.load_match(1,4,6,[0,1,3,4,5],0,0,{0: "Gabriel", 1: "Alex", 3: "Jamie", 4: "Taylor", 5: "MaximilianAlexander12345"},[3,77,[0]])
 	assert(not room.ui.visible)
 	await create_timer(3.6).timeout
 	await capture("draw")
 	await until(func(): return is_instance_valid(room.match_node))
 	assert(room.stage == null and room.stadium == null)
+	assert(room.is_briefing() and room.briefing.button.has_focus())
+	room.show_briefed(1,[1,5])
+	await capture("briefing")
+	await key(KEY_ESCAPE)
+	assert(is_instance_valid(room.overlay) and not room.briefing.side.visible)
+	await capture("briefing-menu")
+	await key(KEY_ESCAPE)
+	assert(room.briefing.side.visible and room.briefing.button.has_focus())
 	room.begin_match(1)
+	assert(not room.is_briefing())
 	await capture("match")
 	room.show_points(1,[[0,1,10,25.4],[5,2,7,31.0],[1,3,5,40.2],[4,4,3,61.0],[3,5,1,-1]])
 	await create_timer(1.0).timeout

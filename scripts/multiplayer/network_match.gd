@@ -181,7 +181,6 @@ func configure_replica() -> void:
 			actor.network_replica = true
 			actor.visible = i in occupied
 	if game == 0:
-		arena.hud.ready_pressed.disconnect(arena.start_round)
 		arena.hud.replay_pressed.disconnect(arena.start_round)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if game == 1 or is_kangaroo() else Input.MOUSE_MODE_VISIBLE
 

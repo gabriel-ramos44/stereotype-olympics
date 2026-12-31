@@ -140,6 +140,8 @@ func _ready() -> void:
 		hud.restart_requested.connect(reset)
 	if capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if race:
+		preload("res://scripts/ui/match_briefing.gd").offer(self, 3 if race.circuit else 2)
 
 func _exit_tree() -> void:
 	Engine.physics_ticks_per_second = previous_tick_rate

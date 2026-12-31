@@ -49,6 +49,9 @@ var pepper_effects: PepperSpray
 var round_chime := AudioStreamPlayer.new()
 @onready var ambience: AudioStreamPlayer = $CarriageAmbience
 
+const Briefing = preload("res://scripts/ui/match_briefing.gd")
+## Instructions shown before the first practice round.
+var briefing: Control
 var appearance_seed := 0
 var occupied_seats: Array = []
 var appearance_rng := RandomNumberGenerator.new()
@@ -106,7 +109,6 @@ func _ready() -> void:
 	countdown_changed.connect(hud.show_countdown.bind(player, camera))
 	hud.route.attach(actors,local_slot)
 	hud.focus_ring.attach(player, passenger.presentation, camera)
-	hud.configure_round(round_duration, CLEAN_BONUS)
 	time_changed.connect(hud.refresh_time)
 	pepper_effects = PepperSpray.new()
 	pepper_effects.name = "PepperSprayEffects"
@@ -116,11 +118,13 @@ func _ready() -> void:
 	pepper_effects.spray_finished.connect(on_spray_finished)
 	for actor in actors:
 		actor.caught.connect(on_actor_caught.bind(actor))
-	hud.ready_pressed.connect(start_round)
 	hud.replay_pressed.connect(start_round)
 	passenger.attention_changed.connect(refresh_passenger)
 	passenger.distraction_ending.connect(passenger.presentation.warn_before_scan)
 	passenger.reset_cycle()
+	if not has_meta("online"):
+		briefing = Briefing.attach(self, 0)
+		briefing.started.connect(start_round)
 
 func draw_roster() -> Array[Catalog.Appearance]:
 	var looks := Catalog.paired_roster("japan_subway",participant_count,appearance_rng.randi())
@@ -153,6 +157,8 @@ func set_participant_look(actor: Participant, look: Catalog.Appearance) -> void:
 	actor.caught.connect(actor.presentation.react)
 
 func start_round() -> void:
+	if briefing:
+		briefing.close()
 	if countdown_left > 0.0:
 		return
 	round_chime.stop()

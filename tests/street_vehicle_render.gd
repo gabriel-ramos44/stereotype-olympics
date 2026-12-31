@@ -16,6 +16,7 @@ func run() -> void:
 		root.add_child(arena)
 		arena.traffic.set_physics_process(false)
 		arena.hud.show_help(false)
+		arena.briefing.close()
 		for vehicle in arena.traffic.vehicles:
 			vehicle.visible = false
 		var selected := []

@@ -108,6 +108,7 @@ func _ready() -> void:
 	add_child(director)
 	build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	preload("res://scripts/ui/match_briefing.gd").offer(self, 1)
 
 func setup_inputs() -> void:
 	var bindings := {"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE, "restart": KEY_R, "sprint": KEY_SHIFT, "crouch": KEY_CTRL, "dodge_left": KEY_Q, "dodge_right": KEY_E, "roll": KEY_ALT}

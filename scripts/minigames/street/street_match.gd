@@ -28,6 +28,9 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var traffic: Node3D
+const Briefing = preload("res://scripts/ui/match_briefing.gd")
+## Instructions shown before the first practice race.
+var briefing: Control
 var running := false
 var bots_enabled := true
 var finished := false
@@ -137,6 +140,9 @@ func _ready() -> void:
 		actor.add_child(crash)
 		crash.respawn_requested.connect(respawn_runner)
 		crashes[actor] = crash
+	if not has_meta("online"):
+		briefing = Briefing.attach(self, 4)
+		briefing.started.connect(start)
 
 func sides() -> int:
 	return clampi(team_size, 1, 3) * 2 if free_for_all else 2
@@ -145,6 +151,8 @@ func spawn_at(team: int, slot: int) -> Vector3:
 	return Vector3((slot * 2 + team) * 1.2 - (clampi(team_size, 1, 3) * 2 - 1) * 0.6, 0.02, 10.0)
 
 func start() -> void:
+	if briefing:
+		briefing.close()
 	if finished:
 		reset_positions()
 	running = true

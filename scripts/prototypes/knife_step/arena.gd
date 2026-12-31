@@ -23,7 +23,9 @@ var layout := Layout.new()
 var routes := layout.routes
 var overview := preload("res://scripts/prototypes/knife_step/watch_camera.gd").new()
 var panel := Control.new()
-var intro := Control.new()
+const Briefing = preload("res://scripts/ui/match_briefing.gd")
+## Instructions shown before the first practice match.
+var briefing: Control
 var sidebar := preload("res://scripts/ui/match_sidebar.gd").new()
 var hud := Screen.new()
 var result := hud.result
@@ -31,9 +33,6 @@ var match_hud := preload("res://scripts/prototypes/knife_step/knife_hud.gd").new
 signal standings_changed(health: int, survivors: int, total: int)
 signal life_taken(source: CharacterBody3D, victim: CharacterBody3D)
 signal blades_met(first: CharacterBody3D, second: CharacterBody3D, point: Vector3)
-var title := Label.new()
-var instructions := Label.new()
-var button := Button.new()
 var running := false
 var finished := false
 var result_delay := Timer.new()
@@ -123,44 +122,25 @@ func _ready() -> void:
 	hud.add_child(panel)
 	panel.theme = Sports.festival_theme()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_child(intro)
-	intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Sports.backdrop(intro)
-	var center := CenterContainer.new()
-	intro.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := PanelContainer.new()
-	center.add_child(card)
-	var column := VBoxContainer.new()
-	card.add_child(column)
-	column.add_child(Sports.stripes())
-	column.add_child(title)
-	Sports.heading(title, 30)
-	column.add_child(instructions)
-	column.add_child(button)
-	button.pressed.connect(play)
-	title.text = tr("Knife Step")
-	button.text = tr("Ready")
-	instructions.text = tr("Most points wins. You have %d HP.\n1 point per HP taken · 2 per knockout · 3 for the last one standing\nMouse to look · WASD to move · Space to jump\nLeft click · Quick cut (1)     Right click · Heavy cut (2)\nHits from behind deal 1 extra damage.\nShift + WASD to dash. Dash during windup to feint.\nAttack during a dash for a thrust (W),\ncross cut (A/D) or retreat cut (S).") % Actor.MAX_LIFE
 	var home := [tr("Main Menu"),Sports.open_main_menu.bind(self)]
 	panel.add_child(sidebar)
 	sidebar.setup(tr("Paused"),[[tr("Resume"),play],home],tr("WASD: move · Space: jump\nLeft click: quick cut · Right click: heavy cut\nShift + WASD: dash\nDash during windup to feint\nAttack during a dash for a special cut"))
 	panel.add_child(result)
 	result.set_actions([[tr("Play Again"),play],home])
 	show_menu()
+	if not has_meta("online"):
+		briefing = Briefing.attach(self, 5)
+		briefing.started.connect(play)
 
 func show_menu() -> void:
 	running = false
 	match_hud.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	panel.show()
-	intro.visible = not started
 	if finished:
 		show_result()
 	elif started:
 		sidebar.open()
-	else:
-		button.grab_focus()
 
 func show_result() -> void:
 	var place := Championship.place_of(match_report(), player.team_id)
@@ -185,6 +165,8 @@ func change_looks() -> void:
 			actors[index].wear(roster[index])
 
 func play() -> void:
+	if briefing:
+		briefing.close()
 	result_delay.stop()
 	if finished:
 		change_looks()
