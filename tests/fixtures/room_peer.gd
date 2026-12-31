@@ -36,15 +36,29 @@ func run() -> void:
 	while room.local_room.size() < 2 and check_time():
 		await process_frame
 	print("Both members ready")
-	for game in range(5):
+	var drawn := []
+	for turn in range(5):
+		var id: int = room.multiplayer.get_unique_id()
+		assert(not room.local_room[id].ready, "Everyone marks Ready again for each match")
 		if not guest:
-			room.request_start.rpc_id(1, game, 1, true)
-		while (not room.playing or room.current_game != game) and check_time():
+			# An early Start is ignored until both players are ready.
+			room.request_start.rpc_id(1)
+		room.mark_ready.rpc_id(1, true)
+		while not room.can_start(room.local_room) and check_time():
 			await process_frame
+		assert(not room.loading and not room.playing)
+		if not guest:
+			room.request_start.rpc_id(1)
+		while not room.playing and check_time():
+			await process_frame
+		var game: int = room.current_game
+		drawn.append(game)
 		while not room.match_node.snapshot_received and check_time():
 			await process_frame
 		assert(room.match_node.arena.player == room.match_node.arena.actors[1 if guest else 0])
 		assert(room.match_node.arena.actors.size() == 2)
+		while countdown(room.match_node) > 0.0 and check_time():
+			await process_frame
 		var before: Vector3 = room.match_node.arena.player.position
 		if guest and game != 0:
 			# Exercise the actual command RPC, independent of window focus.
@@ -62,8 +76,21 @@ func run() -> void:
 		while room.playing and check_time():
 			await process_frame
 		await create_timer(0.25).timeout
+	# Four countries before any repeats, and Australia alternates its two maps.
+	var countries := drawn.map(func(game: int): return 2 if game == 3 else (3 if game == 4 else game))
+	for country in 4:
+		assert(country in countries.slice(0, 4))
+	assert(countries[4] != countries[3])
+	if countries[4] == 2:
+		assert(2 in drawn and 3 in drawn)
 	print("TEST_RESULT: PASS")
 	quit()
+# Nobody can move before the match begins.
+func countdown(game_match: Node) -> float:
+	if game_match.game == 1:
+		return game_match.arena.countdown_left
+	return game_match.arena.race.countdown if game_match.is_kangaroo() else 0.0
+
 func check_time() -> bool:
 	if Time.get_ticks_msec() > deadline:
 		push_error("Network test timed out")

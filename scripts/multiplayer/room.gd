@@ -1,12 +1,21 @@
 extends Node
 ## One private playtest room per server process. The room owner is always a client.
 const Match = preload("res://scripts/multiplayer/network_match.gd")
+const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 1
+const VERSION := 2
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
+const Lobby = preload("res://scripts/ui/festival_lobby.gd")
 const GAMES := ["Candid Commute", "India", "Kangaroo - Outback", "Kangaroo - Circuit", "Street Crossing"]
+## Globe countries that can be drawn, with their maps. The United Kingdom waits for the online knives.
+const EVENTS := {0: [0], 1: [1], 2: [2, 3], 3: [4]}
+const SEATS := 6
+## Size of the lobby cast. The server only draws an index, without loading the characters.
+const LOOKS := 7
+const SIDE := Vector2(30, 0)
 var server := false
+## Server: each member has "name", "seat", "look" and "ready". Clients keep a copy in local_room.
 var peers := {}
 var room_code := ""
 var owner_id := 0
@@ -18,17 +27,22 @@ var loading := false
 var elapsed := 0.0
 var last_input := []
 var local_room := {}
+var played: Array[int] = []
+var current_event := -1
+var cycle := randi() % 2
 var ui: CanvasLayer
 var menu: Menu
+var lobby: Lobby
+var lobby_state := []
 var stadium: Node3D
+var stage: Node3D
+## Changes with every screen, so an interrupted camera move does not open an old one.
+var view := 0
 var panel: VBoxContainer
 var address: LineEdit
 var nickname: LineEdit
 var code: LineEdit
 var status: Label
-var game_picker: OptionButton
-var size_picker: OptionButton
-var bots_picker: CheckButton
 var overlay: CanvasLayer
 var local_menu_open := false
 var suppress_mouse_until_release := true
@@ -47,6 +61,9 @@ var loading_at := 0
 var endpoint_saved := ""
 var local_server_pid := -1
 var auto_host_local := true
+var link: Link
+var use_steam := DisplayServer.get_name() != "headless"
+var steam_port := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -67,6 +84,12 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(on_peer_left)
 		print("ROOM_SERVER_READY: ", port)
 	else:
+		link = Link.new()
+		add_child(link)
+		link.joined.connect(open_client.bind("127.0.0.1"))
+		link.not_found.connect(func(): leave(tr("Room code not found.")))
+		link.failed.connect(leave)
+		link.host_left.connect(func(): leave(tr("The host left the room.")))
 		multiplayer.connected_to_server.connect(on_connected)
 		multiplayer.connection_failed.connect(on_connection_failed)
 		multiplayer.server_disconnected.connect(on_server_lost)
@@ -75,9 +98,6 @@ func _ready() -> void:
 func create_root() -> Control:
 	if is_instance_valid(ui):
 		ui.queue_free()
-	if not is_instance_valid(stadium) and DisplayServer.get_name() != "headless":
-		stadium = preload("res://scenes/festival_stadium.tscn").instantiate()
-		add_child(stadium)
 	ui = CanvasLayer.new()
 	ui.layer = 20
 	add_child(ui)
@@ -88,19 +108,16 @@ func create_root() -> Control:
 	style_fields(root.theme)
 	return root
 
-func create_panel() -> VBoxContainer:
-	var root := create_root()
-	SPORTS.backdrop(root)
-	var center := CenterContainer.new()
-	root.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := PanelContainer.new()
-	card.custom_minimum_size.x = 740
-	center.add_child(card)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	card.add_child(box)
-	return box
+func swap(from: Node3D, to: Node3D) -> void:
+	from.hide()
+	from.process_mode = Node.PROCESS_MODE_DISABLED
+	to.show()
+	to.process_mode = Node.PROCESS_MODE_INHERIT
+
+func discard(venue: Node3D) -> void:
+	if is_instance_valid(venue):
+		remove_child(venue)
+		venue.queue_free()
 
 func style_fields(theme: Theme) -> void:
 	var normal := SPORTS.festival_panel(Color("e9e2d7"), 10)
@@ -114,9 +131,6 @@ func style_fields(theme: Theme) -> void:
 	theme.set_color("font_color", "LineEdit", SPORTS.FESTIVAL_INK)
 	theme.set_color("font_placeholder_color", "LineEdit", Color("53677b"))
 	theme.set_color("caret_color", "LineEdit", SPORTS.FESTIVAL_INK)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		theme.set_stylebox(state, "OptionButton", normal if state in ["normal", "disabled"] else focus)
-		theme.set_color("font_color" if state == "normal" else "font_%s_color" % state, "OptionButton", SPORTS.FESTIVAL_INK)
 
 func label(text_value: String, heading := false) -> Label:
 	var item := Label.new()
@@ -140,7 +154,27 @@ func button(title: String, action: Callable, secondary := false) -> Button:
 	return result
 
 func show_main(message := "") -> void:
+	view += 1
+	var current := view
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if DisplayServer.get_name() != "headless":
+		if is_instance_valid(ui):
+			ui.hide()
+		if not is_instance_valid(stadium):
+			stadium = preload("res://scenes/festival_stadium.tscn").instantiate()
+			stadium.visible = not is_instance_valid(stage)
+			add_child(stadium)
+		if is_instance_valid(stage):
+			if stage.visible:
+				await stage.leave(-SIDE).finished
+				if current != view:
+					return
+			swap(stage, stadium)
+			discard(stage)
+			stage = null
+			await stadium.arrive(-SIDE).finished
+			if current != view:
+				return
 	var root := create_root()
 	menu = Menu.new()
 	root.add_child(menu)
@@ -148,6 +182,7 @@ func show_main(message := "") -> void:
 	menu.setup(GAMES, pending_name, endpoint_saved if not endpoint_saved.is_empty() else default_endpoint, pending_code)
 	menu.room_requested.connect(connect_room)
 	menu.practice_requested.connect(func(i: int): get_tree().change_scene_to_file(Match.SCENES[i]))
+	menu.form_opened.connect(prepare_form)
 	nickname = menu.nickname
 	address = menu.address
 	code = menu.code
@@ -155,6 +190,19 @@ func show_main(message := "") -> void:
 	if not message.is_empty():
 		menu.open_form(pending_create, message)
 
+func is_local(endpoint: String) -> bool:
+	return endpoint.get_slice(":", 0) in ["127.0.0.1", "localhost"]
+
+## Steam replaces the server address. A dedicated server configured for the build keeps its field.
+func prepare_form() -> void:
+	if not use_steam or not is_local(address.text.strip_edges()):
+		return
+	if link.open():
+		menu.hide_server()
+		if nickname.text.is_empty():
+			nickname.text = link.player_name().left(nickname.max_length)
+	else:
+		menu.hint = tr("Open Steam to play with friends online.")
 func connect_room(create: bool) -> void:
 	if connected:
 		return
@@ -184,7 +232,12 @@ func connect_room(create: bool) -> void:
 	connected = true
 	status.show()
 	status.text = tr("Connecting...")
-	if auto_host_local and create and endpoint in ["127.0.0.1", "localhost"] and (local_server_pid <= 0 or not OS.is_process_running(local_server_pid)):
+	var over_steam: bool = use_steam and link.active and is_local(endpoint)
+	steam_port = port if over_steam and create else 0
+	if over_steam and not create:
+		link.join(pending_code)
+		return
+	if auto_host_local and create and is_local(endpoint) and (local_server_pid <= 0 or not OS.is_process_running(local_server_pid)):
 		var probe := ENetMultiplayerPeer.new()
 		if probe.create_server(port, 1) == OK:
 			probe.close()
@@ -196,19 +249,15 @@ func connect_room(create: bool) -> void:
 			if local_server_pid < 0:
 				leave(tr("Could not start the local server."))
 				return
-			status.text = tr("Starting local server...")
 			await get_tree().create_timer(1.5).timeout
+	open_client(port, endpoint)
+
+func open_client(port: int, endpoint: String) -> void:
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_client(endpoint, port) != OK:
-		status.show()
-		status.text = tr("Could not connect to server.")
-		menu.set_busy(false)
-		connected = false
+		leave(tr("Could not connect to server."))
 		return
 	multiplayer.multiplayer_peer = peer
-	connected = true
-	status.show()
-	status.text = tr("Connecting...")
 
 func on_connected() -> void:
 	request_room.rpc_id(1, VERSION, pending_create, pending_name, pending_code)
@@ -226,7 +275,7 @@ func request_room(version: int, create: bool, player_name: String, supplied_code
 	var id := multiplayer.get_remote_sender_id()
 	if peers.has(id):
 		return
-	player_name = player_name.strip_edges().left(24)
+	player_name = player_name.strip_escapes().strip_edges().left(24)
 	if version != VERSION or player_name.is_empty():
 		reject.rpc_id(id, tr("Incompatible game version or invalid name."))
 		return
@@ -239,12 +288,16 @@ func request_room(version: int, create: bool, player_name: String, supplied_code
 	elif supplied_code != room_code or room_code.is_empty():
 		reject.rpc_id(id, tr("Room code not found."))
 		return
-	if playing or loading or peers.size() >= 6:
+	if playing or loading or peers.size() >= SEATS:
 		reject.rpc_id(id, tr("Room is full or a game is in progress."))
 		return
-	peers[id] = player_name
+	peers[id] = {"name": player_name, "seat": free_value("seat", SEATS)[0], "look": free_value("look", LOOKS).pick_random(), "ready": false}
 	print("ROOM_MEMBER_COUNT: ", peers.size())
 	broadcast_room()
+
+func free_value(field: String, count: int) -> Array:
+	var taken := peers.values().map(func(member: Dictionary): return member[field])
+	return range(count).filter(func(value: int): return value not in taken)
 
 func generate_code() -> String:
 	const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -259,158 +312,145 @@ func reject(message: String) -> void:
 
 func broadcast_room() -> void:
 	for id in peers:
-		room_updated.rpc_id(id, room_code, owner_id, peers, current_game, current_size, fill_bots)
+		room_updated.rpc_id(id, room_code, owner_id, peers)
 
+## The server only sends this while the room is in the lobby.
 @rpc("authority", "call_remote", "reliable")
-func room_updated(value: String, host: int, members: Dictionary, game: int, size: int, bots: bool) -> void:
+func room_updated(value: String, host: int, members: Dictionary) -> void:
 	room_code = value
 	owner_id = host
 	local_room = members
-	current_game = game
-	current_size = size
-	fill_bots = bots
-	if not is_instance_valid(match_node):
-		show_lobby()
+	playing = false
+	clear_match()
+	if steam_port > 0 and not link.hosting():
+		link.host(room_code, steam_port)
+	show_lobby()
 
 func show_lobby() -> void:
+	# A draw hides the lobby. Anything else only needs the new state.
+	if is_instance_valid(lobby) and ui.visible:
+		refresh_lobby()
+		return
+	view += 1
+	var current := view
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	panel = create_panel()
-	panel.add_child(SPORTS.stripes())
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 20)
-	panel.add_child(header)
-	var heading := label(tr("Private Room"), true)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.reparent(header)
-	var pin := label(room_code, true)
-	pin.add_theme_color_override("font_color", SPORTS.FESTIVAL_TEAL)
-	pin.reparent(header)
-	var copy := button(tr("Copy Code"), func(): DisplayServer.clipboard_set(room_code), true)
-	copy.reparent(header)
-	copy.grab_focus()
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 32)
-	panel.add_child(columns)
-	var roster := VBoxContainer.new()
-	var settings := VBoxContainer.new()
-	for section in [roster, settings]:
-		section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		section.add_theme_constant_override("separation", 8)
-		columns.add_child(section)
-		var caption := Label.new()
-		caption.text = tr("Players") if section == roster else tr("Match settings")
-		SPORTS.heading(caption, 21)
-		section.add_child(caption)
-	for id in local_room:
-		var member := Label.new()
-		member.text = tr("%s (Host)") % local_room[id] if id == owner_id else str(local_room[id])
-		member.tooltip_text = member.text
-		member.mouse_filter = Control.MOUSE_FILTER_PASS
-		member.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		member.custom_minimum_size.x = 180
-		member.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		roster.add_child(member)
-	var is_host := multiplayer.get_unique_id() == owner_id
-	game_picker = OptionButton.new()
-	for game in GAMES:
-		game_picker.add_item(tr(game))
-	game_picker.select(current_game)
-	game_picker.disabled = not is_host
-	settings.add_child(game_picker)
-	size_picker = OptionButton.new()
-	for size in range(1, 4):
-		size_picker.add_item(tr("%d vs %d") % [size, size], size)
-	size_picker.select(maxi(current_size, ceili(local_room.size() / 2.0)) - 1)
-	size_picker.disabled = not is_host
-	settings.add_child(size_picker)
-	bots_picker = CheckButton.new()
-	bots_picker.text = tr("Fill empty seats with bots")
-	bots_picker.button_pressed = fill_bots
-	bots_picker.disabled = not is_host
-	settings.add_child(bots_picker)
-	game_picker.item_selected.connect(func(index: int): bots_picker.disabled = not is_host or index in [2, 3])
-	if current_game in [2, 3]:
-		bots_picker.disabled = true
-	if is_host:
-		game_picker.item_selected.connect(func(_index: int): send_settings())
-		size_picker.item_selected.connect(func(_index: int): send_settings())
-		bots_picker.toggled.connect(func(_value: bool): send_settings())
-		button(tr("Start Game"), func(): request_start.rpc_id(1, game_picker.selected, size_picker.get_selected_id(), bots_picker.button_pressed))
-	else:
-		label(tr("Waiting for the host to start..."))
-	button(tr("Leave Room"), leave.bind(""), true).flat = true
-	status = label("")
-	status.hide()
+	var from_menu := is_instance_valid(stadium) and stadium.visible
+	if not is_instance_valid(stage) and DisplayServer.get_name() != "headless":
+		stage = load("res://scenes/festival_lobby_stage.tscn").instantiate()
+		stage.visible = not from_menu
+		add_child(stage)
+	var root := create_root()
+	lobby = Lobby.new()
+	root.add_child(lobby)
+	lobby.hide()
+	lobby.start_requested.connect(func(): request_start.rpc_id(1))
+	lobby.ready_requested.connect(func(value: bool): mark_ready.rpc_id(1, value))
+	lobby.leave_requested.connect(leave.bind(""))
+	lobby_state.clear()
+	refresh_lobby()
+	if is_instance_valid(stage):
+		if from_menu:
+			await stadium.leave(SIDE).finished
+			if current != view:
+				return
+			swap(stadium, stage)
+			await stage.arrive(SIDE).finished
+		else:
+			stage.show_track()
+			await stage.arrive(-stage.LOOK_UP).finished
+		if current != view:
+			return
+	lobby.show()
+	lobby.focus_first()
 
-func send_settings() -> void:
-	request_settings.rpc_id(1, game_picker.selected, size_picker.get_selected_id(), bots_picker.button_pressed)
+func refresh_lobby() -> void:
+	if is_instance_valid(stage):
+		var players: Array[Dictionary] = []
+		players.resize(SEATS)
+		for id in local_room:
+			var member: Dictionary = local_room[id]
+			players[member.seat] = {"name": member.name, "look": stage.CAST[member.look], "host": id == owner_id, "ready": member.ready}
+		stage.set_players(players)
+	var own := multiplayer.get_unique_id()
+	var state := [room_code, own == owner_id, local_room[own].ready, can_start(local_room)]
+	if state != lobby_state:
+		lobby_state = state
+		lobby.setup(state[0], state[1], state[2], state[3])
+
+func can_start(members: Dictionary) -> bool:
+	return members.size() > 1 and members.values().all(func(member: Dictionary): return member.ready)
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_settings(game: int, size: int, bots: bool) -> void:
-	if not server or multiplayer.get_remote_sender_id() != owner_id or playing or loading:
-		return
-	if game < 0 or game >= GAMES.size() or size < 1 or size > 3:
-		return
-	current_game = game
-	current_size = maxi(size, ceili(peers.size() / 2.0))
-	fill_bots = bots
-	broadcast_room()
+func mark_ready(value: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if server and peers.has(id) and not playing and not loading:
+		peers[id].ready = value
+		broadcast_room()
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_start(game: int, size: int, bots: bool = true) -> void:
-	if not server or multiplayer.get_remote_sender_id() != owner_id or playing or loading:
+func request_start() -> void:
+	if not server or multiplayer.get_remote_sender_id() != owner_id or playing or loading or not can_start(peers):
 		return
-	if game < 0 or game >= GAMES.size() or size < 1 or size > 3 or peers.size() > size * 2:
-		notice.rpc_id(owner_id, tr("Choose enough seats for everyone."))
-		return
-	if peers.size() < 2 and not bots and game in [1, 4]:
-		notice.rpc_id(owner_id, tr("Invite another player or enable bots."))
-		return
+	var left := EVENTS.keys().filter(func(event: int): return event not in played)
+	if left.is_empty():
+		left = EVENTS.keys().filter(func(event: int): return event != played[-1])
+		played.clear()
+		cycle += 1
+	current_event = left.pick_random()
+	var maps: Array = EVENTS[current_event]
+	start_game(maps[cycle % maps.size()])
+
+func start_game(game: int) -> void:
 	current_game = game
-	current_size = size
-	fill_bots = bots
 	print("ROOM_LOADING: ", game)
 	generation += 1
 	loading = true
 	loading_at = Time.get_ticks_msec()
 	ready_peers.clear()
+	var order := peers.keys()
+	order.sort_custom(func(a: int, b: int): return peers[a].seat < peers[b].seat)
 	var seats := {}
-	var i := 0
-	for id in peers:
-		seats[id] = i / 2 + (i % 2) * size
-		i += 1
 	var seat_names := {}
-	if game == 0:
-		for id in peers:
-			seat_names[seats[id]] = peers[id]
-	var appearance_seed := RandomNumberGenerator.new().randi_range(1,2147483647) if game==0 else 0
+	# Only India has teams. Elsewhere the lobby seat, and its colour, follows the player.
+	current_size = ceili(order.size() / 2.0) if game == 1 else int(peers[order[-1]].seat) / 2 + 1
+	for i in order.size():
+		var id: int = order[i]
+		seats[id] = i / 2 + (i % 2) * current_size if game == 1 else int(peers[id].seat)
+		if game == 0:
+			seat_names[seats[id]] = peers[id].name
+	fill_bots = game == 1 # A bot completes the smaller team.
+	var appearance_seed := randi_range(1, 2147483647) if game == 0 else 0
+	var draw := [current_event, randi() % 100000, played]
 	for id in peers:
-		load_match.rpc_id(id, generation, game, size, seats.values(), seats[id], fill_bots, appearance_seed, seat_names)
+		load_match.rpc_id(id, generation, game, current_size, seats.values(), seats[id], fill_bots, appearance_seed, seat_names, draw)
 	match_node = Match.new()
 	add_child(match_node)
 	match_node.set_meta("seats", seats)
-	match_node.setup(game, size, seats.values(), 0, true, fill_bots, appearance_seed)
+	match_node.setup(game, current_size, seats.values(), 0, true, fill_bots, appearance_seed)
 	match_node.presentation_event.connect(broadcast_presentation)
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
 
 @rpc("authority", "call_remote", "reliable")
-func notice(message: String) -> void:
-	if is_instance_valid(status):
-		status.show()
-		status.text = message
-
-@rpc("authority", "call_remote", "reliable")
-func load_match(epoch: int, game: int, size: int, seats: Array, slot: int, bots: bool, appearance_seed: int, seat_names: Dictionary) -> void:
+func load_match(epoch: int, game: int, size: int, seats: Array, slot: int, bots: bool, appearance_seed: int, seat_names: Dictionary, draw: Array) -> void:
 	generation = epoch
 	current_game = game
 	current_size = size
 	loaded_slot = slot
+	view += 1
+	var current := view
 	if is_instance_valid(ui):
 		ui.hide()
-	if is_instance_valid(stadium):
-		remove_child(stadium)
-		stadium.queue_free()
-		stadium = null
+	if is_instance_valid(stage):
+		var before: Array[int] = []
+		before.assign(draw[2])
+		stage.draw_event(draw[0], draw[1], before)
+		await stage.event_drawn
+		if current != view:
+			return
+	discard(stage)
+	stage = null
+	discard(stadium)
+	stadium = null
 	match_node = Match.new()
 	add_child(match_node)
 	match_node.setup(game, size, seats, slot, false, bots, appearance_seed)
@@ -429,6 +469,7 @@ func match_loaded(epoch: int) -> void:
 	if ready_peers.size() == peers.size():
 		loading = false
 		playing = true
+		played.append(current_event)
 		match_node.process_mode = Node.PROCESS_MODE_INHERIT
 		for id in peers:
 			begin_match.rpc_id(id, generation)
@@ -600,15 +641,9 @@ func return_to_lobby() -> void:
 	playing = false
 	loading = false
 	clear_match()
-	for id in peers:
-		open_lobby.rpc_id(id)
+	for member in peers.values():
+		member.ready = false
 	broadcast_room()
-
-@rpc("authority", "call_remote", "reliable")
-func open_lobby() -> void:
-	playing = false
-	clear_match()
-	show_lobby()
 
 func clear_match() -> void:
 	if is_instance_valid(match_node):
@@ -629,6 +664,7 @@ func on_peer_left(id: int) -> void:
 		clear_match()
 		room_code = ""
 		owner_id = 0
+		played.clear()
 		return
 	if id == owner_id:
 		owner_id = peers.keys()[0]
@@ -637,9 +673,15 @@ func on_peer_left(id: int) -> void:
 	else:
 		broadcast_room()
 
-func _exit_tree() -> void:
+func stop_local_server() -> void:
 	if local_server_pid > 0 and OS.is_process_running(local_server_pid):
 		OS.kill(local_server_pid)
+	local_server_pid = -1
+
+func _exit_tree() -> void:
+	if link:
+		link.close()
+	stop_local_server()
 
 func leave(message: String) -> void:
 	playing = false
@@ -648,6 +690,11 @@ func leave(message: String) -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
+	# Steam guests reach the room through this copy of the game, so it ends here.
+	if link.hosting():
+		stop_local_server()
+	link.close()
+	steam_port = 0
 	room_code = ""
 	local_room.clear()
 	show_main(message)

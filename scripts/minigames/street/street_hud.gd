@@ -61,9 +61,9 @@ func show_help(value: bool) -> void:
 		ready_button.text = tr("Resume") if has_started else tr("Ready")
 		ready_button.grab_focus()
 
-func show_result(winner: int, local_team: int) -> void:
+func show_result(winner: int, local_team: int, free_for_all := false) -> void:
 	overlay.show()
-	title.text = tr("PHOTO FINISH!") if winner < 0 else (tr("CROSSED!") if winner == local_team else tr("OTHER TEAM FINISHED!"))
+	title.text = tr("PHOTO FINISH!") if winner < 0 else (tr("CROSSED!") if winner == local_team else (tr("SOMEONE ELSE CROSSED!") if free_for_all else tr("OTHER TEAM FINISHED!")))
 	help.hide()
 	bots_button.hide()
 	if not has_meta("online_result"):

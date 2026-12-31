@@ -108,11 +108,11 @@ func write_floor(paint: Label3D, text: String) -> void:
 	var fit := clampf(FULL/maxf(0.01,width.call(text)),0.0,1.0)
 	paint.scale = Vector3(fit,maxf(fit,0.72)*2.3,1)
 
-## Each entry has "name", "look" (catalog id), "host" and "ready". Missing entries leave open lanes.
+## Each entry has "name", "look" (catalog id), "host" and "ready". Missing or empty entries leave open lanes.
 func set_players(players: Array[Dictionary]) -> void:
 	for lane in seats.size():
 		var seat := seats[lane]
-		if lane >= players.size():
+		if lane >= players.size() or players[lane].is_empty():
 			clear_seat(seat)
 			continue
 		var player := players[lane]

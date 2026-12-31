@@ -20,10 +20,14 @@ var sky := ProceduralSkyMaterial.new()
 var boxes := []
 var rounds := []
 var random := RandomNumberGenerator.new()
-var previous_msaa: Viewport.MSAA
+## Two venues overlap during a camera whip, so the last one restores the viewport.
+static var venues := 0
+static var previous_msaa: Viewport.MSAA
 
 func _ready() -> void:
-	previous_msaa = get_viewport().msaa_3d
+	if venues == 0:
+		previous_msaa = get_viewport().msaa_3d
+	venues += 1
 	if previous_msaa == Viewport.MSAA_DISABLED:
 		get_viewport().msaa_3d = Viewport.MSAA_2X
 	random.seed = 720
@@ -80,7 +84,9 @@ func _ready() -> void:
 	athletes()
 
 func _exit_tree() -> void:
-	get_viewport().msaa_3d = previous_msaa
+	venues -= 1
+	if venues == 0:
+		get_viewport().msaa_3d = previous_msaa
 
 ## Turn the camera part of the way, in degrees right and up, smearing the picture with it.
 func lean(turn: Vector2, amount: float) -> void:

@@ -12,6 +12,8 @@ signal runner_respawned(actor: CharacterBody3D)
 signal race_finished(winning_team: int)
 
 @export_range(1, 3) var team_size := 1
+## Online rooms have no teams here. Each runner is its own side, in the player's colour.
+@export var free_for_all := false
 @export_range(1, 2) var section_count := 2
 @export_range(0.0, 1.0, 0.05) var knockdown_chance := 0.20
 @export var vary_knockdown_time := true
@@ -48,7 +50,7 @@ func setup_inputs() -> void:
 		InputMap.action_add_event(action, event)
 
 func add_runner(team: int, slot: int) -> void:
-	var index := team * team_size + slot
+	var index := team if free_for_all else team * team_size + slot
 	var actor := Actor.new()
 	actor.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("street_crossing", index)
 	actor.name = "Team%dPlayer%d" % [team, slot]
@@ -80,8 +82,8 @@ func _ready() -> void:
 	var scenery := preload("res://scripts/minigames/street/street_scenery.gd").new()
 	scenery.section_count = section_count
 	add_child(scenery)
-	for team in range(2):
-		for slot in range(clampi(team_size, 1, 3)):
+	for team in sides():
+		for slot in range(1 if free_for_all else clampi(team_size, 1, 3)):
 			add_runner(team, slot)
 	camera = preload("res://scripts/minigames/street/street_camera.gd").new()
 	camera.finish_z = FINISH_Z
@@ -120,6 +122,9 @@ func _ready() -> void:
 		actor.add_child(crash)
 		crash.respawn_requested.connect(respawn_runner)
 		crashes[actor] = crash
+
+func sides() -> int:
+	return clampi(team_size, 1, 3) * 2 if free_for_all else 2
 
 func spawn_at(team: int, slot: int) -> Vector3:
 	return Vector3((slot * 2 + team) * 1.2 - (clampi(team_size, 1, 3) * 2 - 1) * 0.6, 0.02, 10.0)
@@ -339,7 +344,7 @@ func check_finish() -> void:
 			actor.animator.speed_scale = 0.0
 		else:
 			actor.play_clip("Idle")
-	hud.show_result(winning_team, player.team_id)
+	hud.show_result(winning_team, player.team_id, free_for_all)
 	race_finished.emit(winning_team)
 
 func reset_positions() -> void:
@@ -348,7 +353,7 @@ func reset_positions() -> void:
 		dressing.physics.reset()
 	for crash in crashes.values():
 		crash.cancel()
-	for team in range(2):
+	for team in sides():
 		var members := living_actors(team)
 		for slot in members.size():
 			members[slot].reset_at(spawn_at(team, slot))
@@ -372,7 +377,8 @@ func reset_positions() -> void:
 func add_runner_markers() -> void:
 	var meshes: Array[TorusMesh] = []
 	var markers: Array[MeshInstance3D] = []
-	for color in [Color("37b7e0"), Color("e4977e")]:
+	var colors: Array = preload("res://scripts/minigames/japan_subway/subway_ticket.gd").RINGS if free_for_all else [Color("37b7e0"), Color("e4977e")]
+	for color in colors:
 		var mesh := TorusMesh.new()
 		mesh.inner_radius = 0.40
 		mesh.outer_radius = 0.45

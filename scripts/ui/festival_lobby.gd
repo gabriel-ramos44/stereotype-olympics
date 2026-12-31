@@ -11,6 +11,7 @@ var code := Label.new()
 var list: List
 var glow: TextureRect
 var local_ready := false
+var first: Button
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -48,4 +49,9 @@ func setup(room_code: String, is_host: bool, is_ready: bool, all_ready := false)
 	buttons[-3].pressed.connect(func(): ready_requested.emit(not local_ready))
 	buttons[-2].pressed.connect(func(): DisplayServer.clipboard_set(code.text))
 	buttons[-1].pressed.connect(leave_requested.emit)
-	buttons[0].grab_focus()
+	first = buttons[0]
+	if is_visible_in_tree():
+		focus_first()
+
+func focus_first() -> void:
+	first.grab_focus()

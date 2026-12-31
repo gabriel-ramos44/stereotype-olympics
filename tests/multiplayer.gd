@@ -13,7 +13,14 @@ func run() -> void:
 		assert(authority.arena.actors.size() == 6)
 		assert(authority.arena.actors[2].has_meta("vacant"))
 		assert(guest.team_id != authority.arena.actors[0].team_id)
-		assert(authority.arena.actors[1].team_id == authority.arena.actors[0].team_id)
+		# Only India has allies. The subway and the street are free for all.
+		if game in [0, 4]:
+			var sides := {}
+			for actor in authority.arena.actors:
+				sides[actor.team_id] = true
+			assert(sides.size() == 6)
+		else:
+			assert(authority.arena.actors[1].team_id == authority.arena.actors[0].team_id)
 		assert(not guest.is_player)
 		await physics_frame
 		if game == 0:

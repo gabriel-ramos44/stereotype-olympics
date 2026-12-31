@@ -35,7 +35,10 @@ func setup(selected: int, size: int, seats: Array, slot: int, server: bool, bots
 	arena.set_meta("online", true)
 	arena.set_meta("local_slot", slot)
 	arena.team_size = size
+	if game == 4:
+		arena.free_for_all = true
 	if game == 0:
+		arena.team_size = 1
 		arena.appearance_seed = appearance_seed
 		if not bots:
 			arena.occupied_seats = seats.duplicate()
@@ -421,7 +424,7 @@ func apply_snapshot(state: Dictionary) -> void:
 			arena.end_round(not arena.living_actors(arena.player.team_id).is_empty())
 		elif game == 4:
 			arena.finished = true
-			arena.hud.show_result(state.winner, arena.player.team_id)
+			arena.hud.show_result(state.winner, arena.player.team_id, arena.free_for_all)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	snapshot_received = true
 

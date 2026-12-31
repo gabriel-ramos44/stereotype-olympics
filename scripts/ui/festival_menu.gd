@@ -2,6 +2,8 @@ extends Control
 
 signal room_requested(create: bool)
 signal practice_requested(index: int)
+## Before the form is laid out, so the room can choose how it connects.
+signal form_opened
 
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const LOGO = preload("res://assets/festival_logo.png")
@@ -27,6 +29,8 @@ var choices: Array[Button] = []
 var first_game: Button
 var creating := false
 var busy := false
+var server_label: Label
+var hint := ""
 
 func setup(names: Array, player_name: String, endpoint: String, room_code: String) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -111,8 +115,8 @@ func build_form() -> void:
 	status.add_theme_font_override("font",Sports.DISPLAY)
 	status.add_theme_font_size_override("font_size",20)
 	status.add_theme_color_override("font_color",List.INK)
-	var server := caption(tr("Server"),Vector2(54,676))
-	server.add_theme_font_size_override("font_size",18)
+	server_label = caption(tr("Server"),Vector2(54,676))
+	server_label.add_theme_font_size_override("font_size",18)
 	form.add_child(address)
 	address.position = Vector2(122,674)
 	write_in(address,18,2)
@@ -180,8 +184,16 @@ func go_home(index: int) -> void:
 	home.show()
 	choices[index].grab_focus()
 
+func hide_server() -> void:
+	address.hide()
+	server_label.hide()
+
 func open_form(create: bool, message := "") -> void:
 	creating = create
+	hint = ""
+	form_opened.emit()
+	if message.is_empty():
+		message = hint
 	home.hide()
 	games.hide()
 	form.show()
@@ -200,7 +212,9 @@ func open_form(create: bool, message := "") -> void:
 	glow = List.wash(Rect2(0,FORM_TOP,500,status.position.y+30-FORM_TOP))
 	form.add_child(glow)
 	form.move_child(glow,0)
-	var stops: Array[Control] = [nickname,confirm,back,address]
+	var stops: Array[Control] = [nickname,confirm,back]
+	if address.visible:
+		stops.append(address)
 	if not create:
 		stops.insert(1,code)
 	for i in stops.size():

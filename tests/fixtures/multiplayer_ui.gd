@@ -15,8 +15,18 @@ func key(value: Key) -> void:
 		root.push_input(event)
 		await process_frame
 
+func until(condition: Callable) -> void:
+	var limit := Time.get_ticks_msec()+15000
+	while not condition.call():
+		assert(Time.get_ticks_msec() < limit,"Timed out")
+		await process_frame
+
+func entries(room: Node) -> Array:
+	return room.lobby.list.get_children().filter(func(item): return item is Button).map(func(item): return item.text)
+
 func run() -> void:
 	var room: Node = load("res://scenes/multiplayer.tscn").instantiate()
+	room.use_steam = false
 	root.add_child(room)
 	current_scene = room
 	var menu = room.menu
@@ -44,21 +54,48 @@ func run() -> void:
 	assert(menu.choices[2].has_focus())
 	root.size = Vector2i(960,540)
 	await capture("small")
-	room.room_code = "K7M4PX"
-	room.owner_id = 1
-	room.local_room = {1: "Gabriel", 2: "Alex", 3: "Sam", 4: "Jamie", 5: "Taylor", 6: "Jordan"}
-	room.current_size = 3
-	room.show_lobby()
+	var members := {}
+	for i in 6:
+		members[i+1] = {"name": ["Gabriel","Alex","Sam","Jamie","Taylor","Jordan"][i], "seat": i, "look": i, "ready": i > 0}
+	room.room_updated("K7M4PX",1,members)
+	await until(func(): return room.lobby.visible)
 	await capture("lobby")
-	assert(not room.game_picker.disabled)
-	room.owner_id = 2
-	room.show_lobby()
-	assert(room.game_picker.disabled and room.size_picker.disabled and room.bots_picker.disabled)
-	root.size = Vector2i(900, 600)
+	assert(room.stage.visible and not room.stadium.visible)
+	assert(entries(room) == ["Ready","Copy Code","Leave Room"] and room.lobby.first.has_focus())
+	members[1].ready = true
+	room.room_updated("K7M4PX",1,members)
+	await capture("lobby-ready")
+	assert(entries(room) == ["Start","Not Ready","Copy Code","Leave Room"])
+	room.room_updated("K7M4PX",2,members)
+	assert(entries(room) == ["Not Ready","Copy Code","Leave Room"])
+	# Someone in the middle leaves: the others keep their lanes and colours.
+	members.erase(3)
+	room.room_updated("K7M4PX",1,members)
+	assert(room.stage.seats[2].athlete == null and room.stage.seats[3].title.text == "Jamie")
+	root.size = Vector2i(900,600)
 	await capture("resize")
-	assert(root.get_visible_rect().encloses(room.panel.get_global_rect()))
-	room.show_main()
-	await process_frame
+	assert(root.get_visible_rect().encloses(room.lobby.list.bounds()))
+	root.size = Vector2i(1280,720)
+	# The draw plays before the match opens, and returning rebuilds the lobby.
+	room.load_match(1,4,3,[0,1,3,4,5],0,false,0,{},[3,77,[0]])
+	assert(not room.ui.visible)
+	await create_timer(3.6).timeout
+	await capture("draw")
+	await until(func(): return is_instance_valid(room.match_node))
+	assert(room.stage == null and room.stadium == null)
+	room.begin_match(1)
+	await capture("match")
+	for member in members.values():
+		member.ready = false
+	room.room_updated("K7M4PX",1,members)
+	await until(func(): return room.lobby.visible)
+	assert(room.match_node == null and entries(room) == ["Ready","Copy Code","Leave Room"])
+	await capture("lobby-again")
+	room.leave("The host left the room.")
+	await until(func(): return is_instance_valid(room.menu) and room.menu.is_visible_in_tree())
+	assert(room.stage == null and room.status.text == "The host left the room.")
+	await capture("left")
+	room.menu.close_form()
 	room.menu.choices[2].pressed.emit()
 	await key(KEY_DOWN)
 	await key(KEY_ENTER)
