@@ -58,6 +58,9 @@ func place_track(lanes: MeshInstance3D) -> void:
 	rubber.set_shader_parameter("paint_span",PAINT)
 
 func athletes() -> void:
+	# Load the whole cast with the scene. Reading it as players join freezes the lobby.
+	for look in CAST:
+		Catalog.variant(look,"original",true)
 	globe.position = GLOBE_AT
 	globe.hide()
 	add_child(globe)
