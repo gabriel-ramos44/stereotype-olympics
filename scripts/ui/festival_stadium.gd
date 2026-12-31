@@ -3,9 +3,20 @@ extends Node3D
 const Actor = preload("res://scripts/actor.gd")
 const Catalog = preload("res://scripts/characters/character_catalog.gd")
 const STARTS := [Vector3(0.25,0,-0.08), Vector3(1.09,0,-0.56), Vector3(1.92,0,-0.10)]
+const SMEAR := 0.36
 const COLORS := ["ff5944", "ffce49", "17b9ab", "fff3cd", "347fa8"]
-const STAND_ANGLE := -0.46
-const STAND_ORIGIN := Vector3(-3.5,0,-3.4)
+var stand_angle := -0.46
+var stand_origin := Vector3(-3.5,0,-3.4)
+var eye := Vector3(0, 0.86, 4.2)
+var eye_pitch := 4.0
+var shadow_range := 9.0
+var round_detail := Vector2i(10,6)
+var camera := Camera3D.new()
+var level := 0.0
+var sun := DirectionalLight3D.new()
+var lens := ShaderMaterial.new()
+var rubber := ShaderMaterial.new()
+var sky := ProceduralSkyMaterial.new()
 var boxes := []
 var rounds := []
 var random := RandomNumberGenerator.new()
@@ -16,15 +27,14 @@ func _ready() -> void:
 	if previous_msaa == Viewport.MSAA_DISABLED:
 		get_viewport().msaa_3d = Viewport.MSAA_2X
 	random.seed = 720
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 0.86, 4.2)
-	camera.rotation_degrees.x = 4
+	camera.position = eye
+	level = eye_pitch
+	camera.rotation_degrees.x = level
 	camera.fov = 37
 	add_child(camera)
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
-	var sky := ProceduralSkyMaterial.new()
 	sky.sky_top_color = Color("007dff")
 	sky.sky_horizon_color = Color("aadeff")
 	sky.sky_curve = 0.215
@@ -34,7 +44,6 @@ func _ready() -> void:
 	environment.ambient_light_color = Color("d4e4ff")
 	environment.ambient_light_energy = 0.46
 	camera.environment = environment
-	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-56, -118, 0)
 	sun.light_color = Color("ffebd8")
 	sun.light_energy = 1.04
@@ -42,7 +51,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 3.0
 	sun.shadow_opacity = 0.82
-	sun.directional_shadow_max_distance = 9
+	sun.directional_shadow_max_distance = shadow_range
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-21, -21, 0)
@@ -50,29 +59,47 @@ func _ready() -> void:
 	fill.light_energy = 0.50
 	fill.light_specular = 0.15
 	add_child(fill)
-	var lens := MeshInstance3D.new()
+	var filter := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
-	var focus := ShaderMaterial.new()
-	focus.shader = preload("res://scripts/ui/stadium_focus.gdshader")
-	quad.material = focus
-	lens.mesh = quad
-	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lens.position.z = -2
-	camera.add_child(lens)
-	var track_material := track()
+	lens.shader = preload("res://scripts/ui/stadium_focus.gdshader")
+	quad.material = lens
+	filter.mesh = quad
+	filter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	filter.position.z = -2
+	camera.add_child(filter)
+	track()
 	grandstand()
 	landscape()
 	bunting()
 	batch(boxes, BoxMesh.new())
 	var sphere := SphereMesh.new()
-	sphere.radial_segments = 10
-	sphere.rings = 6
+	sphere.radial_segments = round_detail.x
+	sphere.rings = round_detail.y
 	batch(rounds, sphere)
-	track_material.set_shader_parameter("footprints", athletes())
+	athletes()
 
 func _exit_tree() -> void:
 	get_viewport().msaa_3d = previous_msaa
+
+## Turn the camera part of the way, in degrees right and up, smearing the picture with it.
+func lean(turn: Vector2, amount: float) -> void:
+	camera.rotation_degrees = Vector3(level+turn.y*amount,-turn.x*amount,0)
+	lens.set_shader_parameter("sweep",turn.normalized()*SMEAR*absf(amount))
+
+## Whip away from this view. Cut to the next one when it finishes.
+func leave(turn: Vector2, time := 0.34) -> Tween:
+	var whip := create_tween()
+	whip.tween_method(func(amount: float): lean(turn,amount),0.0,1.0,time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	return whip
+
+## Finish the same whip on this view.
+func arrive(turn: Vector2, time := 0.5) -> Tween:
+	camera.make_current()
+	lean(turn,-1.0)
+	var whip := create_tween()
+	whip.tween_method(func(amount: float): lean(turn,amount),-1.0,0.0,time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	return whip
 
 func piece(group: Array, at: Vector3, dimensions: Vector3, color: String, angle := 0.0) -> void:
 	group.append([Transform3D(Basis(Vector3.UP, angle).scaled_local(dimensions), at), Color(color)])
@@ -85,6 +112,7 @@ func batch(items: Array, mesh: Mesh, foliage: Texture2D = null) -> void:
 		material.albedo_texture = foliage
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		material.alpha_scissor_threshold = 0.32
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mesh.surface_set_material(0,material)
 	var node := MultiMeshInstance3D.new()
@@ -101,19 +129,18 @@ func batch(items: Array, mesh: Mesh, foliage: Texture2D = null) -> void:
 	add_child(node)
 	items.clear()
 
-func track() -> ShaderMaterial:
+func track() -> void:
 	piece(boxes, Vector3(0,-0.13,-6), Vector3(40,0.2,30), "85af45")
 	var lanes := MeshInstance3D.new()
 	lanes.name = "RunningTrack"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(25, 5.6)
 	plane.subdivide_width = 63
-	var rubber := ShaderMaterial.new()
 	rubber.shader = preload("res://scripts/ui/stadium_track.gdshader")
 	rubber.set_shader_parameter("aggregate",preload("res://assets/environment/track_rubber.res"))
 	plane.material = rubber
 	lanes.mesh = plane
-	lanes.rotation.y = 0.64
+	place_track(lanes)
 	add_child(lanes)
 	var lawn := MeshInstance3D.new()
 	lawn.name = "Infield"
@@ -131,7 +158,9 @@ func track() -> ShaderMaterial:
 	lawn.position = Vector3(0,-0.015,-6)
 	lawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lawn)
-	return rubber
+
+func place_track(lanes: MeshInstance3D) -> void:
+	lanes.rotation.y = 0.64
 
 # Camera faces down -Z. The baked foliage stands upright at its actual depth
 # so that the focus pass and the railings occlude it like the source mesh.
@@ -155,7 +184,7 @@ func landscape() -> void:
 		plant(plants,BUSH,Vector3(x,-0.09,random.randf_range(-8.1,-7.2)),size,"f0fbc8")
 	# A low, evenly spaced border keeps the plinth and banners visible.
 	for i in 17:
-		var base := STAND_ORIGIN+Vector3(0.23+i*0.47,-0.045,-5.66).rotated(Vector3.UP,STAND_ANGLE)
+		var base := stand_origin+Vector3(0.23+i*0.47,-0.045,-5.66).rotated(Vector3.UP,stand_angle)
 		plant(plants,BUSH,base,random.randf_range(0.29,0.34),"d3edac")
 	batch(plants,QuadMesh.new(),BUSH)
 	for center in [Vector3(1.1,7.13,-15),Vector3(-3.3,3.13,-16),Vector3(2.1,4.28,-18)]:
@@ -205,7 +234,7 @@ func grandstand() -> void:
 		piece(boxes,Vector3(8.14,4.21,-6.72-i*1.17),Vector3(7.22,0.11,0.09),"c18239")
 	piece(boxes,Vector3(8.14,4.45,-8.55),Vector3(7.36,0.18,4.6),"ffc651")
 	piece(boxes,Vector3(8.14,4.57,-8.55),Vector3(7.43,0.10,4.68),"fff5e6")
-	var turn := Transform3D(Basis(Vector3.UP, STAND_ANGLE), STAND_ORIGIN)
+	var turn := Transform3D(Basis(Vector3.UP, stand_angle), stand_origin)
 	for i in range(walls, boxes.size()):
 		boxes[i][0] = turn * boxes[i][0]
 	for i in range(seats, rounds.size()):
@@ -242,7 +271,7 @@ func bunting() -> void:
 	flags.mesh = mesh
 	add_child(flags)
 
-func athletes() -> PackedVector4Array:
+func athletes() -> void:
 	var footprints := PackedVector4Array()
 	var source := preload("res://assets/characters/animation_rig.scn").instantiate()
 	var player: AnimationPlayer = source.find_child("AnimationPlayer", true, false)
@@ -290,7 +319,7 @@ func athletes() -> PackedVector4Array:
 	pose_athlete(surfer.get_node("AnimationPlayer"),rig,tired,footprints,false,skin)
 	surfer.set_expression(Catalog.Appearance.FaceExpression.NEUTRAL)
 	source.free()
-	return footprints
+	rubber.set_shader_parameter("footprints",footprints)
 
 func folded_suit_pose(source_clip: Animation, donor: Skeleton3D) -> Animation:
 	var folded: Animation = source_clip.duplicate()
@@ -325,6 +354,9 @@ func pose_athlete(animator: AnimationPlayer, rig: Skeleton3D, clip: Animation, f
 	animator.add_animation_library("menu",library)
 	animator.play("menu/pose",0.0)
 	animator.advance(clip.length*0.4)
+	plant_soles(rig,footprints,bare_skin)
+
+func plant_soles(rig: Skeleton3D, footprints: PackedVector4Array, bare_skin: Skin) -> void:
 	rig.force_update_all_bone_transforms()
 	for side in ["Left", "Right"]:
 		var heel := rig.to_global(rig.get_bone_global_pose(rig.find_bone(side+"Foot")).origin)
