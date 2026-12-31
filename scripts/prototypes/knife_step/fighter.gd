@@ -135,6 +135,7 @@ func _ready() -> void:
 			for mesh in model.find_children("*", "GeometryInstance3D", true, false):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		viewmodel = preload("res://scripts/prototypes/knife_step/knife_viewmodel.gd").new()
+		viewmodel.appearance = appearance
 		camera.add_child(viewmodel)
 
 func request_jump() -> void:
