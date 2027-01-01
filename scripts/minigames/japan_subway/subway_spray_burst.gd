@@ -1,9 +1,10 @@
 extends Node3D
 ## PYROLUX smoke shader, adapted to a short horizontal aerosol and face cloud.
 ## Original pack and its MIT license remain intact under assets/.
+## The export skips that folder, so the files come from the copy in addons/.
 
-const SmokeShader = preload("res://assets/free-smoke-vfx-godot-4_v1.0.2/project/addons/pyrolux_fx/shaders/pyrolux_puff.gdshader")
-const SmokeMeshes = preload("res://assets/free-smoke-vfx-godot-4_v1.0.2/project/addons/pyrolux_fx/core/pyrolux_meshes.gd")
+const SmokeShader = preload("res://addons/pyrolux_fx/shaders/pyrolux_puff.gdshader")
+const SmokeMeshes = preload("res://addons/pyrolux_fx/core/pyrolux_meshes.gd")
 const STREAM_PUFFS := 160
 const FACE_PUFFS := 64
 const TRAVEL_TIME := 0.14
