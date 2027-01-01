@@ -61,7 +61,7 @@ O processo registra `ROOM_SERVER_READY: 27820` quando está escutando. Cada proc
 
 - `scripts/multiplayer/room.gd` gerencia ENet, código, membros, seleção, handshake de carregamento, comandos e troca de mapas. `scenes/multiplayer.tscn` é a entrada do jogo.
 - `scripts/multiplayer/steam_link.gd` cria e procura a sala na Steam e transporta os pacotes ENet entre os PCs. O anfitrião mantém o servidor local como autoridade; cada convidado se conecta a uma porta do próprio PC, ligada a esse servidor. Assim, Steam, rede local e servidor dedicado usam o mesmo código de partida.
-- `addons/godotsteam` contém a GDExtension GodotSteam 4.24, somente com os binários do Windows de 64 bits.
+- `addons/godotsteam` contém a GDExtension GodotSteam 4.24, somente com os binários de 64 bits do Windows e do Linux. Para gerar o jogo, ver [EXPORT.md](EXPORT.md).
 - `scripts/multiplayer/network_match.gd` instancia as arenas existentes com o slot adequado, executa a simulação no servidor e replica o estado para apresentação. Os clientes enviam intenções de movimento e ações; a autoridade resolve saúde, munição, projéteis, fotos, pegadas, colisões, tráfego, checkpoints e resultados.
 - `scripts/multiplayer/knife_sync.gd` replica as facas: comandos, golpes, vida e câmera em primeira pessoa.
 - O transporte usa comandos/eventos confiáveis e snapshots transientes comprimidos, divididos em mensagens pequenas. Os personagens e veículos remotos interpolam posições entre atualizações. Os clientes usam a câmera do próprio participante. A simulação offline continua nas cenas originais.
