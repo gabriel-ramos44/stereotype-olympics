@@ -25,8 +25,29 @@ func run() -> void:
 	assert(online.button.text == "Not Ready")
 	online.button.pressed.emit()
 	assert(asked == [true, false])
+	# Ready waits for the map, and keeps the marks that arrive meanwhile.
+	online.set_loading(true)
+	online.button.pressed.emit()
+	online.set_players({4: "Taylor", 0: "Gabriel"}, [4], 0)
+	assert(asked.size() == 2 and online.button.text == "Loading..." and not online.button.has_focus())
+	online.set_loading(false)
+	assert(online.button.text == "Ready" and online.button.has_focus())
 	online.close()
+	assert(not online.is_open() and online.body.visible)
+	await create_timer(0.7).timeout
+	assert(not online.body.visible)
 	online.queue_free()
+	# The sweep hides the globe before the picture appears.
+	var sweep := Briefing.new()
+	sweep.online = true
+	root.add_child(sweep)
+	sweep.open(5, true)
+	assert(not sweep.revealed)
+	await sweep.covered
+	assert(sweep.revealed and sweep.BOTTOM + sweep.reach >= sweep.size.x)
+	await sweep.settled
+	assert(is_zero_approx(sweep.reach) and sweep.words.modulate.a == 1.0)
+	sweep.queue_free()
 	for game in SCENES.size():
 		Briefing.pending = true
 		var arena: Node = load(SCENES[game]).instantiate()

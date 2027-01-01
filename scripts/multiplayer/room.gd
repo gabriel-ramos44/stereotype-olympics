@@ -482,23 +482,35 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	view += 1
 	var current := view
 	ranking = []
-	var scene: PackedScene
+	var sweep := is_instance_valid(stage)
 	if is_instance_valid(ui):
 		ui.hide()
-	if is_instance_valid(stage):
+	if sweep:
 		var before: Array[int] = []
 		before.assign(draw[2])
-		# The scene loads while the globe spins, and stays in memory until the match opens.
+		# The scene loads while the globe spins. Building it freezes the picture, so that waits for the instructions.
 		ResourceLoader.load_threaded_request(Match.SCENES[game])
 		stage.draw_event(draw[0], draw[1], before)
 		await stage.event_drawn
 		if current != view:
 			return
-		scene = ResourceLoader.load_threaded_get(Match.SCENES[game])
+	open_briefing(names, sweep)
+	if sweep:
+		await briefing.covered
+		if current != view:
+			return
 	discard(stage)
 	stage = null
 	discard(stadium)
 	stadium = null
+	var scene: PackedScene
+	if sweep:
+		await briefing.settled
+		while current == view and ResourceLoader.load_threaded_get_status(Match.SCENES[game]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		if current != view:
+			return
+		scene = ResourceLoader.load_threaded_get(Match.SCENES[game])
 	match_node = Match.new()
 	add_child(match_node)
 	match_node.setup(game, count, seats, slot, false, appearance_seed)
@@ -510,21 +522,34 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
 	if game == 0:
 		match_node.arena.hud.clear_countdown() # It appears when the match begins.
-	open_briefing(names)
+	# The first frames of the map are slow. Ready appears after them.
+	for frame in 2:
+		await get_tree().process_frame
+		if current != view:
+			return
+	briefing.set_loading(false)
 	match_loaded.rpc_id(1, epoch)
 
-func open_briefing(names: Dictionary) -> void:
+func open_briefing(names: Dictionary, sweep: bool) -> void:
+	close_briefing()
 	var layer := CanvasLayer.new()
 	layer.layer = Briefing.LAYER
-	match_node.add_child(layer)
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
 	briefing = Briefing.new()
 	briefing.online = true
 	layer.add_child(briefing)
-	briefing.open(current_game)
+	briefing.open(current_game, sweep)
+	briefing.set_loading(true)
 	briefing.set_players(names, [], loaded_slot)
 	briefing.ready_changed.connect(func(value: bool): mark_briefed.rpc_id(1, generation, value))
 	briefing.set_meta("names", names)
+
+func close_briefing() -> void:
+	if is_instance_valid(briefing):
+		var layer := briefing.get_parent()
+		remove_child(layer)
+		layer.queue_free()
+	briefing = null
 
 func is_briefing() -> bool:
 	return is_instance_valid(briefing) and briefing.is_open()
@@ -796,6 +821,7 @@ func standings() -> Array:
 	return [rows, played.size(), EVENTS.size()]
 
 func clear_match() -> void:
+	close_briefing()
 	if is_instance_valid(match_node):
 		remove_child(match_node)
 		match_node.queue_free()

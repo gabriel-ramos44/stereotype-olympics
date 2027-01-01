@@ -17,6 +17,7 @@ func run() -> void:
 		arena.traffic.set_physics_process(false)
 		arena.hud.show_help(false)
 		arena.briefing.close()
+		arena.briefing.body.hide() # Without waiting for the panel to leave.
 		for vehicle in arena.traffic.vehicles:
 			vehicle.visible = false
 		var selected := []

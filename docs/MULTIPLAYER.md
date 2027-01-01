@@ -14,7 +14,7 @@ Com a Steam fechada, o formulário avisa e mantém o campo **Server** para jogar
 
 - Cada pessoa recebe uma raia, uma cor fixa e um personagem aleatório. Todos marcam **Ready**, inclusive o anfitrião. **Start** só aparece para o anfitrião, com pelo menos duas pessoas e todas prontas.
 - O servidor sorteia o país e envia a mesma semente a todos. Um campeonato passa uma vez por cada país; o seguinte começa zerado. A Austrália alterna entre Outback e Circuit.
-- Depois do sorteio, todos veem as instruções do minigame, com a partida parada. Ela só começa quando cada um marca **Ready**, sem limite de tempo, e a marca pode ser retirada. O servidor guarda as confirmações (`mark_briefed`, `show_briefed`). A rua e as facas têm uma contagem `3, 2, 1` antes de começar (`count_down`); as outras usam a própria.
+- Depois do sorteio, todos veem as instruções do minigame, com a partida parada. Cada um vê **Loading...** até o próprio mapa ficar pronto. Ela só começa quando cada um marca **Ready**, sem limite de tempo, e a marca pode ser retirada. O servidor guarda as confirmações (`mark_briefed`, `show_briefed`). A rua e as facas têm uma contagem `3, 2, 1` antes de começar (`count_down`); as outras usam a própria.
 - Todas as modalidades são cada um por si, sem bots, com a cor do lobby.
 - Esc abre o menu individual durante as instruções e a partida. O anfitrião pode voltar ao lobby pelo menu; uma partida interrompida não dá pontos e o país volta ao sorteio.
 

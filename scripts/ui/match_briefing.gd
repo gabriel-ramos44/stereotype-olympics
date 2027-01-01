@@ -15,6 +15,11 @@ const BOTTOM := 520.0
 const STRIPE := 14.0
 const LEFT := 56.0
 const SLIDE_TIME := 0.22
+## The panel crosses the whole screen, then draws back to its side.
+const COVER_TIME := 0.38
+const SETTLE_TIME := 0.5
+const LEAVE_TIME := 0.5
+const SLANT := TOP-BOTTOM
 const FOCUS_GREEN := Color("6ee08a")
 const WAITING := Color("46566c")
 ## By game. These wait for the screen's own countdown.
@@ -51,6 +56,9 @@ const GAMES := [
 signal ready_changed(value: bool)
 ## Offline: the match can begin.
 signal started
+## The sweep hides everything behind the panel, and later stops at its side.
+signal covered
+signal settled
 
 ## The menu asks for the screen in the games that begin by themselves.
 static var pending := false
@@ -61,6 +69,15 @@ var players: Array = []
 var own_seat := -1
 var body := Control.new()
 var side := Control.new()
+## Text and choices of the panel.
+var words := Control.new()
+var opened := false
+## Online, Ready waits for the map.
+var loading := false
+var revealed := true
+## How far the edge of the panel is from its place.
+var reach := 0.0
+var motion: Tween
 var list: List
 var button: Button
 var countdown := Countdown.new()
@@ -79,6 +96,10 @@ func _init() -> void:
 	side.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	side.mouse_filter = MOUSE_FILTER_IGNORE
 	side.draw.connect(draw_side)
+	side.add_child(words)
+	words.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	words.mouse_filter = MOUSE_FILTER_IGNORE
+	words.draw.connect(draw_words)
 	add_child(countdown)
 	set_process_unhandled_key_input(false)
 
@@ -104,8 +125,10 @@ static func offer(arena: Node, id: int) -> void:
 		arena.process_mode = Node.PROCESS_MODE_INHERIT
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 
-func open(id: int) -> void:
+## With a sweep, the panel first covers whatever is on screen.
+func open(id: int, sweep := false) -> void:
 	game = id
+	opened = true
 	if ResourceLoader.exists(PICTURES % game):
 		picture = load(PICTURES % game)
 	for control in GAMES[game].controls:
@@ -114,7 +137,7 @@ func open(id: int) -> void:
 	list = List.new()
 	list.ink = Ink.CREAM
 	list.silent = true
-	side.add_child(list)
+	words.add_child(list)
 	list.position = Vector2(LEFT-16,600)
 	button = list.build([tr("Ready")],36)[0]
 	button.pressed.connect(press)
@@ -123,27 +146,78 @@ func open(id: int) -> void:
 	focus()
 	list.silent = false
 	set_process_unhandled_key_input(not online)
-	create_tween().tween_method(slide,0.0,1.0,SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	motion = create_tween()
+	if not sweep:
+		motion.tween_method(slide,0.0,1.0,SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		return
+	revealed = false
+	words.modulate.a = 0.0
+	stretch(-TOP-STRIPE*3)
+	motion.tween_method(stretch,reach,size.x-BOTTOM,COVER_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	motion.tween_callback(func():
+		revealed = true
+		body.queue_redraw()
+		covered.emit())
+	motion.tween_method(stretch,size.x-BOTTOM,0.0,SETTLE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	motion.parallel().tween_property(words,"modulate:a",1.0,0.2).set_delay(SETTLE_TIME-0.2)
+	motion.tween_callback(settled.emit)
 
 func is_open() -> bool:
-	return body.visible
+	return opened
 
 func focus() -> void:
-	button.grab_focus()
+	if opened and not loading and side.visible:
+		button.grab_focus()
+
+func set_loading(value: bool) -> void:
+	loading = value
+	allow(not value)
+	button.modulate.a = 0.6 if value else 1.0
+	name_button()
+	focus()
+
+func allow(value: bool) -> void:
+	button.focus_mode = FOCUS_ALL if value else FOCUS_NONE
+	button.mouse_filter = MOUSE_FILTER_STOP if value else MOUSE_FILTER_IGNORE
+
+func name_button() -> void:
+	button.text = tr("Loading...") if loading else tr("Not Ready") if is_ready(own_seat) else tr("Ready")
+	button.size.x = button.get_combined_minimum_size().x
+	words.queue_redraw()
 
 ## A match that begins on its own, such as a restart, also ends the countdown.
 func close() -> void:
-	body.hide()
-	picture = null
-	set_process_unhandled_key_input(false)
+	leave()
 	if countdown.left > 0.0:
 		countdown.cancel()
 
+## The panel crosses the screen and the match appears behind it. Nothing waits for this.
+func leave() -> void:
+	if not opened:
+		return
+	opened = false
+	set_process_unhandled_key_input(false)
+	allow(false)
+	body.mouse_filter = MOUSE_FILTER_IGNORE
+	side.show()
+	motion.kill()
+	revealed = true
+	words.modulate.a = 1.0
+	stretch(0.0)
+	motion = create_tween()
+	motion.tween_method(cross,0.0,size.x+SLANT,LEAVE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	motion.parallel().tween_property(words,"modulate:a",0.0,0.15) # The countdown passes over the panel.
+	motion.tween_callback(func():
+		body.hide()
+		picture = null)
+
 func press() -> void:
+	if not opened or loading:
+		return
 	if online:
 		ready_changed.emit(not is_ready(own_seat))
 		return
-	body.hide()
+	leave()
 	if game not in COUNTED:
 		close()
 		started.emit()
@@ -164,10 +238,8 @@ func set_players(names: Dictionary, marked: Array, seat: int) -> void:
 	seats.sort()
 	for place in seats:
 		players.append({"seat": place, "name": names[place], "ready": place in marked})
-	button.text = tr("Not Ready") if is_ready(own_seat) else tr("Ready")
-	button.size.x = button.get_combined_minimum_size().x
+	name_button()
 	body.queue_redraw()
-	side.queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and is_open():
@@ -176,6 +248,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func slide(amount: float) -> void:
 	side.position.x = (amount-1.0)*(TOP+STRIPE*3)
+
+func stretch(amount: float) -> void:
+	reach = amount
+	side.queue_redraw()
+
+func cross(x: float) -> void:
+	side.position.x = x
+	body.queue_redraw()
 
 static func keys_of(id: String) -> Array:
 	match id:
@@ -188,13 +268,30 @@ static func keys_of(id: String) -> Array:
 	return [id]
 
 func draw_body() -> void:
+	if not revealed:
+		return
+	# While leaving, only the part ahead of the panel is still covered.
+	var edge := side.position.x+TOP*0.5 if not opened else -SLANT
+	var far := body.size.x*2+TOP
+	var area := PackedVector2Array([Vector2.ZERO,Vector2(body.size.x,0),body.size,Vector2(0,body.size.y)])
+	if not opened:
+		var ahead := Geometry2D.intersect_polygons(area,PackedVector2Array([Vector2(edge,0),Vector2(far,0),Vector2(far,body.size.y),Vector2(edge-SLANT,body.size.y)]))
+		if ahead.is_empty():
+			return
+		area = ahead[0]
 	if picture:
 		var view := picture.get_size()*maxf(body.size.x/picture.get_width(),body.size.y/picture.get_height())
-		body.draw_texture_rect(picture,Rect2((body.size-view)*0.5,view),false)
+		var corner := (body.size-view)*0.5
+		var uvs := PackedVector2Array()
+		for point in area:
+			uvs.append((point-corner)/view)
+		body.draw_colored_polygon(area,Color.WHITE,uvs,picture)
 	else:
-		body.draw_rect(Rect2(Vector2.ZERO,body.size),Color(Ink.INK,0.5))
+		body.draw_colored_polygon(area,Color(Ink.INK,1.0 if loading else 0.5))
 	for i in players.size():
-		draw_player(players[i],Rect2(body.size.x-216,body.size.y-26-(players.size()-i)*43,192,36))
+		var row := Rect2(body.size.x-216,body.size.y-26-(players.size()-i)*43,192,36)
+		if row.position.x > edge:
+			draw_player(players[i],row)
 
 func draw_player(player: Dictionary, area: Rect2) -> void:
 	var color: Color = Points.COLORS[player.seat]
@@ -213,7 +310,7 @@ func draw_player(player: Dictionary, area: Rect2) -> void:
 	Ink.letters(body,area.position+Vector2(39,25),label[0],label[1],Ink.CREAM,0.0,6)
 
 func write(at: Vector2, text: String, px: int, color := Ink.CREAM) -> void:
-	side.draw_string(Sports.DISPLAY,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+	words.draw_string(Sports.DISPLAY,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 ## Largest size that fits the slanted edge at this height.
 static func fitted(text: String, px: int, y: float, x := LEFT) -> int:
@@ -222,7 +319,7 @@ static func fitted(text: String, px: int, y: float, x := LEFT) -> int:
 	return px
 
 func draw_icon(id: String, at: Vector2, px: float) -> void:
-	side.draw_texture_rect(icons[id],Rect2(at-Vector2.ONE*px*0.5,Vector2.ONE*px),false)
+	words.draw_texture_rect(icons[id],Rect2(at-Vector2.ONE*px*0.5,Vector2.ONE*px),false)
 
 func draw_prompt(id: String, at: Vector2) -> void:
 	match id:
@@ -233,19 +330,23 @@ func draw_prompt(id: String, at: Vector2) -> void:
 			draw_icon("keyboard_q",at-Vector2(16,0),38)
 			draw_icon("keyboard_e",at+Vector2(16,0),38)
 		"focus":
-			side.draw_arc(at,18,0,TAU,48,FOCUS_GREEN,5,true)
-			side.draw_circle(at,6,FOCUS_GREEN,true,-1,true)
+			words.draw_arc(at,18,0,TAU,48,FOCUS_GREEN,5,true)
+			words.draw_circle(at,6,FOCUS_GREEN,true,-1,true)
 		_:
 			draw_icon(id,at,66 if id.begins_with("keyboard") else 58)
 
 func draw_side() -> void:
-	var info: Dictionary = GAMES[game]
 	var height := side.size.y
-	side.draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(TOP,0),Vector2(BOTTOM,height),Vector2(0,height)]),Color(Ink.INK,0.97))
+	var top := TOP+reach
+	var bottom := BOTTOM+reach
+	side.draw_colored_polygon(PackedVector2Array([Vector2(minf(0.0,top-1),0),Vector2(top,0),Vector2(bottom,height),Vector2(minf(-SLANT,bottom-1),height)]),Color(Ink.INK,lerpf(0.97,1.0,clampf(absf(reach)/200,0,1))))
 	for i in 3:
 		var x := i*STRIPE
-		side.draw_colored_polygon(PackedVector2Array([Vector2(TOP+x,0),Vector2(TOP+x+STRIPE,0),Vector2(BOTTOM+x+STRIPE,height),Vector2(BOTTOM+x,height)]),Sidebar.STRIPES[i])
-		side.draw_line(Vector2(TOP+x+STRIPE,0),Vector2(BOTTOM+x+STRIPE,height),Sidebar.STRIPES[i],1.5,true)
+		side.draw_colored_polygon(PackedVector2Array([Vector2(top+x,0),Vector2(top+x+STRIPE,0),Vector2(bottom+x+STRIPE,height),Vector2(bottom+x,height)]),Sidebar.STRIPES[i])
+		side.draw_line(Vector2(top+x+STRIPE,0),Vector2(bottom+x+STRIPE,height),Sidebar.STRIPES[i],1.5,true)
+
+func draw_words() -> void:
+	var info: Dictionary = GAMES[game]
 	var title := tr(info.title)
 	write(Vector2(LEFT-2,104),title,fitted(title,62,104))
 	var goal := tr(info.goal)

@@ -50,7 +50,7 @@ func run() -> void:
 		assert(not room.loading and not room.playing)
 		if not guest:
 			room.request_start.rpc_id(1)
-		while not room.is_briefing() and check_time():
+		while (not room.is_briefing() or room.briefing.loading) and check_time():
 			await process_frame
 		# The match waits for both, and a mark can be taken back.
 		if guest:

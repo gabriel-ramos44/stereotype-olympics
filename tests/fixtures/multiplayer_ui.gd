@@ -81,7 +81,11 @@ func run() -> void:
 	assert(not room.ui.visible)
 	await create_timer(3.6).timeout
 	await capture("draw")
-	await until(func(): return is_instance_valid(room.match_node))
+	await until(func(): return room.is_briefing())
+	assert(room.match_node == null and room.briefing.loading)
+	room.briefing.button.pressed.emit()
+	await until(func(): return not room.briefing.loading)
+	assert(is_instance_valid(room.match_node))
 	assert(room.stage == null and room.stadium == null)
 	assert(room.is_briefing() and room.briefing.button.has_focus())
 	room.show_briefed(1,[1,5])

@@ -275,7 +275,8 @@ func draw_event(event: int, seed_value := 0, played: Array[int] = []) -> void:
 	flight.tween_method(func(amount: float): lean(LOOK_UP,amount),-1.0,0.0,0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	flight.tween_interval(globe.TOTAL_TIME-0.55)
 	flight.tween_property(camera,"position",GLOBE_AT+Vector3(0,0.1,1.75),0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.tween_callback(event_drawn.emit.bind(event))
+	# The instructions sweep in while the camera still moves.
+	flight.parallel().tween_callback(event_drawn.emit.bind(event)).set_delay(0.35)
 
 func show_globe(event: int, seed_value: int) -> void:
 	level = 0.0
