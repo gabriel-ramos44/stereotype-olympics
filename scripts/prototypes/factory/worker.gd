@@ -30,6 +30,8 @@ var use_held := false
 var aim := -1
 var hands := Node3D.new()
 var held: Node3D
+## Yaw of the camera, so a part in the hands stays readable.
+var view_turn := 0.0
 
 ## Both arms in front while something is carried, over the walking animation.
 class CarryPose extends PushPose:
@@ -60,20 +62,7 @@ func _ready() -> void:
 
 ## Everyone wears the colour of the own station.
 func build_helmet() -> Node3D:
-	var helmet := Node3D.new()
-	var dome := SphereMesh.new()
-	dome.radius = 0.29
-	dome.height = 0.25
-	dome.is_hemisphere = true
-	var brim := CylinderMesh.new()
-	brim.top_radius = 0.34
-	brim.bottom_radius = 0.34
-	brim.height = 0.05
-	for mesh: Mesh in [dome, brim]:
-		var item := MeshInstance3D.new()
-		item.mesh = mesh
-		item.material_override = Kit.paint(color)
-		helmet.add_child(item)
+	var helmet := Kit.piece("helmet", color)
 	helmet.scale = Vector3.ONE / 0.48
 	helmet.position = Vector3(0, 0.62, 0)
 	return helmet
@@ -122,3 +111,5 @@ func stop() -> void:
 
 func _process(_delta: float) -> void:
 	hands.rotation.y = visual.rotation.y
+	if part >= 0:
+		held.rotation.y = view_turn - hands.rotation.y

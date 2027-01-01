@@ -2,15 +2,14 @@ extends CanvasLayer
 ## Points, phase clock, current order and what each button would reach. Shows the match; decides nothing.
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const Ink = preload("res://scripts/ui/hud_ink.gd")
-const Kit = preload("res://scripts/prototypes/factory/kit.gd")
+const ICONS = preload("res://assets/environment/factory/icons.res")
+const CELL := 128.0
 const URGENT := 3.0
 var arena: Node3D
 var root := Control.new()
 var starter := preload("res://scripts/ui/india_clock.gd").new()
 var result := preload("res://scripts/ui/match_result.gd").new()
 var paint := Control.new()
-var shapes: Array[PackedVector2Array] = []
-var outlines: Array[PackedVector2Array] = []
 var clock := 0.0
 var gain_left := 0.0
 var shown := 0
@@ -27,15 +26,6 @@ func _ready() -> void:
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paint.draw.connect(draw_match)
 	result.set_actions([[tr("Play Again"), arena.start], [tr("Main Menu"), Sports.open_main_menu.bind(self)]])
-	var round_shape := PackedVector2Array()
-	for i in 28:
-		round_shape.append(Vector2.from_angle(TAU * i / 28.0) * 15)
-	var square := PackedVector2Array([Vector2(-13, -13), Vector2(13, -13), Vector2(13, 13), Vector2(-13, 13)])
-	var triangle := PackedVector2Array([Vector2(0, -15), Vector2(16, 12), Vector2(-16, 12)])
-	var plus := PackedVector2Array([Vector2(-5, -15), Vector2(5, -15), Vector2(5, -5), Vector2(15, -5), Vector2(15, 5), Vector2(5, 5), Vector2(5, 15), Vector2(-5, 15), Vector2(-5, 5), Vector2(-15, 5), Vector2(-15, -5), Vector2(-5, -5)])
-	shapes.assign([round_shape, square, triangle, round_shape, plus])
-	for shape in shapes:
-		outlines.append(Ink.rim(shape, 4.0))
 
 func reset() -> void:
 	result.dismiss()
@@ -66,9 +56,7 @@ func _process(delta: float) -> void:
 	paint.queue_redraw()
 
 func draw_match() -> void:
-	var crate := PackedVector2Array([Vector2(-15, -13), Vector2(15, -13), Vector2(15, 13), Vector2(-15, 13)])
-	Ink.icon(paint, crate, Ink.rim(crate, 4.0), Vector2(44, 46), arena.player.color)
-	paint.draw_line(Vector2(29, 42), Vector2(59, 42), Ink.INK, 3)
+	draw_icon(arena.player.slot, 1, Vector2(48, 46), 52)
 	Ink.letters(paint, Vector2(74, 60), str(shown), 40, Ink.CREAM)
 	if gain_left > 0.0:
 		Ink.letters(paint, Vector2(86 + Ink.width(str(shown), 40), 58), "+%d" % gain, 28, Ink.YELLOW)
@@ -90,21 +78,22 @@ func draw_clock() -> void:
 		paint.draw_set_transform(Vector2.ZERO)
 	Ink.letters(paint, Vector2(right, 92), "%d/%d" % [arena.round_index + 1, arena.rounds], 24, Ink.CREAM, 1.0)
 
-func draw_part(kind: int, at: Vector2, color: Color) -> void:
-	Ink.icon(paint, shapes[kind], outlines[kind], at, color)
-	if kind == 3:
-		paint.draw_circle(at, 6.5, Ink.INK, true, -1, true)
+## The first row has the five parts, the second a box in the colour of each player.
+func draw_icon(column: int, row: int, at: Vector2, side: float, color := Color.WHITE) -> void:
+	paint.draw_texture_rect_region(ICONS, Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), Rect2(column * CELL, row * CELL, CELL, CELL), color)
 
 func draw_order() -> void:
 	var station: Node3D = arena.stations[arena.player.slot]
-	var at: Vector2 = arena.camera.unproject_position(station.machine_top()) + Vector2(0, -52)
+	var at: Vector2 = arena.camera.unproject_position(station.machine_top()) + Vector2(0, -60)
 	var order: Array = station.orders[station.order % station.orders.size()]
 	for i in 3:
-		var place := at + Vector2((i - 1) * 46, 0)
+		var place := at + Vector2((i - 1) * 58, 0)
 		var done: bool = station.filled[i]
-		draw_part(order[i], place, Ink.EMPTY if done else Kit.COLORS[order[i]])
+		draw_icon(order[i], 0, place, 56, Color(0.72, 0.76, 0.82) if done else Color.WHITE)
 		if done:
-			paint.draw_polyline(PackedVector2Array([place + Vector2(-9, 0), place + Vector2(-2, 8), place + Vector2(11, -9)]), Ink.CREAM, 5, true)
+			var tick := PackedVector2Array([place + Vector2(-11, 0), place + Vector2(-2, 10), place + Vector2(14, -11)])
+			paint.draw_polyline(tick, Ink.INK, 13, true)
+			paint.draw_polyline(tick, Ink.CREAM, 6, true)
 
 func draw_targets() -> void:
 	var worker: Node3D = arena.player

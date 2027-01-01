@@ -50,7 +50,8 @@ var loaded: Array[MeshInstance3D] = []
 var lift_from: Array[Vector3] = []
 var rng := RandomNumberGenerator.new()
 var layout: Layout
-var platform := Node3D.new()
+var platform := preload("res://scripts/prototypes/factory/crane.gd").new()
+var effects := preload("res://scripts/prototypes/factory/effects.gd").new()
 var camera := Camera3D.new()
 var hud: CanvasLayer
 
@@ -70,18 +71,8 @@ class Flyer:
 
 func _ready() -> void:
 	process_physics_priority = -5
-	var deck := CylinderMesh.new()
-	deck.top_radius = Layout.PLATFORM
-	deck.bottom_radius = Layout.PLATFORM
-	deck.height = 0.3
-	var plate := MeshInstance3D.new()
-	plate.mesh = deck
-	plate.position.y = 0.15
-	plate.material_override = Kit.paint(Color("3a4656"))
-	platform.add_child(plate)
-	for side in [-1.0, 1.0]:
-		Kit.block(platform, Vector3(0.06, 9, 0.06), Vector3(side * Layout.PLATFORM * 0.9, 4.6, 0), Color("232c38"))
 	add_child(platform)
+	add_child(effects)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.far = 80.0
 	add_child(camera)
@@ -113,11 +104,13 @@ func build(count: int) -> void:
 		add_child(station)
 		station.setup(slot, participant_count, radius, COLORS[slot])
 		station.sign_label.visible = slot != local
+		station.facing = Layout.turn(local, participant_count) - station.rotation.y
 		stations.append(station)
 		var worker := Worker.new()
 		worker.slot = slot
 		worker.team_id = slot
 		worker.color = COLORS[slot]
+		worker.view_turn = Layout.turn(local, participant_count)
 		worker.is_player = slot == local
 		worker.appearance = preload("res://scripts/characters/character_catalog.gd").for_slot("street_crossing", slot)
 		add_child(worker)
@@ -277,6 +270,7 @@ func advance() -> void:
 				worker.position = stations[worker.slot].to_global(Station.SPAWN)
 				worker.stop()
 				face_belt(worker)
+				effects.dust(worker.position)
 			close_gates()
 
 ## The platform does not wait when every box is already on it.
@@ -343,6 +337,8 @@ func act(worker: Worker, delta: float) -> void:
 	worker.move_input = Vector2(0, -direction.length() * pace)
 	if phase == Phase.CLOSED and station.jammed and worker.use_held and station.near_machine(station.to_local(worker.position)):
 		station.clear_jam(delta)
+		if not station.jammed:
+			effects.cleared(station.machine_top())
 		worker.use_left = 0.0
 	else:
 		station.clearing = 0.0
@@ -394,9 +390,9 @@ func use(worker: Worker) -> bool:
 			var result := stations[worker.slot].feed(worker.part)
 			worker.empty_hands()
 			if result == Station.Feed.BOXED:
-				burst(stations[worker.slot].to_global(Station.PILE) + Vector3.UP * 0.6, Kit.CARDBOARD)
+				effects.boxed(stations[worker.slot].to_global(Station.PILE) + Vector3.UP * 0.6)
 			elif result == Station.Feed.WRONG:
-				burst(target.at, Color("4a3b30"))
+				effects.jammed(target.at)
 		"part":
 			worker.hold_part(target.part.kind)
 			stations[worker.slot].take(target.part)
@@ -424,7 +420,7 @@ func load_boxes(worker: Worker) -> void:
 		item.position = Vector3((i % 3 - 1) * 0.56, 0.52 + (i / 9) * 0.45, ((i / 3) % 3 - 1) * 0.56)
 		platform.add_child(item)
 		loaded.append(item)
-		burst(item.position, worker.color)
+		effects.loaded(item.position, worker.color)
 	worker.empty_hands()
 	stations[worker.slot].show_score(worker.score)
 	box_loaded.emit(worker)
@@ -451,6 +447,7 @@ func drop_box(worker: Worker, home: int, offset: Vector3) -> void:
 func add_box(item: FloorBox) -> void:
 	item.node = Kit.box(Kit.CARDBOARD if item.home >= 0 else Kit.SPARE)
 	item.node.position = item.from
+	item.node.rotation.y = camera.rotation.y + [0.16, -0.22, 0.30, -0.10][boxes.size() % 4]
 	add_child(item.node)
 	boxes.append(item)
 
@@ -463,7 +460,7 @@ func drop_spares() -> void:
 		for j in amount:
 			var item := FloorBox.new()
 			item.home = -1
-			item.at = out * Vector3((j - (amount - 1) * 0.5) * 0.65, 0, Layout.rail_at(layout.radius) - 1.0)
+			item.at = out * Vector3((j - (amount - 1) * 0.5) * 0.95, 0, Layout.rail_at(layout.radius) - 1.0)
 			item.from = item.at + Vector3.UP * 9.0
 			item.flight = DROP_TIME
 			add_box(item)
@@ -531,6 +528,8 @@ func on_pushed(source: Worker, worker: Worker) -> void:
 
 func move_things(delta: float) -> void:
 	for item in boxes:
+		if item.flight > 0.0 and item.flight <= delta:
+			effects.dust(item.at)
 		item.flight = maxf(0.0, item.flight - delta)
 		var part := 1.0 - item.flight / DROP_TIME
 		item.node.position = item.from.lerp(item.at + Vector3.UP * 0.22, part) + Vector3.UP * sin(part * PI) * 0.4
@@ -542,7 +541,9 @@ func move_things(delta: float) -> void:
 		if part >= 1.0:
 			if item.to.strike():
 				item.thrower.hits += 1
-			burst(item.node.position, Color("4a3b30"))
+				effects.jammed(item.node.position)
+			else:
+				effects.bounced(item.node.position)
 			item.node.queue_free()
 			flyers.erase(item)
 
@@ -557,28 +558,6 @@ func finish() -> void:
 func match_report() -> Array:
 	return actors.map(func(worker: Worker): return {"slot": worker.slot, "order": [worker.score, stations[worker.slot].made], "value": worker.score, "share": 1.0 if worker.score > 0 else 0.0})
 
-func burst(at: Vector3, color: Color) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var bits := CPUParticles3D.new()
-	bits.emitting = false
-	bits.one_shot = true
-	bits.explosiveness = 1.0
-	bits.amount = 12
-	bits.lifetime = 0.5
-	bits.direction = Vector3.UP
-	bits.spread = 60.0
-	bits.initial_velocity_min = 1.5
-	bits.initial_velocity_max = 3.5
-	var bit := BoxMesh.new()
-	bit.size = Vector3.ONE * 0.13
-	bit.material = Kit.paint(color)
-	bits.mesh = bit
-	bits.position = at
-	add_child(bits)
-	bits.finished.connect(bits.queue_free)
-	bits.emitting = true
-
 func _process(delta: float) -> void:
 	for station in stations:
 		station.present(delta, phase in [Phase.OPEN, Phase.RESET, Phase.DONE])
@@ -589,5 +568,4 @@ func _process(delta: float) -> void:
 		height = 16.0 * smoothstep(0.0, 1.5, phase_left)
 	elif phase == Phase.RESET:
 		height = 16.0 * smoothstep(0.1, 0.8, 1.0 - phase_left / RESET_TIME)
-	platform.position.y = height
-	platform.visible = height < 16.0
+	platform.present(delta, height, phase == Phase.OPEN, phase_left)
