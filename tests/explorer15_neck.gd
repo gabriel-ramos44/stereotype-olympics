@@ -4,6 +4,8 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	# The four models side by side need a wide frame.
+	root.size = Vector2i(1800,320)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.msaa_3d = Viewport.MSAA_4X
 	var env := Environment.new()
@@ -51,6 +53,7 @@ func run() -> void:
 					assert(not is_backdrop(frame.get_pixel(int(center)+dx,y),env.background_color),"Open neckline at view %d, model %d" % [view,i])
 		assert(frame.save_png(path)==OK)
 	print("PASS: neckline coverage at 8 angles")
+	print("TEST_RESULT: PASS")
 	quit()
 
 # A wide beard or turban can cover every corner of the frame.

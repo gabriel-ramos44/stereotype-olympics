@@ -28,5 +28,6 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://tests/kangaroo-grid.png")==OK)
+	print("TEST_RESULT: PASS")
 	quit()
 

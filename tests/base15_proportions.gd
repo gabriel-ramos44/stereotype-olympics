@@ -45,4 +45,5 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var path: String = "res://tests/base15-"+view+".png"
 		assert(root.get_texture().get_image().save_png(path)==OK)
+	print("TEST_RESULT: PASS")
 	quit()

@@ -87,4 +87,5 @@ func run() -> void:
 		assert(motion > 0.001,"Static clip: "+clip)
 	assert(max_edge < 0.20,"Excessive local stretching: "+worst)
 	print(clips.size()," clips, peak edge extension ",max_edge," ",worst)
+	print("TEST_RESULT: PASS")
 	quit()

@@ -101,4 +101,5 @@ func run() -> void:
 	# Peaks of 0.218 and 0.225 were inspected in Death 01 and Slide Exit.
 	assert(peak[0] < 0.24 and peak[1] < 0.24,"Cloth overstretched")
 	assert(peak[2] < 0.001)
+	print("TEST_RESULT: PASS")
 	quit()

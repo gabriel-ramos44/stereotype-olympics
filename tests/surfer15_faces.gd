@@ -113,6 +113,7 @@ func run() -> void:
 	face.reset()
 	assert(face.expression == Appearance.FaceExpression.NEUTRAL)
 	print("Independent expressions, blink and mouth overrides passed")
+	print("TEST_RESULT: PASS")
 	quit()
 
 func capture(label: String) -> void:

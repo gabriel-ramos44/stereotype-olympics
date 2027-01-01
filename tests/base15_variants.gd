@@ -85,5 +85,6 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://tests/kangaroo-variants.png")==OK)
 	print("PASS: stable 2x3 slots, shared parts and independent faces")
+	print("TEST_RESULT: PASS")
 	quit()
 

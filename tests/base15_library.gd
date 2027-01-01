@@ -72,6 +72,7 @@ func run() -> void:
 	assert(Materials.material(Materials.Finish.METAL).metallic>0.8)
 	assert(Materials.material(Materials.Finish.LEATHER).roughness<Materials.material(Materials.Finish.CLOTH).roughness)
 	print("PASS ",id," ",triangles," triangles / ",clips.size()," clips / ",pieces.keys())
+	print("TEST_RESULT: PASS")
 	quit()
 
 # Whole-surface outfits bring their own hands. Each side needs a palm, a thumb

@@ -19,7 +19,9 @@ $rendered += @('kangaroo_visual', 'kangaroo_course_visual', 'kangaroo_performanc
 $rendered += @('kangaroo_circuit_performance')
 $rendered += @('catalog_visual')
 $rendered += @('outfit_regions')
-$allTests = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'tests') -Filter '*.gd' | Sort-Object BaseName | Select-Object -ExpandProperty BaseName)
+$rendered += @('base15_proportions', 'base15_variants', 'explorer15_neck', 'explorer15_preview', 'surfer15_faces', 'kangaroo_grid')
+# base15_materials only makes before/after pictures and needs a "before" run first.
+$allTests = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'tests') -Filter '*.gd' | Where-Object BaseName -ne 'base15_materials' | Sort-Object BaseName | Select-Object -ExpandProperty BaseName)
 if ($Tests.Count -eq 0) {
     $Tests = if ($Headless) { @($allTests | Where-Object { $_ -notin $rendered }) } else { $allTests }
 } elseif ($Headless -and @($Tests | Where-Object { $_ -in $rendered }).Count -gt 0) {
