@@ -25,6 +25,10 @@ var actors: Array[CharacterBody3D] = []
 ## Both by actor index. Survival counts seconds and is -1 while still standing.
 var scores: Array[int] = []
 var survival: Array[float] = []
+## By actor index: who took the last heart, or -1.
+var beaten_by: Array[int] = []
+## Online names by slot, shown while watching.
+var names := {}
 var player: CharacterBody3D
 var opponent: CharacterBody3D
 var camera: Camera3D
@@ -79,6 +83,7 @@ func _ready() -> void:
 		actors.append(actor)
 		scores.append(0)
 		survival.append(-1.0)
+		beaten_by.append(-1)
 		add_child(actor)
 		var facing: float = environment_builder.get_spawn_yaw(index)
 		actor.visual.rotation.y = wrapf(facing + PI, -PI, PI)
@@ -121,6 +126,11 @@ func setup_inputs() -> void:
 		InputMap.action_add_event(action, event)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and player.health <= 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			switch_watch(1)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			switch_watch(-1)
 	if has_meta("online"):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -191,8 +201,10 @@ func update_watched(delta: float) -> void:
 	watch_delay -= delta
 	if watch_delay > 0:
 		return
-	var next: CharacterBody3D
-	for actor in living_actors():
+	# Whoever won that fight, or the closest one left.
+	var winner := beaten_by[actors.find(watched)]
+	var next: CharacterBody3D = actors[winner] if winner >= 0 and actors[winner].health > 0 else null
+	for actor in living_actors() if next == null else []:
 		if next == null or watched.position.distance_squared_to(actor.position) < watched.position.distance_squared_to(next.position):
 			next = actor
 	if next == null:
@@ -200,6 +212,22 @@ func update_watched(delta: float) -> void:
 	watch_from = watched.position
 	watch_travel = 1.0
 	watched = next
+	watching_changed.emit(next)
+
+## The next or the previous rival still alive, once the local player is out.
+func switch_watch(step: int) -> void:
+	var alive := living_actors()
+	# The first moment stays on the fall, so a late throw does not skip it.
+	if finished or player.health > 0 or alive.is_empty() or watched == player:
+		return
+	var at := alive.find(watched)
+	if at < 0 and step < 0:
+		at = 0
+	var next := alive[posmod(at + step, alive.size())]
+	if next == watched:
+		return
+	watched = next
+	watch_travel = 0.0
 	watching_changed.emit(next)
 
 func update_camera(delta: float) -> void:
@@ -267,11 +295,12 @@ func match_report() -> Array:
 	return report
 
 func match_state() -> Dictionary:
-	return {"scores": scores.duplicate(), "survival": survival.duplicate()}
+	return {"scores": scores.duplicate(), "survival": survival.duplicate(), "beaten_by": beaten_by.duplicate()}
 
 func apply_match_state(state: Dictionary) -> void:
 	scores.assign(state.scores)
 	survival.assign(state.survival)
+	beaten_by.assign(state.beaten_by)
 
 func finish_replica() -> void:
 	end_round()
@@ -314,6 +343,8 @@ func living_actors() -> Array[CharacterBody3D]:
 func on_actor_damaged(actor: CharacterBody3D, source: CharacterBody3D) -> void:
 	if source == null or source == actor:
 		return
+	if actor.health == 0:
+		beaten_by[actors.find(actor)] = actors.find(source)
 	scores[actors.find(source)] += HEART_POINTS + (ELIMINATION_POINTS if actor.health == 0 else 0)
 
 func on_actor_defeated(actor: CharacterBody3D) -> void:

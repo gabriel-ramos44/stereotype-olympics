@@ -3,7 +3,7 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 5
+const VERSION := 6
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
@@ -516,7 +516,7 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	match_node.setup(game, count, seats, slot, false, appearance_seed)
 	if game == 0:
 		match_node.arena.hud.route.set_names(names)
-	elif game == Match.KNIVES:
+	elif game in [1, Match.KNIVES]:
 		match_node.arena.names = names
 	match_node.arena.hud.result.set_actions([]) # The room moves on by itself.
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED

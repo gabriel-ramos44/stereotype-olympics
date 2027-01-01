@@ -2,11 +2,9 @@ extends Control
 
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const Ink = preload("res://scripts/ui/hud_ink.gd")
-const Points = preload("res://scripts/ui/match_points.gd")
 const SHADOW := Color("09182a80")
 const MARGIN := 24.0
 const BAR_Y := 65.0
-const NAME_WIDTH := 320.0
 var hearts := preload("res://scripts/ui/player_hearts.gd").new()
 var clock := preload("res://scripts/ui/india_clock.gd").new()
 var track := Sports.festival_panel(Sports.INK, 7)
@@ -18,7 +16,7 @@ var body_rim := PackedVector2Array()
 var charge := 1.0
 var count := ""
 var watching := false
-var watched_name := ""
+var caption := preload("res://scripts/ui/watched_name.gd").new()
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -26,6 +24,7 @@ func _ready() -> void:
 	clock.announce_start = false
 	add_child(clock)
 	clock.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(caption)
 	add_child(hearts)
 	hearts.mouse_filter = MOUSE_FILTER_IGNORE
 	hearts.position = Vector2(MARGIN, MARGIN)
@@ -52,10 +51,9 @@ func set_standings(health: int, survivors: int, total: int) -> void:
 	queue_redraw()
 
 ## Once out, the name of whoever the camera follows. Practice has no names.
-func set_watched(active: bool, player_name := "") -> void:
+func set_watched(active: bool, player_name := "", seat := 0) -> void:
 	watching = active
-	watched_name = player_name
-	queue_redraw()
+	caption.present(player_name if active else "", seat)
 
 func set_charge(value: float) -> void:
 	charge = clampf(value, 0.0, 1.0)
@@ -79,9 +77,6 @@ func _draw() -> void:
 	var right := size.x - MARGIN - 6
 	Ink.letters(self, Vector2(right, 58), count, 34, Ink.CREAM, 1.0, 13)
 	draw_people(Vector2(right - Ink.width(count, 34) - 34, 54))
-	if watching and not watched_name.is_empty():
-		var label := Points.fit(watched_name, 30, NAME_WIDTH)
-		Ink.letters(self, Vector2(size.x * 0.5, size.y - 40), label[0], label[1], Ink.CREAM, 0.5)
 	if hearts.visible:
 		draw_circle(size * 0.5, 4, SHADOW, true, -1, true)
 		draw_circle(size * 0.5, 2.5, Sports.PALE, true, -1, true)

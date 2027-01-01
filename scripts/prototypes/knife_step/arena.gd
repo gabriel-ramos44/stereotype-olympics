@@ -303,7 +303,7 @@ func _process(delta: float) -> void:
 
 func watch(fighter: CharacterBody3D) -> void:
 	overview.watch(fighter)
-	match_hud.set_watched(fighter != player, names.get(fighter.team_id, ""))
+	match_hud.set_watched(fighter != player, names.get(fighter.team_id, ""), fighter.team_id)
 
 ## The next or the previous fighter still alive, once the local player is out.
 func switch_watch(step: int) -> void:

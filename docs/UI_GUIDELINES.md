@@ -28,7 +28,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 - Fita curva de força contextual, a 75% da escala original, abaixo dos pés do personagem. Progressão verde → amarelo → laranja → vermelho; desaparece suavemente ao soltar. Sem painel, porcentagem ou rótulo permanente.
 - Sem previsão de trajetória, vida/munição inimiga, placares, título/local, comandos permanentes ou painel de esquiva. Mira discreta é permitida.
 - Esc abre a pausa e oculta o HUD. A partida fica congelada; `Resume`/Esc retoma e `Restart` reinicia. Não disparar nem consumir munição ao retomar. Regras de pausa ficam na arena; HUD apresenta e encaminha ações.
-- Resultado com `VICTORY!` ou `NICE TRY!`, a colocação, os pontos feitos e as opções `Play Again` e `Main Menu`. Não inventar estatísticas ou recompensas. HUD oculto no resultado. Quem é eliminado acompanha um adversário vivo, sem corações nem munição na tela.
+- Resultado com `VICTORY!` ou `NICE TRY!`, a colocação, os pontos feitos e as opções `Play Again` e `Main Menu`. Não inventar estatísticas ou recompensas. HUD oculto no resultado. Quem é eliminado vê a própria queda por 1,6 s e depois acompanha quem o derrubou, sem corações nem munição na tela. Os cliques trocam de adversário, como nas facas. Online, o nome aparece embaixo em uma faixa inclinada na cor do jogador (`scripts/ui/watched_name.gd`).
 
 ## Metrô
 
@@ -46,7 +46,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 ## Facas
 
 - Corações, fôlego da esquiva, relógio e quantidade de lutadores vivos. Sem placar permanente.
-- Quem é eliminado vê a própria queda por 1,6 s e depois acompanha quem o derrubou. O clique esquerdo passa para o próximo lutador vivo e o direito volta ao anterior. Online, aparece somente o nome de quem está sendo assistido, sem indicar os botões do mouse.
+- Quem é eliminado vê a própria queda por 1,6 s e depois acompanha quem o derrubou. O clique esquerdo passa para o próximo lutador vivo e o direito volta ao anterior. Online, aparece somente o nome de quem está sendo assistido, na mesma faixa da Índia, sem indicar os botões do mouse.
 - Resultado com a colocação e os pontos feitos.
 
 ## Canguru

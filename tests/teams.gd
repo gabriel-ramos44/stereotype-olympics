@@ -101,10 +101,19 @@ func check_scoring():
 	assert(not arena.finished and arena.scores[2] == 4)
 	await create_timer(0.1).timeout
 	assert(not arena.hud.crosshair.visible and arena.watched == arena.player and arena.hud.status.visible)
+	arena.switch_watch(1)
+	assert(arena.watched == arena.player, "A late throw does not skip the fall")
 	await create_timer(arena.WATCH_AFTER + arena.WATCH_TRAVEL + 0.2).timeout
 	var followed = arena.watched
+	assert(followed == arena.actors[2], "Watch whoever took the last heart")
 	assert(followed.health > 0 and not arena.hud.status.visible and arena.hud.clock.visible)
 	assert(arena.camera.position.distance_to(followed.position) < 7.0)
+	# Alive: 1, 2, 4 and 5. Both directions go around and skip the eliminated.
+	var seen := []
+	for step in [1, 1, 1, 1, -1, 1]:
+		arena.switch_watch(step)
+		seen.append(arena.actors.find(arena.watched))
+	assert(seen == [4, 5, 1, 2, 1, 2] and arena.hud.caption.label.is_empty())
 	eliminate(followed)
 	await create_timer(arena.WATCH_AFTER + 0.2).timeout
 	assert(arena.watched.health > 0 and arena.watched != followed)
@@ -174,16 +183,18 @@ func check_online():
 	await close(authority)
 	var replica = create_match(6, [1, 2, 4], 5)
 	replica.clock_replica = true
+	replica.names = {0: "Gabriel", 3: "Ana", 5: "Joao"}
 	await create_timer(0.1).timeout
 	replica.time_left = 0.0
 	replica.apply_match_state(running)
 	await create_timer(0.1).timeout
 	assert(not replica.finished and replica.scores[5] == 4, "Only the server ends the match")
+	assert(replica.beaten_by[0] == 5, "The server tells who won each fight")
 	# Replicas only receive the health.
 	replica.actors[0].health = 0
 	replica.player.health = 0
 	await create_timer(replica.WATCH_AFTER + 0.2).timeout
-	assert(replica.watched == replica.actors[3])
+	assert(replica.watched == replica.actors[3] and replica.hud.caption.label == "Ana")
 	replica.apply_match_state(final)
 	replica.finish_replica()
 	assert(replica.finished and replica.match_report() == expected)
