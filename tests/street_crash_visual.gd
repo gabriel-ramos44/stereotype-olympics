@@ -15,6 +15,8 @@ func run() -> void:
 	root.add_child(arena)
 	arena.start()
 	arena.set_bots_enabled(false)
+	# Offline matches pause when the window loses focus, and the car would never arrive.
+	arena.set_meta("online", true)
 	arena.traffic.set_physics_process(false)
 	arena.traffic.lane_changes_enabled = false
 	for vehicle in arena.traffic.vehicles:
