@@ -40,7 +40,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 ## Travessia e playground de empurrões
 
 - Ajuda somente antes da partida e na pausa. A alternância de bots fica na pausa. Preservar os comportamentos de pausa de cada arena.
-- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os corredores; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
+- Travessia mantém câmera isométrica e não tem vida, munição, mira ou placar. Anéis no chão identificam os corredores; área segura e chegada ficam no cenário. O relógio da Índia mostra o tempo restante. Ao cruzar, a colocação aparece brevemente (`1ST!`), o corredor espera na calçada e a câmera acompanha quem ainda corre. Os cliques trocam de corredor; online, aparece a faixa com o nome. A corrida termina com `FINISH!` quando todos cruzam ou `TIME'S UP!` após 3 minutos, com a colocação do jogador e a ação de replay.
 - Playground mantém somente a mira discreta durante a ação. Não inventar resultado ou pontuação nesse sandbox.
 
 ## Facas
@@ -52,7 +52,7 @@ A direção testada e aprovada na Índia passa a valer para todas as interfaces 
 ## Canguru
 
 - Primeira pessoa com mira discreta, colocação grande em amarelo no canto superior esquerdo, barra de progresso no topo e o relógio compartilhado no canto superior direito. Avisos curtos, como `CHECKPOINT`, aparecem abaixo da barra. Preservar a tela livre.
-- Ao cruzar, a colocação aparece brevemente, o corredor espera no fundo da plataforma e a câmera acompanha quem lidera entre os que ainda correm. A corrida termina com `FINISH!` ou `TIME'S UP!`, após 3 minutos no Outback e 6 no Circuit. O resultado oferece `Race Again` e `Main Menu`. Ainda não há pausa na prática.
+- Ao cruzar, a colocação aparece brevemente, o corredor espera no fundo da plataforma e a câmera acompanha quem lidera entre os que ainda correm. Os cliques trocam de corredor, e o escolhido fica na tela até cruzar; online, aparece a faixa com o nome. A corrida termina com `FINISH!` ou `TIME'S UP!`, após 3 minutos no Outback e 6 no Circuit. O resultado oferece `Race Again` e `Main Menu`.
 ## Interação, idioma e implementação
 
 - Transições curtas (0,15–0,25 s), sem bloquear o jogo; sons discretos e pontuais.

@@ -38,6 +38,10 @@ var finished := false
 var watched: CharacterBody3D
 var watch_yaw := 0.0
 var watch_delay := 0.0
+## A rider picked with a click stays in view until the finish, whoever leads.
+var chosen := false
+## Online names by slot, shown while watching.
+var names := {}
 var rest_yaws := {}
 const WATCH_AFTER := 1.6
 ## Shortest time on one rider, so that a close fight does not keep cutting.
@@ -151,6 +155,11 @@ func _exit_tree() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(event: InputEvent) -> void:
+	if watched and event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			switch_watch(1)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			switch_watch(-1)
 	if has_meta("online"):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -296,6 +305,24 @@ func watch(actor: CharacterBody3D) -> void:
 	watch_yaw = actor.view_yaw
 	if boosts:
 		boosts.slot = actors.find(actor)
+	hud.caption.present(names.get(actor.team_id,"") if actor != player else "",actor.team_id)
+
+## The next or the previous rider still racing, once the local player has crossed.
+func switch_watch(step: int) -> void:
+	# The first moment stays on the arrival, so a late click does not skip it.
+	if finished or watched == null or watched == player:
+		return
+	var racing := actors.filter(func(actor: CharacterBody3D): return competes(actor) and not has_arrived(actor))
+	if racing.is_empty():
+		return
+	var at := racing.find(watched)
+	if at < 0 and step < 0:
+		at = 0
+	chosen = true
+	var next: CharacterBody3D = racing[posmod(at+step,racing.size())]
+	if next != watched:
+		watch(next)
+		watch_delay = 0.0
 
 ## After crossing, watch the leader among those still racing.
 func update_watched(delta: float) -> void:
@@ -303,6 +330,10 @@ func update_watched(delta: float) -> void:
 	if not has_arrived(watched):
 		watch_yaw = lerp_angle(watch_yaw,watched.view_yaw,1.-exp(-5.*delta))
 	if watch_delay > 0 or finished:
+		return
+	if has_arrived(watched):
+		chosen = false
+	if chosen:
 		return
 	var next := watched if not has_arrived(watched) else null
 	for i in actors.size():
@@ -352,6 +383,7 @@ func reset() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	finished = false
 	watched = null
+	chosen = false
 	rest_yaws.clear()
 	if boosts:
 		boosts.slot = actors.find(player)

@@ -75,6 +75,7 @@ func run() -> void:
 func race(map: String) -> void:
 	var host := open(map)
 	var replica := open_replica(map, 3)
+	replica.names = {0: "Gabriel", 3: "Ana", 5: "Joao"}
 	await frames(8)
 	var sides := {}
 	var gaps: Array[float] = []
@@ -105,6 +106,8 @@ func race(map: String) -> void:
 	sync(host, replica)
 	assert(replica.hud.result.title == "1ST!" and replica.hud.result.won and replica.hud.result.callout)
 	assert(replica.watched == replica.player and replica.player.visual.visible)
+	replica.switch_watch(1)
+	assert(replica.watched == replica.player and replica.hud.caption.label.is_empty(), "A late click does not skip the arrival")
 	# Input from the player no longer controls the racer, who waits at the back of the deck.
 	for i in 400:
 		host.actors[3].move_input = Vector2(0, 1)
@@ -128,8 +131,19 @@ func race(map: String) -> void:
 	replica.watch_delay = 0.0
 	replica._process(.016)
 	assert(replica.watched == replica.actors[0], "The camera follows whoever takes the lead")
+	assert(replica.hud.caption.label == "Gabriel" and replica.hud.caption.seat == 0)
+	# A click picks another rider, and the leader no longer takes the camera back.
+	for step in [1, 1, -1]:
+		replica.switch_watch(step)
+	assert(replica.watched == replica.actors[5] and replica.hud.caption.label == "Joao")
+	replica.watch_delay = 0.0
+	replica._process(5.0)
+	assert(replica.watched == replica.actors[5] and replica.race.progress[0] > replica.race.progress[5])
 	await ride(host, 0)
 	assert(host.race.arrivals == [3, 0] and not host.finished)
+	sync(host, replica)
+	replica.switch_watch(1)
+	assert(replica.watched == replica.actors[5], "Only riders still racing can be picked")
 	await ride(host, 5)
 	assert(host.finished and host.race.arrivals == [3, 0, 5], "Vacant seats do not hold the race")
 	var times: Array = host.race.finish_times
@@ -143,7 +157,7 @@ func race(map: String) -> void:
 	assert(host.race.elapsed == before, "The clock stops with the race")
 	sync(host, replica)
 	assert(replica.finished and replica.hud.result.title == "FINISH!" and replica.hud.result.note == "You finished 1st" and replica.hud.result.won)
-	assert(not replica.hud.clock.visible and not replica.race_hud.visible)
+	assert(not replica.hud.clock.visible and not replica.race_hud.visible and replica.hud.caption.label.is_empty())
 	assert(Championship.placed(replica.match_report()) == placed)
 	host.queue_free()
 	replica.get_parent().queue_free()

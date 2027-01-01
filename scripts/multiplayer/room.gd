@@ -516,7 +516,7 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	match_node.setup(game, count, seats, slot, false, appearance_seed)
 	if game == 0:
 		match_node.arena.hud.route.set_names(names)
-	elif game in [1, Match.KNIVES]:
+	else:
 		match_node.arena.names = names
 	match_node.arena.hud.result.set_actions([]) # The room moves on by itself.
 	match_node.process_mode = Node.PROCESS_MODE_DISABLED
@@ -773,6 +773,8 @@ func return_everyone() -> void:
 
 func show_game_menu(open: bool) -> void:
 	local_menu_open = open
+	if current_game == 4 and is_instance_valid(match_node):
+		match_node.arena.menu_open = open
 	if not open:
 		suppress_mouse_until_release = true
 	if is_instance_valid(overlay):

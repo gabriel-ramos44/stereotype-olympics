@@ -135,10 +135,32 @@ func run() -> void:
 			assert(arena.actors[i].position.distance_to(arena.actors[j].position) > 1.0, "Six starts have clear body spacing")
 	arena.on_vehicle_hit(arena.player)
 	assert(not arena.finished)
+	# After crossing, the camera finds the leader and clicks pick someone else still racing.
 	arena.reset_positions()
 	arena.set_bots_enabled(true)
 	for bot in arena.bots:
 		bot.set_physics_process(false)
+	arena.names = {4: "Taylor", 5: "Jordan"}
+	arena.set_process(false)
+	for i in range(1, 6):
+		arena.actors[i].position.z = -i
+	arena.switch_watch(1)
+	assert(arena.camera.actor == arena.player)
+	arena.arrive(0)
+	arena.switch_watch(1)
+	assert(arena.camera.actor == arena.player, "A late push does not skip the arrival")
+	arena._process(5.0)
+	assert(arena.camera.actor == arena.actors[5] and arena.hud.caption.label == "Jordan")
+	arena.switch_watch(-1)
+	assert(arena.camera.actor == arena.actors[4] and arena.hud.caption.label == "Taylor" and arena.hud.caption.seat == 4)
+	arena._process(5.0)
+	assert(arena.camera.actor == arena.actors[4], "The chosen runner stays in view")
+	arena.arrive(4)
+	arena.switch_watch(1)
+	assert(arena.camera.actor == arena.actors[1], "Only runners still racing can be picked")
+	arena.set_process(true)
+	arena.reset_positions()
+	assert(arena.camera.actor == arena.player and arena.hud.caption.label.is_empty())
 	arena.actors[2].position.z = -14
 	arena.actors[3].position.z = -14.2
 	arena.check_finish()

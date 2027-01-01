@@ -45,6 +45,10 @@ var standings: Array[int] = []
 var rest_spots := {}
 var watch_delay := 0.0
 const WATCH_AFTER := 1.6
+## Online names by slot, shown while watching.
+var names := {}
+## The online room menu keeps the clicks. The cursor is always free here.
+var menu_open := false
 ## Just past the finish line, in front of the parasols that would hide the runners.
 const REST_DEPTH := 0.45
 var hit_protection := {}
@@ -199,6 +203,11 @@ func living_actors(team := -1) -> Array[CharacterBody3D]:
 	return result
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and not menu_open:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			switch_watch(1)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			switch_watch(-1)
 	if has_meta("online"):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -488,8 +497,27 @@ func _process(delta: float) -> void:
 		if competes(actor) and not has_arrived(actor) and (next == null or actor.position.z < next.position.z):
 			next = actor
 	if next != null:
-		camera.actor = next
-		camera.follow_speed = 2.5
+		watch(next, 2.5)
+
+func watch(actor: CharacterBody3D, speed: float) -> void:
+	camera.actor = actor
+	camera.follow_speed = speed
+	hud.caption.present(names.get(actors.find(actor), ""), actors.find(actor))
+
+## The next or the previous runner still racing, once the local player has crossed.
+func switch_watch(step: int) -> void:
+	# The first moment stays on the arrival, so a late push does not skip it.
+	if not running or not has_arrived(player) or camera.actor == player:
+		return
+	var racing := actors.filter(func(actor: CharacterBody3D): return competes(actor) and not has_arrived(actor))
+	if racing.is_empty():
+		return
+	var at := racing.find(camera.actor)
+	if at < 0 and step < 0:
+		at = 0
+	var next: CharacterBody3D = racing[posmod(at + step, racing.size())]
+	if next != camera.actor:
+		watch(next, 5.0)
 
 func reset_positions() -> void:
 	var dressing := find_child("StreetDressing", true, false)
@@ -521,6 +549,7 @@ func reset_positions() -> void:
 		camera.initialized = false
 		camera.actor = player
 		camera.follow_speed = 8.0
+		hud.caption.present("")
 	if is_instance_valid(traffic):
 		traffic.reset()
 
