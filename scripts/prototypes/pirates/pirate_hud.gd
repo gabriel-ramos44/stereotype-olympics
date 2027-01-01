@@ -2,7 +2,10 @@ extends CanvasLayer
 ## Hearts, gold, clock and the sight with its reload. Shows the match; decides nothing.
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const Ink = preload("res://scripts/ui/hud_ink.gd")
+const CROWN := [Vector2(-13, 9), Vector2(-15, -8), Vector2(-6, -1), Vector2(0, -12), Vector2(6, -1), Vector2(15, -8), Vector2(13, 9)]
 var arena: Node3D
+var crown := PackedVector2Array(CROWN)
+var crown_edge := Ink.rim(PackedVector2Array(CROWN), 3.5)
 var root := Control.new()
 var hearts := preload("res://scripts/ui/player_hearts.gd").new()
 var clock := preload("res://scripts/ui/india_clock.gd").new()
@@ -13,6 +16,8 @@ var gain := 0
 var gain_left := 0.0
 var hit_left := 0.0
 var hit_sunk := false
+var hurt_left := 0.0
+var hurt_from := Vector3.ZERO
 
 func _ready() -> void:
 	root.theme = Sports.festival_theme()
@@ -34,6 +39,7 @@ func reset() -> void:
 	shown_gold = 0
 	gain_left = 0.0
 	hit_left = 0.0
+	hurt_left = 0.0
 	show_match(true)
 
 func show_match(value: bool) -> void:
@@ -46,6 +52,11 @@ func announce(text: String) -> void:
 func mark_hit(sunk: bool) -> void:
 	hit_left = 0.35
 	hit_sunk = sunk
+
+## Remembers where the last shot came from.
+func mark_hurt(from: Vector3) -> void:
+	hurt_left = 1.1
+	hurt_from = from
 
 func show_result(place: int) -> void:
 	show_match(false)
@@ -63,6 +74,7 @@ func _process(delta: float) -> void:
 		gain_left = 1.2
 	gain_left = maxf(0.0, gain_left - delta)
 	hit_left = maxf(0.0, hit_left - delta)
+	hurt_left = maxf(0.0, hurt_left - delta)
 	paint.queue_redraw()
 
 func draw_match() -> void:
@@ -71,6 +83,9 @@ func draw_match() -> void:
 	paint.draw_circle(coin, 15, Ink.YELLOW, true, -1, true)
 	paint.draw_circle(coin, 9.5, Color("e0a520"), false, 2.5, true)
 	Ink.letters(paint, Vector2(72, 101), str(shown_gold), 36, Ink.CREAM)
+	# The crown seen over the leader, when it is the local player.
+	if arena.leader() == arena.player:
+		Ink.icon(paint, crown, crown_edge, Vector2(43, 128), Ink.YELLOW)
 	if gain_left > 0.0 and gain != 0:
 		var tint := Ink.YELLOW if gain > 0 else Sports.FESTIVAL_CORAL
 		Ink.letters(paint, Vector2(84 + Ink.width(str(shown_gold), 36), 99), "%+d" % gain, 26, tint)
@@ -80,11 +95,17 @@ func draw_match() -> void:
 		return
 	if arena.countdown_left > 0.0:
 		return
-	var loaded: float = 1.0 - arena.player.reload / arena.player.RELOAD
+	var loaded: float = 1.0 - arena.player.reload / arena.reload_time
 	paint.draw_circle(middle, 5, Ink.INK, true, -1, true)
 	paint.draw_circle(middle, 3, Ink.CREAM, true, -1, true)
 	paint.draw_arc(middle, 16, 0, TAU, 40, Color(Ink.INK, 0.8), 6, true)
 	paint.draw_arc(middle, 16, -PI * 0.5, -PI * 0.5 + TAU * loaded, 40, Ink.CREAM if loaded >= 1.0 else Ink.YELLOW, 3, true)
+	if hurt_left > 0.0:
+		var away: Vector3 = hurt_from - arena.player.at
+		var turn: float = atan2(-away.x, -away.z) - arena.yaw
+		var fade := minf(1.0, hurt_left * 2.0)
+		paint.draw_arc(middle, 92, -PI * 0.5 - turn - 0.42, -PI * 0.5 - turn + 0.42, 24, Color(Ink.INK, fade), 17, true)
+		paint.draw_arc(middle, 92, -PI * 0.5 - turn - 0.38, -PI * 0.5 - turn + 0.38, 24, Color(Sports.FESTIVAL_CORAL, fade), 9, true)
 	if hit_left > 0.0:
 		for corner in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			paint.draw_line(middle + corner * 14, middle + corner * 24, Ink.INK, 8, true)
