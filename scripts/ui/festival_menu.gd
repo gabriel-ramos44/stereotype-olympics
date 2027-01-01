@@ -4,6 +4,10 @@ signal room_requested(create: bool)
 signal practice_requested(index: int)
 ## Before the form is laid out, so the room can choose how it connects.
 signal form_opened
+## Back to the room that was interrupted.
+signal resume_requested
+## Gave up waiting for a match to end.
+signal cancelled
 
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const LOGO = preload("res://assets/festival_logo.png")
@@ -26,13 +30,16 @@ var glow: TextureRect
 var confirm: Button
 var back: Button
 var choices: Array[Button] = []
+## Only with an interrupted room.
+var resume: Button
 var first_game: Button
 var creating := false
 var busy := false
+var waiting := false
 var server_label: Label
 var hint := ""
 
-func setup(names: Array, player_name: String, endpoint: String, room_code: String) -> void:
+func setup(names: Array, player_name: String, endpoint: String, room_code: String, resumable := false) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(home)
 	add_child(games)
@@ -42,7 +49,13 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 	logo.position = Vector2(24,12)
 	logo.size = Vector2(608,290)
 	logo.mouse_filter = MOUSE_FILTER_IGNORE
-	choices = menu_list(home, [tr("Create Room"),tr("Join Room"),tr("Offline Practice")], 300, 42)
+	var options := [tr("Create Room"),tr("Join Room"),tr("Offline Practice")]
+	if resumable:
+		options.push_front(tr("Reconnect"))
+	choices = menu_list(home, options, 300, 42)
+	if resumable:
+		resume = choices.pop_front()
+		resume.pressed.connect(resume_requested.emit)
 	choices[0].pressed.connect(open_form.bind(true))
 	choices[1].pressed.connect(open_form.bind(false))
 	choices[2].pressed.connect(open_practice)
@@ -66,6 +79,8 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 	address.text = endpoint
 	code.text = room_code
 	go_home(0)
+	if resume:
+		resume.grab_focus()
 
 func menu_list(parent: Control, entries: Array, top: int, font_size: int) -> Array[Button]:
 	var list := List.new()
@@ -103,7 +118,8 @@ func build_form() -> void:
 	code.text_changed.connect(func(value: String):
 		var at := code.caret_column
 		code.text = value.to_upper()
-		code.caret_column = at)
+		code.caret_column = at
+		name_confirm(tr("Join Room"))) # No longer the interrupted room.
 	form.add_child(actions)
 	var buttons := actions.build([tr("Create Room"),tr("Back")],42)
 	confirm = buttons[0]
@@ -177,6 +193,15 @@ func set_busy(value: bool) -> void:
 	for field in [nickname,address,code]:
 		field.editable = not busy
 
+## Already accepted by the room. Only Back is available until its match ends.
+func wait_turn(message: String) -> void:
+	waiting = true
+	actions.modulate.a = 1.0
+	confirm.modulate.a = 0.55
+	status.text = message
+	status.show()
+	back.grab_focus()
+
 func go_home(index: int) -> void:
 	games.hide()
 	form.hide()
@@ -188,7 +213,7 @@ func hide_server() -> void:
 	address.hide()
 	server_label.hide()
 
-func open_form(create: bool, message := "") -> void:
+func open_form(create: bool, message := "", again := false) -> void:
 	creating = create
 	hint = ""
 	form_opened.emit()
@@ -198,8 +223,7 @@ func open_form(create: bool, message := "") -> void:
 	games.hide()
 	form.show()
 	logo.show()
-	confirm.text = tr("Create Room") if create else tr("Join Room")
-	confirm.size.x = confirm.get_combined_minimum_size().x
+	name_confirm(tr("Create Room") if create else tr("Reconnect") if again else tr("Join Room"))
 	code.visible = not create
 	code_label.visible = not create
 	actions.position = Vector2(48,FORM_TOP+(104 if create else 200))
@@ -227,6 +251,10 @@ func open_form(create: bool, message := "") -> void:
 	else:
 		code.grab_focus()
 
+func name_confirm(value: String) -> void:
+	confirm.text = value
+	confirm.size.x = confirm.get_combined_minimum_size().x
+
 func open_practice() -> void:
 	logo.hide()
 	home.hide()
@@ -234,7 +262,9 @@ func open_practice() -> void:
 	first_game.grab_focus()
 
 func close_form() -> void:
-	if not busy:
+	if waiting:
+		cancelled.emit()
+	elif not busy:
 		go_home(0 if creating else 1)
 
 func _input(event: InputEvent) -> void:

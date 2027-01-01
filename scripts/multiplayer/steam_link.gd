@@ -141,6 +141,10 @@ func on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) -
 	joined.emit(socket.get_local_port())
 
 func on_member_changed(id: int, member: int, _by: int, state: int) -> void:
+	# Someone is back: packets of the old connection must not reach the new one.
+	if id == lobby and hosting() and state == steam.CHAT_MEMBER_STATE_CHANGE_ENTERED and sockets.has(member):
+		sockets[member].close()
+		sockets.erase(member)
 	if id == lobby and member == host_id and state != steam.CHAT_MEMBER_STATE_CHANGE_ENTERED:
 		host_left.emit()
 

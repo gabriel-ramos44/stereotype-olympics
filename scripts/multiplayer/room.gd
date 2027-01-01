@@ -3,7 +3,7 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 6
+const VERSION := 7
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
@@ -30,9 +30,25 @@ const PITCH_LIMITS := {1: Vector2(-0.65, 0.6), 5: Vector2(-0.82, 1.1)}
 ## Size of the lobby cast. The server only draws an index, without loading the characters.
 const LOOKS := 7
 const SIDE := Vector2(30, 0)
+## Seconds an interrupted room stays in the menu after the game is opened again.
+const MEMORY_TIME := 3600.0
 var server := false
 ## Server: each member has "name", "seat", "look" and "ready". Clients keep a copy in local_room.
 var peers := {}
+## Recognizes this copy of the game when it connects again.
+static var token := Crypto.new().generate_random_bytes(8).hex_encode()
+## Server: the token of each connection.
+var tokens := {}
+## Server: [name, token] of whoever arrived during a match. They enter the lobby when it ends.
+var waiting := {}
+## Server: by token, the name, seat, look and points of whoever left during this championship.
+var departed := {}
+## Client: names by seat in the current match, and the seats that left it.
+var roster := {}
+var absent: Array[int] = []
+## Client: the room to reconnect to, also kept on disk in case the game closes. Empty after leaving on purpose.
+var last_room := {}
+var memory_path := "" if DisplayServer.get_name() == "headless" else "user://last_room.dat"
 var room_code := ""
 var owner_id := 0
 var generation := 0
@@ -112,12 +128,13 @@ func _ready() -> void:
 		link = Link.new()
 		add_child(link)
 		link.joined.connect(open_client.bind("127.0.0.1"))
-		link.not_found.connect(func(): leave(tr("Room code not found.")))
+		link.not_found.connect(func(): quit_room(tr("Room code not found.")))
 		link.failed.connect(leave)
-		link.host_left.connect(func(): leave(tr("The host left the room.")))
+		link.host_left.connect(func(): quit_room(tr("The host left the room.")))
 		multiplayer.connected_to_server.connect(on_connected)
 		multiplayer.connection_failed.connect(on_connection_failed)
 		multiplayer.server_disconnected.connect(on_server_lost)
+		recall_room()
 		show_main()
 
 func create_root() -> Control:
@@ -184,18 +201,21 @@ func show_main(message := "") -> void:
 	menu = Menu.new()
 	root.add_child(menu)
 	var default_endpoint := OS.get_environment("STEREOTYPE_SERVER") if OS.has_environment("STEREOTYPE_SERVER") else str(ProjectSettings.get_setting("network/room_server_address", "127.0.0.1"))
-	menu.setup(GAMES, pending_name, endpoint_saved if not endpoint_saved.is_empty() else default_endpoint, pending_code)
+	var resumable := not last_room.is_empty()
+	menu.setup(GAMES, pending_name, endpoint_saved if not endpoint_saved.is_empty() else default_endpoint, last_room.get("code", pending_code), resumable)
+	menu.resume_requested.connect(reconnect)
 	menu.room_requested.connect(connect_room)
 	menu.practice_requested.connect(func(i: int):
 		Briefing.pending = true
 		get_tree().change_scene_to_file(Match.SCENES[i]))
 	menu.form_opened.connect(prepare_form)
+	menu.cancelled.connect(leave.bind(""))
 	nickname = menu.nickname
 	address = menu.address
 	code = menu.code
 	status = menu.status
 	if not message.is_empty():
-		menu.open_form(pending_create, message)
+		menu.open_form(pending_create and not resumable, message, resumable)
 
 ## Reads the lobby and its cast before the menu appears, so entering a room does not freeze.
 func warm_lobby() -> void:
@@ -226,6 +246,40 @@ func prepare_form() -> void:
 			nickname.text = link.player_name().left(nickname.max_length)
 	else:
 		menu.hint = tr("Open Steam to play with friends online.")
+
+## Kept while in the room. The host's own local server would not survive, so it is not worth keeping.
+func remember_room() -> void:
+	if local_server_pid > 0:
+		return
+	last_room = {"code": room_code, "name": pending_name, "token": token, "address": endpoint_saved, "steam": link.active, "time": Time.get_unix_time_from_system()}
+	if not memory_path.is_empty():
+		var file := FileAccess.open(memory_path, FileAccess.WRITE)
+		if file:
+			file.store_var(last_room)
+
+func recall_room() -> void:
+	if memory_path.is_empty() or not FileAccess.file_exists(memory_path):
+		return
+	var file := FileAccess.open(memory_path, FileAccess.READ)
+	var saved: Variant = file.get_var() if file else null
+	if saved is Dictionary and saved.has_all(["code", "name", "token", "address", "steam", "time"]) and absf(Time.get_unix_time_from_system() - saved.time) < MEMORY_TIME:
+		last_room = saved
+
+func forget_room() -> void:
+	last_room = {}
+	if not memory_path.is_empty() and FileAccess.file_exists(memory_path):
+		DirAccess.remove_absolute(memory_path)
+
+func reconnect() -> void:
+	nickname.text = last_room.name
+	address.text = last_room.address
+	code.text = last_room.code
+	token = last_room.token
+	menu.open_form(false, "", true)
+	# Without Steam the form explains what is missing.
+	if not last_room.steam or link.active:
+		connect_room(false)
+
 func connect_room(create: bool) -> void:
 	if connected:
 		return
@@ -283,7 +337,7 @@ func open_client(port: int, endpoint: String) -> void:
 	multiplayer.multiplayer_peer = peer
 
 func on_connected() -> void:
-	request_room.rpc_id(1, VERSION, pending_create, pending_name, pending_code)
+	request_room.rpc_id(1, VERSION, pending_create, pending_name, pending_code, token)
 
 func on_connection_failed() -> void:
 	leave(tr("Could not connect to server."))
@@ -292,16 +346,21 @@ func on_server_lost() -> void:
 	leave(tr("Connection to server lost."))
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_room(version: int, create: bool, player_name: String, supplied_code: String) -> void:
+func request_room(version: int, create: bool, player_name: String, supplied_code: String, supplied_token := "") -> void:
 	if not server:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if peers.has(id):
+	if tokens.has(id):
 		return
 	player_name = player_name.strip_escapes().strip_edges().left(24)
 	if version != VERSION or player_name.is_empty():
 		reject.rpc_id(id, tr("Incompatible game version or invalid name."))
 		return
+	# The same copy is back before its old connection timed out.
+	var old: Variant = tokens.find_key(supplied_token)
+	if old != null:
+		on_peer_left(old)
+		multiplayer.multiplayer_peer.disconnect_peer(old)
 	if create:
 		if not room_code.is_empty():
 			reject.rpc_id(id, tr("A room is already open on this test server."))
@@ -309,14 +368,44 @@ func request_room(version: int, create: bool, player_name: String, supplied_code
 		room_code = generate_code()
 		owner_id = id
 	elif supplied_code != room_code or room_code.is_empty():
-		reject.rpc_id(id, tr("Room code not found."))
+		reject.rpc_id(id, tr("Room code not found."), true)
 		return
-	if playing or loading or peers.size() >= SEATS:
-		reject.rpc_id(id, tr("Room is full or a game is in progress."))
+	if peers.size() + waiting.size() >= SEATS:
+		reject.rpc_id(id, tr("Room is full."))
 		return
-	peers[id] = {"name": player_name, "seat": free_value("seat", SEATS)[0], "look": free_value("look", LOOKS).pick_random(), "ready": false}
-	print("ROOM_MEMBER_COUNT: ", peers.size())
+	tokens[id] = supplied_token
+	if playing or loading:
+		waiting[id] = [player_name, supplied_token]
+		wait_for_match.rpc_id(id)
+		return
+	admit(id, player_name, supplied_token)
 	broadcast_room()
+
+## Whoever comes back keeps the points and, when still free, the seat and the look.
+func admit(id: int, player_name: String, supplied_token: String) -> void:
+	var key := supplied_token
+	if not departed.has(key):
+		# The game was opened again, so only the name is left to compare.
+		for other in departed:
+			if departed[other].name == player_name:
+				key = other
+	var past: Dictionary = departed.get(key, {})
+	departed.erase(key)
+	var seats := free_value("seat", SEATS)
+	var looks := free_value("look", LOOKS)
+	peers[id] = {
+		"name": player_name,
+		"seat": past.seat if past.get("seat") in seats else seats[0],
+		"look": past.look if past.get("look") in looks else looks.pick_random(),
+		"ready": false
+	}
+	if past.has("record"):
+		championship.restore(id, past.record)
+	print("ROOM_MEMBER_COUNT: ", peers.size())
+
+@rpc("authority", "call_remote", "reliable")
+func wait_for_match() -> void:
+	menu.wait_turn(tr("A match is in progress. You will join when it ends."))
 
 func free_value(field: String, count: int) -> Array:
 	var taken := peers.values().map(func(member: Dictionary): return member[field])
@@ -330,12 +419,15 @@ func generate_code() -> String:
 	return result
 
 @rpc("authority", "call_remote", "reliable")
-func reject(message: String) -> void:
+func reject(message: String, gone := false) -> void:
+	if gone:
+		forget_room()
 	leave(message)
 
-func broadcast_room(standings := []) -> void:
+## Newcomers did not play the match, so they go straight to the lobby.
+func broadcast_room(standings := [], newcomers := []) -> void:
 	for id in peers:
-		room_updated.rpc_id(id, room_code, owner_id, peers, standings)
+		room_updated.rpc_id(id, room_code, owner_id, peers, [] if id in newcomers else standings)
 
 ## The server only sends this while the room is in the lobby. The ranking follows a scored match.
 @rpc("authority", "call_remote", "reliable")
@@ -345,6 +437,7 @@ func room_updated(value: String, host: int, members: Dictionary, standings := []
 	room_code = value
 	owner_id = host
 	local_room = members
+	remember_room()
 	playing = false
 	clear_match()
 	if steam_port > 0 and not link.hosting():
@@ -372,7 +465,7 @@ func show_lobby() -> void:
 	lobby.hide()
 	lobby.start_requested.connect(func(): request_start.rpc_id(1))
 	lobby.ready_requested.connect(func(value: bool): mark_ready.rpc_id(1, value))
-	lobby.leave_requested.connect(leave.bind(""))
+	lobby.leave_requested.connect(quit_room)
 	lobby_state.clear()
 	refresh_lobby()
 	if is_instance_valid(stage):
@@ -439,6 +532,7 @@ func request_start() -> void:
 		left = EVENTS.keys().filter(func(event: int): return event != played[-1])
 		played.clear()
 		championship.clear()
+		departed.clear()
 		cycle += 1
 	current_event = left.pick_random()
 	var maps: Array = EVENTS[current_event]
@@ -479,6 +573,8 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	generation = epoch
 	current_game = game
 	loaded_slot = slot
+	roster = names
+	absent.clear()
 	view += 1
 	var current := view
 	ranking = []
@@ -514,6 +610,8 @@ func load_match(epoch: int, game: int, count: int, seats: Array, slot: int, appe
 	match_node = Match.new()
 	add_child(match_node)
 	match_node.setup(game, count, seats, slot, false, appearance_seed)
+	for seat in absent:
+		match_node.vacate(seat)
 	if game == 0:
 		match_node.arena.hud.route.set_names(names)
 	else:
@@ -586,7 +684,7 @@ func show_briefed(epoch: int, seats: Array) -> void:
 		briefing.set_players(briefing.get_meta("names"), seats, loaded_slot)
 
 func try_begin() -> void:
-	if ready_peers.size() < peers.size() or briefed.size() < peers.size():
+	if counting_at > 0 or ready_peers.size() < peers.size() or briefed.size() < peers.size():
 		return
 	if current_game not in Briefing.COUNTED:
 		begin()
@@ -789,7 +887,7 @@ func show_game_menu(open: bool) -> void:
 	overlay = CanvasLayer.new()
 	overlay.layer = 30
 	add_child(overlay)
-	var actions := [[tr("Resume"), show_game_menu.bind(false)], [tr("Leave Room"), leave.bind("")]]
+	var actions := [[tr("Resume"), show_game_menu.bind(false)], [tr("Leave Room"), quit_room]]
 	if multiplayer.get_unique_id() == owner_id:
 		actions.insert(1, [tr("Return to Lobby"), return_everyone])
 	var sidebar := Sidebar.new()
@@ -812,7 +910,13 @@ func return_to_lobby() -> void:
 	clear_match()
 	for member in peers.values():
 		member.ready = false
-	broadcast_room(standings() if not results.is_empty() else [])
+	var newcomers := waiting.keys()
+	for id in newcomers:
+		admit(id, waiting[id][0], waiting[id][1])
+	waiting.clear()
+	if not peers.has(owner_id):
+		owner_id = peers.keys()[0]
+	broadcast_room(standings() if not results.is_empty() else [], newcomers)
 	results = []
 
 ## Ranking rows, matches played and matches in the championship.
@@ -836,11 +940,19 @@ func clear_match() -> void:
 		points = null
 
 func on_peer_left(id: int) -> void:
-	if not peers.has(id):
-		return
+	waiting.erase(id)
+	var left_token: String = tokens.get(id, "")
+	tokens.erase(id)
+	var member: Dictionary = peers.get(id, {})
+	if not member.is_empty():
+		departed[left_token] = {"name": member.name, "seat": member.seat, "look": member.look}
+		if championship.records.has(id):
+			departed[left_token].record = championship.records[id]
 	peers.erase(id)
 	championship.records.erase(id)
-	if peers.is_empty():
+	ready_peers.erase(id)
+	briefed.erase(id)
+	if peers.is_empty() and waiting.is_empty():
 		playing = false
 		loading = false
 		counting_at = 0
@@ -848,14 +960,36 @@ func on_peer_left(id: int) -> void:
 		room_code = ""
 		owner_id = 0
 		played.clear()
+		departed.clear()
 		results = []
 		return
-	if id == owner_id:
+	if member.is_empty():
+		return
+	if id == owner_id and not peers.is_empty():
 		owner_id = peers.keys()[0]
-	if playing or loading:
-		return_to_lobby()
-	else:
+	if not playing and not loading:
 		broadcast_room()
+	elif results.is_empty():
+		if peers.size() < 2:
+			return_to_lobby()
+			return
+		for other in peers:
+			player_left.rpc_id(other, generation, member.seat, owner_id)
+		match_node.vacate(member.seat)
+		if loading and counting_at == 0:
+			send_briefed()
+			try_begin()
+
+## The match goes on without that player, even if this copy is still loading it.
+@rpc("authority", "call_remote", "reliable")
+func player_left(epoch: int, seat: int, host: int) -> void:
+	if epoch != generation:
+		return
+	owner_id = host
+	absent.append(seat)
+	roster.erase(seat)
+	if is_instance_valid(match_node):
+		match_node.vacate(seat)
 
 func stop_local_server() -> void:
 	if local_server_pid > 0 and OS.is_process_running(local_server_pid):
@@ -867,6 +1001,11 @@ func _exit_tree() -> void:
 	if link:
 		link.close()
 	stop_local_server()
+
+## On purpose, or because the room is gone. There is nothing to reconnect to.
+func quit_room(message := "") -> void:
+	forget_room()
+	leave(message)
 
 func leave(message: String) -> void:
 	playing = false

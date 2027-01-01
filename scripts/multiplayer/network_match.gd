@@ -30,7 +30,7 @@ var vehicle_targets := []
 func setup(selected: int, count: int, seats: Array, slot: int, server: bool, appearance_seed := 0) -> void:
 	game = selected
 	authority = server
-	occupied = seats
+	occupied = seats.duplicate()
 	local_slot = slot
 	arena = load(SCENES[game]).instantiate()
 	arena.name = "Arena"
@@ -56,7 +56,7 @@ func setup(selected: int, count: int, seats: Array, slot: int, server: bool, app
 	if game == KNIVES:
 		knives = KnifeSync.new()
 		knives.presentation_event.connect(func(kind: String, data: Array): presentation_event.emit(kind, data))
-		knives.setup(arena, authority, occupied, slot)
+		knives.setup(arena, authority, occupied.duplicate(), slot)
 		local_yaw = knives.start_view().x
 		local_pitch = knives.start_view().y
 	for i in occupied:
@@ -81,25 +81,46 @@ func setup(selected: int, count: int, seats: Array, slot: int, server: bool, app
 
 func configure_vacant_slots() -> void:
 	for i in arena.actors.size():
-		if i in occupied:
-			continue
-		var actor: Node3D = arena.actors[i]
-		actor.set_meta("vacant", true)
-		actor.hide()
-		actor.set_physics_process(false)
-		if game == 0:
-			actor.eliminated = true
-			actor.stop()
+		if i not in occupied:
+			empty_slot(i)
+
+func empty_slot(slot: int) -> void:
+	var actor: Node3D = arena.actors[slot]
+	actor.set_meta("vacant", true)
+	actor.hide()
+	actor.set_physics_process(false)
+	if game == 0:
+		actor.eliminated = true
+		actor.stop()
+	else:
+		actor.collision_layer = 0
+		actor.collision_mask = 0
+		if game == 1:
+			actor.health = 0
 		else:
-			actor.collision_layer = 0
-			actor.collision_mask = 0
-			if game == 1:
-				actor.health = 0
-			else:
-				actor.active = false
-			if is_kangaroo():
-				actor.mounted_contact.collision_layer = 0
-				actor.mounted_contact.collision_mask = 0
+			actor.active = false
+		if is_kangaroo():
+			actor.mounted_contact.collision_layer = 0
+			actor.mounted_contact.collision_mask = 0
+
+## Someone left the room. The match goes on without that character, which gives no points.
+func vacate(slot: int) -> void:
+	if slot not in occupied:
+		return
+	neutralize(slot)
+	occupied.erase(slot)
+	var actor: Node3D = arena.actors[slot]
+	if game == KNIVES:
+		arena.drop(actor)
+		return
+	if game == 4:
+		actor.grab.interrupt()
+		arena.crashes[actor].cancel()
+	empty_slot(slot)
+	if game == 0:
+		arena.hud.route.remove(slot)
+	elif game == 1 and authority:
+		arena.check_standing()
 
 func is_kangaroo() -> bool:
 	return game == 2 or game == 3

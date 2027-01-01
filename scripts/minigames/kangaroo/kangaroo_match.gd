@@ -331,11 +331,12 @@ func update_watched(delta: float) -> void:
 		watch_yaw = lerp_angle(watch_yaw,watched.view_yaw,1.-exp(-5.*delta))
 	if watch_delay > 0 or finished:
 		return
-	if has_arrived(watched):
+	var racing := competes(watched) and not has_arrived(watched)
+	if not racing:
 		chosen = false
 	if chosen:
 		return
-	var next := watched if not has_arrived(watched) else null
+	var next := watched if racing else null
 	for i in actors.size():
 		if competes(actors[i]) and not has_arrived(actors[i]) and (next == null or race.progress[i] > race.progress[actors.find(next)]):
 			next = actors[i]

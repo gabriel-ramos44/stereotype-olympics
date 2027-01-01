@@ -20,6 +20,12 @@ func _initialize() -> void:
 	assert(cup.ranking().map(func(row): return row.value) == [15, 15, 14] and cup.ranking()[0].gained == 10)
 	cup.add(Championship.placed([entry(0, [3]), entry(1, [3]), entry(2, [1])]), owners)
 	assert(cup.ranking()[0].slot == "Ana" and cup.ranking()[0].value == 25 and cup.ranking()[1].slot == "Bea")
+	# Someone who missed a match comes back with the total, and nothing for that match.
+	var record: Dictionary = cup.records.Ana
+	cup.records.erase("Ana")
+	assert(cup.ranking().size() == 2)
+	cup.restore("Ana", record)
+	assert(cup.ranking()[0].slot == "Ana" and cup.ranking()[0].value == 25 and cup.ranking()[0].gained == 0)
 	cup.clear()
 	cup.add(Championship.placed([entry(0, [0], 0.0), entry(1, [0], 0.0)]), owners)
 	assert(cup.records.Ana.wins == 0 and cup.ranking()[1].place == 1, "Nobody wins without points")

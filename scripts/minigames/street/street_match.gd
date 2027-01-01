@@ -398,8 +398,12 @@ func arrive(index: int) -> void:
 		grab_button_held = false
 		push_buffer_time = 0.0
 		watch_delay = WATCH_AFTER
-		hud.announce_place(arrivals.size())
+		hud.announce_place(crossed().size())
 	runner_arrived.emit(actors[index], arrivals.size())
+
+## Arrivals in order, without whoever left the room afterwards.
+func crossed() -> Array[int]:
+	return arrivals.filter(func(i: int): return not actors[i].has_meta("vacant"))
 
 ## Walk to a free place on the far sidewalk, out of everybody's way.
 func rest_at_finish(actor: CharacterBody3D, delta: float) -> void:
@@ -437,7 +441,7 @@ func end_race() -> void:
 		if i not in arrivals and competes(actors[i]):
 			remaining.append(i)
 	remaining.sort_custom(further_ahead)
-	standings = arrivals + remaining
+	standings = crossed() + remaining
 	finished = true
 	grab_button_held = false
 	push_buffer_time = 0.0
@@ -456,6 +460,8 @@ func end_race() -> void:
 func match_report() -> Array:
 	var report := []
 	for i in actors.size():
+		if actors[i].has_meta("vacant"):
+			continue
 		var place := arrivals.find(i)
 		if place >= 0:
 			report.append({"slot": i, "order": [1, -place], "value": finish_times[place], "share": 1.0})
@@ -480,7 +486,7 @@ func finish_replica() -> void:
 
 func show_standings() -> void:
 	var index := actors.find(player)
-	hud.show_result(standings.find(index) + 1, index in arrivals, arrivals.size() == standings.size())
+	hud.show_result(standings.find(index) + 1, index in arrivals, crossed().size() == standings.size())
 
 func _process(delta: float) -> void:
 	if not running:
@@ -490,7 +496,7 @@ func _process(delta: float) -> void:
 		return
 	# After crossing, watch the leader among those still racing.
 	watch_delay -= delta
-	if watch_delay > 0 or not has_arrived(camera.actor):
+	if watch_delay > 0 or (competes(camera.actor) and not has_arrived(camera.actor)):
 		return
 	var next: CharacterBody3D
 	for actor in actors:

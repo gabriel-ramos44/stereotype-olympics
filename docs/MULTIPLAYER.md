@@ -18,6 +18,14 @@ Com a Steam fechada, o formulário avisa e mantém o campo **Server** para jogar
 - Todas as modalidades são cada um por si, sem bots, com a cor do lobby.
 - Esc abre o menu individual durante as instruções e a partida. O anfitrião pode voltar ao lobby pelo menu; uma partida interrompida não dá pontos e o país volta ao sorteio.
 
+## Quem sai ou cai
+
+- A partida continua sem essa pessoa: o personagem é retirado (`player_left`, `vacate`) e ela não pontua naquela partida. Nas corridas ninguém a espera; nas facas e na Índia ela conta como eliminada, sem dar pontos pela eliminação. Nas instruções, basta o **Ready** de quem ficou.
+- Se sobrar só uma pessoa, ela volta ao lobby e o país volta ao sorteio. Se a partida já terminou, os pontos e o ranking aparecem normalmente.
+- Quem entra com o código durante uma partida espera no menu e vai para o lobby quando ela terminar. Quem já estava no campeonato recupera os pontos e, se ainda estiverem livres, a cor e o personagem. O servidor reconhece a mesma cópia do jogo ou, se ela foi reaberta, o mesmo nome.
+- `Reconnect` aparece no aviso de queda e, por até uma hora, no menu principal, mesmo se o jogo tiver sido fechado (`user://last_room.dat`). Sair pelo menu ou a sala deixar de existir apaga esse registro.
+- Uma queda sem aviso só é percebida depois do limite de tempo da conexão, de até 30 segundos. Até lá o personagem fica parado.
+
 ## Pontos e ranking
 
 Ao fim da partida a sala avança sozinha: letreiro, pontos do minigame, ranking no lobby e, depois de cada país ter saído uma vez, o campeão. O servidor calcula tudo em `scripts/multiplayer/championship.gd`.
@@ -47,7 +55,7 @@ Configure `network/room_server_address` em `project.godot` antes de distribuir a
 & $env:GODOT_BIN --headless --path . -- --room-server --port=27820
 ```
 
-O processo registra `ROOM_SERVER_READY: 27820` quando está escutando. Cada processo mantém uma sala de até seis participantes, e o código é descartado quando a última pessoa sai. Nesse modo o anfitrião pode mudar durante a sessão. Desconexões durante a partida devolvem os demais ao lobby.
+O processo registra `ROOM_SERVER_READY: 27820` quando está escutando. Cada processo mantém uma sala de até seis participantes, e o código é descartado quando a última pessoa sai. Nesse modo o anfitrião pode mudar durante a sessão.
 
 ## Implementação
 

@@ -96,6 +96,13 @@ func set_names(names: Dictionary) -> void:
 	layout()
 	board.queue_redraw()
 
+func remove(slot: int) -> void:
+	visible_slots.erase(slot)
+	if name_labels.has(slot):
+		name_labels[slot].hide()
+	layout()
+	board.queue_redraw()
+
 func card_origin(index: int) -> Vector2:
 	return Vector2((index%2)*(card_width+12),floori(index/2.0)*66)
 

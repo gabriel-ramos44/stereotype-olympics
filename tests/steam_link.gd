@@ -167,6 +167,12 @@ func run() -> void:
 	await process_frame
 	assert(not host.sockets.has(99))
 
+	# Someone who comes back gets a new path to the server.
+	host.steam.lobby_chat_update.emit(77,3,3,2)
+	assert(host.sockets.has(3))
+	host.steam.lobby_chat_update.emit(77,3,3,1)
+	assert(not host.sockets.has(3) and host.sockets.has(2))
+
 	var lost := []
 	links[0].host_left.connect(func(): lost.append(true))
 	links[0].steam.lobby_chat_update.emit(77,3,3,2)

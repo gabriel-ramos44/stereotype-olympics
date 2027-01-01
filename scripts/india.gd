@@ -351,6 +351,11 @@ func on_actor_defeated(actor: CharacterBody3D) -> void:
 	survival[actors.find(actor)] = round_duration - time_left
 	if actor == player:
 		charging = false
+	check_standing()
+
+func check_standing() -> void:
+	if finished:
+		return
 	var standing := living_actors()
 	if standing.size() == 1:
 		scores[actors.find(standing[0])] += LAST_STANDING_POINTS

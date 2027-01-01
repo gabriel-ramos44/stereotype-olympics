@@ -1,4 +1,4 @@
-param([string]$GodotPath = $env:GODOT_BIN)
+param([string]$GodotPath = $env:GODOT_BIN, [switch]$Return)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $GodotPath) {
@@ -8,6 +8,9 @@ if (-not $GodotPath) {
 $codeFile = Join-Path $root 'tests/run-room-code-27821.log'
 if (Test-Path -LiteralPath $codeFile) { Remove-Item -LiteralPath $codeFile }
 $processes = @()
+# -Return tests players who leave and come back.
+$roles = if ($Return) { 'host','guest','leaver' } else { 'host','guest' }
+$script = if ($Return) { 'tests/fixtures/room_return.gd' } else { 'tests/fixtures/room_peer.gd' }
 function Start-TestPeer($name, $arguments) {
     Start-Process -FilePath $GodotPath -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $root "tests/run-network-$name.stdout.log") `
@@ -20,11 +23,11 @@ try {
         if ([DateTime]::UtcNow -ge $deadline -or $processes[0].HasExited) { throw 'Room server failed to start.' }
         Start-Sleep -Milliseconds 100
     }
-    foreach ($role in @('host','guest')) {
-        $processes += Start-TestPeer $role @('--headless','--script','tests/fixtures/room_peer.gd','--',"--role=$role", "`"--code-file=$codeFile`"")
+    foreach ($role in $roles) {
+        $processes += Start-TestPeer $role @('--headless','--script',$script,'--',"--role=$role", "`"--code-file=$codeFile`"")
     }
-    Wait-Process -Id $processes[1].Id,$processes[2].Id -Timeout 290
-    foreach ($role in @('host','guest')) {
+    Wait-Process -Id ($processes | Select-Object -Skip 1).Id -Timeout 290
+    foreach ($role in $roles) {
         $stdout = Get-Content (Join-Path $root "tests/run-network-$role.stdout.log") -Raw
         $stderr = Get-Content (Join-Path $root "tests/run-network-$role.stderr.log") -Raw
         Write-Host $stdout

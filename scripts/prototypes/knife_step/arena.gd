@@ -213,6 +213,13 @@ func vacate(actor: CharacterBody3D) -> void:
 	actor.collision_mask = 0
 	actor.process_mode = Node.PROCESS_MODE_DISABLED
 
+## Someone left an online match. Nobody scores for it.
+func drop(actor: CharacterBody3D) -> void:
+	vacate(actor)
+	publish_standings()
+	if running and not replica and living().size() <= 1:
+		end_match()
+
 func publish_standings() -> void:
 	standings_changed.emit(player.life, living().size(), competitors().size())
 

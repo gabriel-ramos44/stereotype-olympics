@@ -38,6 +38,12 @@ static func place_of(report: Array, slot: int) -> int:
 func clear() -> void:
 	records.clear()
 
+## Someone is back after missing a match, which counts as the last place without points.
+func restore(player: Variant, record: Dictionary) -> void:
+	records[player] = record
+	record.gained = 0
+	record.place = POINTS.size()
+
 ## Results come from placed(). Owners maps each slot to its player.
 func add(results: Array, owners: Dictionary) -> void:
 	for entry in results:

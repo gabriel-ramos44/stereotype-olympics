@@ -27,6 +27,7 @@ func entries(room: Node) -> Array:
 func run() -> void:
 	var room: Node = load("res://scenes/multiplayer.tscn").instantiate()
 	room.use_steam = false
+	room.memory_path = ""
 	root.add_child(room)
 	current_scene = room
 	var menu = room.menu
@@ -117,7 +118,7 @@ func run() -> void:
 	assert(room.ranking.is_empty())
 	assert(room.match_node == null and entries(room) == ["Ready","Copy Code","Leave Room"])
 	await capture("lobby-again")
-	room.leave("The host left the room.")
+	room.quit_room("The host left the room.")
 	await until(func(): return is_instance_valid(room.menu) and room.menu.is_visible_in_tree())
 	assert(room.stage == null and room.status.text == "The host left the room.")
 	await capture("left")

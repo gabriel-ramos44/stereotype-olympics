@@ -18,4 +18,10 @@ func _physics_process(_delta: float) -> bool:
 			arena.race.elapsed = maxf(arena.race.elapsed, arena.race_duration - LIMIT)
 		elif arena.time_left > LIMIT:
 			arena.time_left = LIMIT
+		# Everyone scores, the last seat the most, so the ranking always has points.
+		for slot in arena.actors.size():
+			if room.match_node.game == 0:
+				arena.actors[slot].photos = slot + 1
+			elif room.match_node.game in [1, 5]:
+				arena.scores[slot] = slot + 1
 	return false
