@@ -3,7 +3,7 @@ extends Node
 const Match = preload("res://scripts/multiplayer/network_match.gd")
 const Link = preload("res://scripts/multiplayer/steam_link.gd")
 const PORT := 27820
-const VERSION := 7
+const VERSION := 8
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
@@ -32,6 +32,10 @@ const LOOKS := 7
 const SIDE := Vector2(30, 0)
 ## Seconds an interrupted room stays in the menu after the game is opened again.
 const MEMORY_TIME := 3600.0
+## Milliseconds, lowest and highest, before ENet gives up a connection. Loading can freeze a slow computer.
+const PATIENCE := Vector2i(10000, 30000)
+## Seconds of silence allowed once the map is ready. ENet alone could take twice its limit to notice.
+const SILENCE_LIMIT := 10.0
 var server := false
 ## Server: each member has "name", "seat", "look" and "ready". Clients keep a copy in local_room.
 var peers := {}
@@ -46,6 +50,9 @@ var departed := {}
 ## Client: names by seat in the current match, and the seats that left it.
 var roster := {}
 var absent: Array[int] = []
+## Seconds since each connection was last heard. Counted in physics steps, so a freeze of this copy does not add up.
+var silence := {}
+var alive_time := 0.0
 ## Client: the room to reconnect to, also kept on disk in case the game closes. Empty after leaving on purpose.
 var last_room := {}
 var memory_path := "" if DisplayServer.get_name() == "headless" else "user://last_room.dat"
@@ -336,7 +343,46 @@ func open_client(port: int, endpoint: String) -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 
+func set_patience(id: int) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var link_peer := peer.get_peer(id) if peer else null
+	if link_peer:
+		link_peer.set_timeout(32, PATIENCE.x, PATIENCE.y)
+
+## Both sides say they are there every second, from the loaded map to the lobby.
+@rpc("any_peer", "call_remote", "unreliable")
+func alive() -> void:
+	silence[multiplayer.get_remote_sender_id()] = 0.0
+
+func check_silence(delta: float) -> void:
+	var others := []
+	if server:
+		if playing or loading:
+			others = ready_peers.keys()
+	elif playing or (is_briefing() and not briefing.loading):
+		others = [1]
+	if others.is_empty():
+		silence.clear()
+		return
+	alive_time += delta
+	var speak := alive_time >= 1.0
+	if speak:
+		alive_time = 0.0
+	for id in others:
+		if speak:
+			alive.rpc_id(id)
+		silence[id] = silence.get(id, 0.0) + delta
+		if silence[id] < SILENCE_LIMIT:
+			continue
+		silence.erase(id)
+		if not server:
+			on_server_lost()
+			return
+		on_peer_left(id)
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
 func on_connected() -> void:
+	set_patience(1)
 	request_room.rpc_id(1, VERSION, pending_create, pending_name, pending_code, token)
 
 func on_connection_failed() -> void:
@@ -374,6 +420,7 @@ func request_room(version: int, create: bool, player_name: String, supplied_code
 		reject.rpc_id(id, tr("Room is full."))
 		return
 	tokens[id] = supplied_token
+	set_patience(id)
 	if playing or loading:
 		waiting[id] = [player_name, supplied_token]
 		wait_for_match.rpc_id(id)
@@ -770,6 +817,7 @@ func send_state() -> void:
 			sync_state.rpc_id(id, generation, server_sequence, part, count, raw.size(), bytes)
 
 func _physics_process(delta: float) -> void:
+	check_silence(delta)
 	if server and counting_at > 0 and Time.get_ticks_msec() - counting_at >= Briefing.Countdown.SECONDS * 1000:
 		begin()
 	elif server and loading and ready_peers.size() < peers.size() and Time.get_ticks_msec() - loading_at > 60000:

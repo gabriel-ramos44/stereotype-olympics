@@ -24,7 +24,7 @@ Com a Steam fechada, o formulário avisa e mantém o campo **Server** para jogar
 - Se sobrar só uma pessoa, ela volta ao lobby e o país volta ao sorteio. Se a partida já terminou, os pontos e o ranking aparecem normalmente.
 - Quem entra com o código durante uma partida espera no menu e vai para o lobby quando ela terminar. Quem já estava no campeonato recupera os pontos e, se ainda estiverem livres, a cor e o personagem. O servidor reconhece a mesma cópia do jogo ou, se ela foi reaberta, o mesmo nome.
 - `Reconnect` aparece no aviso de queda e, por até uma hora, no menu principal, mesmo se o jogo tiver sido fechado (`user://last_room.dat`). Sair pelo menu ou a sala deixar de existir apaga esse registro.
-- Uma queda sem aviso só é percebida depois do limite de tempo da conexão, de até 30 segundos. Até lá o personagem fica parado.
+- Uma queda sem aviso é percebida depois de 10 segundos de silêncio (`SILENCE_LIMIT`). Até lá o personagem fica parado. Enquanto um mapa ou o lobby carrega, o limite vai até 30 segundos (`PATIENCE`), para não derrubar um PC lento.
 
 ## Pontos e ranking
 
@@ -72,6 +72,8 @@ O processo registra `ROOM_SERVER_READY: 27820` quando está escutando. Cada proc
 ```powershell
 ./tools/run_tests.ps1 -Headless -Tests championship,briefing,multiplayer,knife_online,steam_link,smoke,teams,subway,street_push,kangaroo_movement
 ./tests/network_rooms.ps1
+./tests/network_rooms.ps1 -Return
+./tests/network_rooms.ps1 -Freeze
 ```
 
 O segundo comando usa um servidor e dois clientes em processos separados, cria a sala por código, joga um campeonato completo com partidas curtas e verifica o Ready, o sorteio, o movimento remoto, os pontos e o ranking. O teste `steam_link` usa uma Steam simulada com perda de pacotes; a Steam real exige duas contas em dois PCs. O teste `--script tests/fixtures/local_room.gd` verifica a criação automática de uma sala no PC. Também é possível renderizar as telas de menu e lobby com `--script tests/fixtures/multiplayer_ui.gd` e revisar as capturas locais.
