@@ -12,6 +12,7 @@ signal cancelled
 const Sports = preload("res://scripts/ui/sports_theme.gd")
 const LOGO = preload("res://assets/festival_logo.png")
 const List = preload("res://scripts/ui/festival_list.gd")
+const Page = preload("res://scripts/ui/settings_page.gd")
 const FORM_TOP := 298
 const CODE_STEP := 74
 const CODE_GAP := 12
@@ -19,6 +20,8 @@ const CODE_GAP := 12
 var home := Control.new()
 var games := Control.new()
 var form := Control.new()
+var preferences := Control.new()
+var page := Page.new()
 var logo := TextureRect.new()
 var nickname := LineEdit.new()
 var address := LineEdit.new()
@@ -49,16 +52,18 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 	logo.position = Vector2(24,12)
 	logo.size = Vector2(608,290)
 	logo.mouse_filter = MOUSE_FILTER_IGNORE
-	var options := [tr("Create Room"),tr("Join Room"),tr("Offline Practice")]
+	var options := [tr("Create Room"),tr("Join Room"),tr("Offline Practice"),tr("Settings"),tr("Quit")]
 	if resumable:
 		options.push_front(tr("Reconnect"))
-	choices = menu_list(home, options, 300, 42)
+	choices = menu_list(home, options, 284 if resumable else 300, 42)
 	if resumable:
 		resume = choices.pop_front()
 		resume.pressed.connect(resume_requested.emit)
 	choices[0].pressed.connect(open_form.bind(true))
 	choices[1].pressed.connect(open_form.bind(false))
 	choices[2].pressed.connect(open_practice)
+	choices[3].pressed.connect(open_settings)
+	choices[4].pressed.connect(func(): get_tree().quit())
 	var heading := Label.new()
 	heading.text = tr("Offline Practice")
 	Sports.heading(heading, 48)
@@ -74,6 +79,7 @@ func setup(names: Array, player_name: String, endpoint: String, room_code: Strin
 		buttons[i].pressed.connect(practice_requested.emit.bind(i))
 	buttons.back().pressed.connect(go_home.bind(2))
 	build_form()
+	build_settings()
 	add_child(logo) # Above the soft glow of every page.
 	nickname.text = player_name
 	address.text = endpoint
@@ -95,6 +101,23 @@ func menu_list(parent: Control, entries: Array, top: int, font_size: int) -> Arr
 	parent.add_child(wash)
 	parent.move_child(wash,0)
 	return buttons
+
+func build_settings() -> void:
+	add_child(preferences)
+	var heading := Label.new()
+	heading.text = tr("Settings")
+	Sports.heading(heading,48)
+	heading.position = Vector2(54,76)
+	preferences.add_child(heading)
+	page.position = Vector2(48,164)
+	preferences.add_child(page)
+	page.setup(List.INK,List.SELECTED)
+	page.closed.connect(go_home.bind(3))
+	var area := page.list.bounds()
+	area.position += page.position
+	var wash := List.wash(area.expand(Vector2(54,76)))
+	preferences.add_child(wash)
+	preferences.move_child(wash,0)
 
 func build_form() -> void:
 	add_child(form)
@@ -205,6 +228,7 @@ func wait_turn(message: String) -> void:
 func go_home(index: int) -> void:
 	games.hide()
 	form.hide()
+	preferences.hide()
 	logo.show()
 	home.show()
 	choices[index].grab_focus()
@@ -260,6 +284,12 @@ func open_practice() -> void:
 	home.hide()
 	games.show()
 	first_game.grab_focus()
+
+func open_settings() -> void:
+	logo.hide()
+	home.hide()
+	preferences.show()
+	page.open()
 
 func close_form() -> void:
 	if waiting:

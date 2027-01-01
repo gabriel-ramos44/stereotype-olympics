@@ -14,7 +14,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Stereotype Olympics — India Prototype"
+config/name="Stereotype Olympics"
 run/main_scene="res://scenes/multiplayer.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 

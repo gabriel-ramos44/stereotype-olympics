@@ -31,6 +31,7 @@ var boosts: Node3D
 var race_hud: Control
 var hud: CanvasLayer
 const Championship = preload("res://scripts/multiplayer/championship.gd")
+const Settings = preload("res://scripts/settings.gd")
 ## The race goes on until everyone crosses or the time runs out.
 @export_range(10.0, 600.0, 1.0) var race_duration := 180.0
 var finished := false
@@ -163,8 +164,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if has_meta("online"):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.002
-		pitch = clampf(pitch - event.relative.y * 0.002, -1.2, 1.0)
+		var turn: Vector2 = event.relative * 0.002 * Settings.mouse_speed
+		yaw -= turn.x
+		pitch = clampf(pitch - turn.y, -1.2, 1.0)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE and not race:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

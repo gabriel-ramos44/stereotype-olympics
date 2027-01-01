@@ -3,6 +3,7 @@ extends Node3D
 const Actor = preload("res://scripts/actor.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 const Championship = preload("res://scripts/multiplayer/championship.gd")
+const Settings = preload("res://scripts/settings.gd")
 const HEART_POINTS := 1
 const ELIMINATION_POINTS := 1
 const LAST_STANDING_POINTS := 2
@@ -142,8 +143,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if finished or countdown_left > 0:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.003
-		pitch = clampf(pitch - event.relative.y * 0.003, -0.65, 0.6)
+		var turn: Vector2 = event.relative * 0.003 * Settings.mouse_speed
+		yaw -= turn.x
+		pitch = clampf(pitch - turn.y, -0.65, 0.6)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			if event.pressed:

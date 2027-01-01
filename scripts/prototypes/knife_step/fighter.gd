@@ -42,6 +42,7 @@ const GROUND_ACCEL := 55.0
 const BRAKING := 70.0
 const AIR_ACCEL := 10.0
 const Motion = preload("res://scripts/characters/ground_motion.gd")
+const Settings = preload("res://scripts/settings.gd")
 var jump_buffer := 0.0
 var coyote_time := 0.0
 var airborne := false
@@ -534,7 +535,8 @@ func update_impact() -> void:
 		camera.rotation.z = hurt_side * 0.065 * pulse + dodge * 0.018
 
 func look(relative: Vector2) -> void:
-	aim(rotation.y - relative.x * look_sensitivity, camera.rotation.x - relative.y * look_sensitivity)
+	var turn := relative * look_sensitivity * Settings.mouse_speed
+	aim(rotation.y - turn.x, camera.rotation.x - turn.y)
 
 func aim(yaw: float, pitch: float) -> void:
 	rotation.y = yaw

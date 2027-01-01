@@ -7,6 +7,7 @@ const VERSION := 8
 const SPORTS = preload("res://scripts/ui/sports_theme.gd")
 const Menu = preload("res://scripts/ui/festival_menu.gd")
 const Sidebar = preload("res://scripts/ui/match_sidebar.gd")
+const Settings = preload("res://scripts/settings.gd")
 const Championship = preload("res://scripts/multiplayer/championship.gd")
 const Points = preload("res://scripts/ui/match_points.gd")
 const Ranking = preload("res://scripts/ui/championship_ranking.gd")
@@ -132,6 +133,8 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(on_peer_left)
 		print("ROOM_SERVER_READY: ", port)
 	else:
+		if DisplayServer.get_name() != "headless":
+			Settings.open()
 		link = Link.new()
 		add_child(link)
 		link.joined.connect(open_client.bind("127.0.0.1"))
@@ -871,9 +874,10 @@ func _input(event: InputEvent) -> void:
 			arena.first_person = not arena.first_person
 			arena.player.visual.visible = not arena.first_person
 	elif not local_menu_open and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		match_node.local_yaw = wrapf(match_node.local_yaw - event.relative.x * 0.003, -PI, PI)
+		var turn: Vector2 = event.relative * 0.003 * Settings.mouse_speed
+		match_node.local_yaw = wrapf(match_node.local_yaw - turn.x, -PI, PI)
 		var limits: Vector2 = PITCH_LIMITS.get(current_game, Vector2(-1.2, 1.0))
-		match_node.local_pitch = clampf(match_node.local_pitch - event.relative.y * 0.003, limits.x, limits.y)
+		match_node.local_pitch = clampf(match_node.local_pitch - turn.y, limits.x, limits.y)
 
 ## Server: lettering, points and back to the lobby with the ranking.
 func advance_results() -> void:
