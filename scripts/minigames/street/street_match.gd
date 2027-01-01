@@ -502,6 +502,7 @@ func _process(delta: float) -> void:
 func watch(actor: CharacterBody3D, speed: float) -> void:
 	camera.actor = actor
 	camera.follow_speed = speed
+	actors.map(refresh_marker)
 	hud.caption.present(names.get(actors.find(actor), ""), actors.find(actor))
 
 ## The next or the previous runner still racing, once the local player has crossed.
@@ -549,9 +550,14 @@ func reset_positions() -> void:
 		camera.initialized = false
 		camera.actor = player
 		camera.follow_speed = 8.0
+		actors.map(refresh_marker)
 		hud.caption.present("")
 	if is_instance_valid(traffic):
 		traffic.reset()
+
+## Only whoever the camera follows has a ring: the local runner, then the one being watched.
+func refresh_marker(actor: CharacterBody3D) -> void:
+	actor.get_node("RunnerMarker").visible = actor == camera.actor and not actor.push_pose.crash_fall
 
 func add_runner_markers() -> void:
 	var meshes: Array[TorusMesh] = []
@@ -577,6 +583,7 @@ func add_runner_markers() -> void:
 		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		actor.add_child(marker)
 		markers.append(marker)
+		refresh_marker(actor)
 	if not OS.get_cmdline_user_args().has("--no-marker-mask"):
 		var mask := preload("res://scripts/minigames/street/street_marker_mask.gd").new()
 		mask.name = "RunnerMarkerMask"

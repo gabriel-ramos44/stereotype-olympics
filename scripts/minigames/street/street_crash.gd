@@ -74,4 +74,4 @@ func cancel() -> void:
 	actor.collision_mask = original_mask
 	actor.velocity = Vector3.ZERO
 	if marker != null:
-		marker.show()
+		arena.refresh_marker(actor)

@@ -10,7 +10,7 @@ Abrir `scenes/street_crossing.tscn` na Godot e pressionar **F6**. A Índia conti
 - Clique esquerdo: empurrar. Segurar direito: tentar agarrar; soltar: largar.
 - R: reiniciar a corrida; Esc/perda de foco: pausar. **Ready** inicia/retoma; **Race again** reinicia depois do resultado.
 
-A câmera é ortográfica, com ângulo elevado fixo e acompanhamento suave, mostrando mais espaço à frente na travessia. Movimento do mouse não gira a câmera. O cursor pode ficar visível. O HUD apresenta ajuda apenas antes da partida/na pausa e um resultado ao final, usando o tema compartilhado, sem corações, munição, mira, lista permanente de comandos ou placar. Anéis no chão identificam os times (azul/coral).
+A câmera é ortográfica, com ângulo elevado fixo e acompanhamento suave, mostrando mais espaço à frente na travessia. Movimento do mouse não gira a câmera. O cursor pode ficar visível. O HUD apresenta ajuda apenas antes da partida/na pausa e um resultado ao final, usando o tema compartilhado, sem corações, munição, mira, lista permanente de comandos ou placar. Só quem a câmera segue tem o anel no chão: o corredor local e, depois da chegada, quem está sendo assistido.
 
 ## Rua e regras do protótipo
 

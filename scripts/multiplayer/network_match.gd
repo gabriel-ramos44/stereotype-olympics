@@ -399,7 +399,7 @@ func apply_snapshot(state: Dictionary) -> void:
 				actor.push_pose.fall_yaw = entry.fall
 				actor.push_pose.crash_fall = entry.crash
 				actor.push_pose.crash_elapsed = entry.elapsed
-				actor.get_node("RunnerMarker").visible = not entry.crash
+				arena.refresh_marker(actor)
 				actor.grab.target = arena.actors[entry.grab_target] if entry.grab_target >= 0 else null
 				actor.grab.holder = arena.actors[entry.grab_holder] if entry.grab_holder >= 0 else null
 				actor.grab.visual_target = weakref(arena.actors[entry.grab_visual]) if entry.grab_visual >= 0 else null

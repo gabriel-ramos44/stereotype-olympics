@@ -84,6 +84,7 @@ func run() -> void:
 		else:
 			assert(replica.arena.player.velocity.is_equal_approx(state.actors[3].v))
 		if game == 4:
+			assert(not replica.arena.actors[0].get_node("RunnerMarker").visible and replica.arena.player.get_node("RunnerMarker").visible)
 			assert(replica.arena.arrivals == [3] and replica.arena.time_left == state.match.time and replica.arena.hud.result.title == "1ST!")
 			state.finished = true
 			state.match.standings = [3, 0, 1]
